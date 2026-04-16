@@ -48,7 +48,10 @@
 3. User selects or confirms store (typeahead from existing stores, or create new inline)
 4. User types product name (typeahead from existing **items** and past **raw_names**)
    - **If user selects an existing item** → `item_id` set, `raw_name` pre-filled (editable)
-   - **If user types a new name** → option to create a new item inline
+   - **If user types a new name** → option to create a new item inline:
+     - Item name (pre-filled from typed text)
+     - Category (freeform, optional)
+     - Default volume (optional)
    - **If user skips item creation** → purchase saved with `raw_name` only, `item_id` null
 5. User enters price, volume, quantity, date (defaults to today)
 6. Optional: notes, product URL
@@ -109,11 +112,33 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=
 ## 4. Data Model
 
 ```sql
+-- ============================================================
+-- PROFILES (auto-created on signup)
+-- Needed because: RLS cannot query auth.users, and FKs from
+-- public tables need a public reference target.
+-- ============================================================
 create table public.profiles (
   id          uuid primary key references auth.users(id) on delete cascade,
   created_at  timestamptz not null default now()
 );
 
+create or replace function public.handle_new_user()
+returns trigger as $$
+begin
+  insert into public.profiles (id) values (new.id);
+  return new;
+end;
+$$ language plpgsql security definer set search_path = public;
+
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- ============================================================
+-- STORES (user-scoped)
+-- No type enum. Null geo = online store.
+-- No address field.
+-- ============================================================
 create table public.stores (
   id          uuid primary key default gen_random_uuid(),
   user_id     uuid not null references public.profiles(id) on delete cascade,
@@ -124,6 +149,10 @@ create table public.stores (
   updated_at  timestamptz not null default now()
 );
 
+-- ============================================================
+-- ITEMS (user-scoped canonical products)
+-- category is freeform text for v1.
+-- ============================================================
 create table public.items (
   id                uuid primary key default gen_random_uuid(),
   user_id           uuid not null references public.profiles(id) on delete cascade,
@@ -134,6 +163,13 @@ create table public.items (
   updated_at        timestamptz not null default now()
 );
 
+-- ============================================================
+-- PURCHASES (user-scoped)
+-- No geo columns (store carries the location).
+-- photo_urls reserved for future.
+-- item_id nullable: linked purchases have it, unlinked don't.
+-- purchased_at is date (not timestamptz) - time of day is not needed.
+-- ============================================================
 create table public.purchases (
   id              uuid primary key default gen_random_uuid(),
   user_id         uuid not null references public.profiles(id) on delete cascade,
@@ -147,12 +183,16 @@ create table public.purchases (
   fx_unit_price   numeric(12,2),
   product_url     text,
   notes           text,
-  photo_urls      text[],
+  photo_urls      text[],          -- reserved for future
   item_id         uuid references public.items(id) on delete set null,
   created_at      timestamptz not null default now(),
   updated_at      timestamptz not null default now()
 );
 
+-- ============================================================
+-- WISHLIST ENTRIES (user-scoped)
+-- No status enum. Just create and delete.
+-- ============================================================
 create table public.wishlist_entries (
   id          uuid primary key default gen_random_uuid(),
   user_id     uuid not null references public.profiles(id) on delete cascade,
@@ -161,13 +201,91 @@ create table public.wishlist_entries (
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
 );
+
+-- ============================================================
+-- UPDATED_AT TRIGGER (reusable)
+-- ============================================================
+create or replace function public.set_updated_at()
+returns trigger as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$ language plpgsql;
+
+create trigger stores_updated_at
+  before update on public.stores
+  for each row execute function public.set_updated_at();
+create trigger items_updated_at
+  before update on public.items
+  for each row execute function public.set_updated_at();
+create trigger purchases_updated_at
+  before update on public.purchases
+  for each row execute function public.set_updated_at();
+create trigger wishlist_updated_at
+  before update on public.wishlist_entries
+  for each row execute function public.set_updated_at();
 ```
 
 ---
 
 ## 5. RLS Policies
 
-Each table has policies for select/insert/update/delete scoped to `auth.uid()`. See `supabase/rls.sql`.
+```sql
+alter table public.profiles enable row level security;
+alter table public.stores enable row level security;
+alter table public.items enable row level security;
+alter table public.purchases enable row level security;
+alter table public.wishlist_entries enable row level security;
+
+-- Profiles
+create policy "select own profile" on public.profiles
+  for select using (id = auth.uid());
+create policy "update own profile" on public.profiles
+  for update using (id = auth.uid());
+
+-- Stores
+create policy "select own stores" on public.stores
+  for select using (user_id = auth.uid());
+create policy "insert own stores" on public.stores
+  for insert with check (user_id = auth.uid());
+create policy "update own stores" on public.stores
+  for update using (user_id = auth.uid());
+create policy "delete own stores" on public.stores
+  for delete using (user_id = auth.uid());
+
+-- Items
+create policy "select own items" on public.items
+  for select using (user_id = auth.uid());
+create policy "insert own items" on public.items
+  for insert with check (user_id = auth.uid());
+create policy "update own items" on public.items
+  for update using (user_id = auth.uid());
+create policy "delete own items" on public.items
+  for delete using (user_id = auth.uid());
+
+-- Purchases
+create policy "select own purchases" on public.purchases
+  for select using (user_id = auth.uid());
+create policy "insert own purchases" on public.purchases
+  for insert with check (user_id = auth.uid());
+create policy "update own purchases" on public.purchases
+  for update using (user_id = auth.uid());
+create policy "delete own purchases" on public.purchases
+  for delete using (user_id = auth.uid());
+
+-- Wishlist
+create policy "select own wishlist" on public.wishlist_entries
+  for select using (user_id = auth.uid());
+create policy "insert own wishlist" on public.wishlist_entries
+  for insert with check (user_id = auth.uid());
+create policy "update own wishlist" on public.wishlist_entries
+  for update using (user_id = auth.uid());
+create policy "delete own wishlist" on public.wishlist_entries
+  for delete using (user_id = auth.uid());
+```
+
+No helper functions. No cross-table lookups. Every policy is `user_id = auth.uid()`.
 
 ---
 
@@ -175,82 +293,451 @@ Each table has policies for select/insert/update/delete scoped to `auth.uid()`. 
 
 ### Route map
 
-| Route | Purpose |
-|---|---|
-| `/login` | Email input → magic link |
-| `/auth/callback` | Exchange code for session (route handler, no UI) |
-| `/` | Dashboard: search, geo link, wishlist, recent purchases |
-| `/purchases` | Full purchase history |
-| `/purchases/new` | Add purchase form (inline item creation, query param pre-fill) |
-| `/purchases/[id]/edit` | Edit purchase (includes store reassignment) |
-| `/stores` | List stores + inline add/delete |
-| `/stores/[id]` | Store detail: inline edit, purchases at this store |
-| `/items` | List items + inline add/delete |
-| `/items/[id]` | Item detail: inline edit, linked purchases, link suggestions |
-| `/wishlist` | List + inline add/edit/delete entries |
+| Route | Purpose | UI model |
+|---|---|---|
+| `/login` | Email input → magic link | Standalone page |
+| `/auth/callback` | Exchange code for session | Route handler (no UI) |
+| `/` | **Dashboard**: search (all stores), geo link, wishlist, recent purchases | Standalone page |
+| `/purchases` | Full purchase history (searchable, all stores) | Standalone page |
+| `/purchases/new` | Add purchase form (with inline item creation) | Standalone page |
+| `/purchases/[id]/edit` | Edit purchase (includes store reassignment) | Standalone page |
+| `/stores` | List stores + inline add/delete | Single page |
+| `/stores/[id]` | **Store detail**: edit store inline, all purchases at this store (searchable) | Standalone page |
+| `/items` | List canonical items + inline add/delete | Single page |
+| `/items/[id]` | **Item detail**: edit item inline, linked purchases, link suggestions | Standalone page |
+| `/wishlist` | List + inline add/edit/delete entries | Single page |
 
 ### Bottom navigation bar
-🏠 Home | 📋 Purchases | [+] Add | 🏪 Stores | 🍾 Items
 
-The [+] button is context-aware:
-- On `/stores/[id]`: pre-fills store_id
-- On `/items/[id]`: pre-fills item_id + name
-- Elsewhere with geo-detected store: pre-fills store_id from geo
-- Otherwise: no pre-fill
+All authenticated pages include a persistent bottom navigation bar:
 
-### Dashboard layout (top to bottom)
-1. Search bar (searches ALL purchases, no store filter)
-2. Geo-detected store info link (hidden if no detection)
-3. Wishlist section (prominent, tappable entries pre-fill search)
-4. Recent purchases list
-5. Bottom nav
+```
+┌──────────────────────────────────────────┐
+│  🏠 Home   📋 List   [+]   🏪 Stores   🍾 Items │
+└──────────────────────────────────────────┘
+```
 
-### Purchase card display
-- Line 1: raw_name (left) + €/L price (right)
-- Line 2: unit_price · volume · quantity
-- Line 3: store name (link) · date
-- Badge if linked: item.name + category
+| Icon | Label | Links to |
+|---|---|---|
+| 🏠 | Home | `/` (dashboard) |
+| 📋 | List | `/purchases` (full history) |
+| [+] | Add | `/purchases/new` (context-aware) |
+| 🏪 | Stores | `/stores` |
+| 🍾 | Items | `/items` |
+
+**The `[+]` button is context-aware with geo-detection fallback:**
+
+| Current page | Store detected? | `[+]` links to | Pre-filled fields |
+|---|---|---|---|
+| `/stores/[id]` | (irrelevant) | `/purchases/new?store_id=<page_store_id>` | Page's store |
+| `/items/[id]` | (irrelevant) | `/purchases/new?item_id=<id>&name=<name>` | Item + name |
+| Any other page | Yes | `/purchases/new?store_id=<detected_id>` | Geo-detected store |
+| Any other page | No | `/purchases/new` | None |
+
+**Priority:** Explicit page context (store detail, item detail) > geo-detected store > no pre-fill.
+
+**The pre-filled store is always editable** — it's a convenience default, not a constraint.
+
+**Implementation:** `BottomNav` reads geo-detected store from a React context (`GeoContext`) that is set by the `GeoLocator` component in the root layout. The context holds `{ detectedStore: Store | null }`.
+
+**Wishlist** is accessed from the dashboard (prominent section). It does not need its own bottom nav slot.
+
+### Dashboard (`/`) — the primary screen
+
+**Layout (top to bottom):**
+
+```
+┌─────────────────────────────────┐
+│  🔍 Search purchases...        │  ← searches ALL purchases (any store)
+├─────────────────────────────────┤
+│  📍 You're near: BevMo →       │  ← informational link to /stores/[id]
+├─────────────────────────────────┤
+│  📋 Wishlist (3)                │
+│  ┌─────────────────────────┐    │
+│  │ Torres 10 brandy     [→]│    │  ← tap to pre-fill search
+│  │ Hendrick's Gin       [→]│    │
+│  │ Oban 14              [→]│    │
+│  └─────────────────────────┘    │
+├─────────────────────────────────┤
+│  Recent purchases:              │
+│                                 │
+│  Hendrick's Gin        €40.71/L│
+│  €28.50 · 700ml · qty 1        │
+│  BevMo → · 3 Jan 2026          │
+│                                 │
+│  Torres 10             €14.99/L│
+│  €14.99 · 1000ml · qty 1       │
+│  Maxima → · 15 Dec 2025        │
+│                                 │
+├─────────────────────────────────┤
+│  🏠    📋    [+]    🏪    🍾  │
+└─────────────────────────────────┘
+```
+
+**Dashboard rules:**
+- Search bar searches ALL purchases across all stores (matches `raw_name` OR linked `item.name` via `ILIKE`)
+- **No store filter on dashboard — ever**
+- Geo-detected store shown as informational link → tapping goes to `/stores/[id]`
+- Geo bar is hidden when no store is detected
+- App is fully functional with no geo/store detection
+- Wishlist shown prominently above recent purchases
+- Wishlist entries are tappable → pre-fill search bar with entry text
+- Store names on purchase cards are links to `/stores/[id]`
+- Each purchase card shows item badge if linked to a canonical item
+
+**Purchase card display order:**
+- **Line 1:** `raw_name` (left-aligned) + `price_per_liter` (right-aligned, calculated as `unit_price_eur / unit_volume_ml * 1000`)
+- **Line 2:** `unit_price_eur` · `unit_volume_ml` · `quantity`
+- **Line 3:** `store.name` (link to `/stores/[id]`) · `purchased_at`
+- **Badge (if linked):** `item.name` + `category`
 
 ### Wishlist → Purchase → Remove flow
-Tap wishlist entry → pre-fill search → user taps Buy → `/purchases/new?from_wishlist=<id>&name=<text>` → after save, prompt to remove wishlist entry
 
-### Store deletion
-Show error if store has purchases, suggest editing purchases to reassign
+1. User taps wishlist entry "Torres 10" on dashboard
+2. Search bar pre-fills "Torres 10", matching purchase results appear
+3. User reviews prices across stores
+4. User taps "Add Purchase" → navigates to `/purchases/new?from_wishlist=<wishlist_entry_id>&name=Torres+10`
+5. Purchase form opens with product name pre-filled from `name` param
+6. User completes and submits the purchase
+7. Success screen detects `from_wishlist` param and shows prompt:
+   > ✅ Purchase saved. Remove "Torres 10" from wishlist? **[Yes]** [No]
+8. If user taps **Yes** → `deleteWishlistEntry(id)` is called → redirect to dashboard
+9. If user taps **No** → redirect to dashboard, wishlist entry remains
 
-### Typeahead
-Debounced 300ms ILIKE queries, store selector allows inline creation, purchase name searches items + past raw_names
+**Implementation notes:**
+- `from_wishlist` is an optional URL query parameter, not stored in the database
+- The `createPurchase` server action does NOT delete the wishlist entry
+- The client-side success handler reads `from_wishlist` and shows the prompt
+- The delete is a separate `deleteWishlistEntry` call triggered by user confirmation
 
-### Geolocation
-Haversine distance, 200m threshold, client-side
+### Store deletion flow
 
-### `/purchases/new` query params
-store_id, item_id, name, from_wishlist (all optional)
+When user taps delete on a store:
+
+1. Server action `deleteStore(id)` attempts to delete the store
+2. **If no purchases reference it:** store is deleted, UI refreshes
+3. **If purchases reference it:** Postgres `on delete restrict` prevents deletion, action returns error
+4. Client shows message: *"Cannot delete this store — it has N purchases. Edit those purchases to reassign them to a different store first."*
+
+The user can reassign purchases manually by editing each purchase and changing its store via the store selector on the edit form.
+
+### Typeahead behavior
+
+**Store selector** (on add-purchase form, on edit-purchase form):
+- Query: `select id, name from stores where user_id = auth.uid() and name ilike '%' || $1 || '%' order by name limit 10`
+- Debounced input (300ms)
+- Show dropdown with matches
+- Allow creating new store inline
+
+**Purchase name** (on add-purchase form):
+- Query two sources, merge results:
+  - Canonical items: `select id, name, category from items where user_id = auth.uid() and name ilike '%' || $1 || '%' order by name limit 10`
+  - Past raw names: `select distinct raw_name from purchases where user_id = auth.uid() and raw_name ilike '%' || $1 || '%' order by raw_name limit 10`
+- Display items first (with category badge), then raw names
+- Debounced input (300ms)
+- Selecting an item → sets `item_id`, pre-fills `raw_name` (editable)
+- Selecting a raw name → sets `raw_name`, `item_id` remains null
+- Typing a new name → option to create item inline or skip
+
+**Dashboard search:**
+- Query: matches on `raw_name` OR linked `item.name` via `ILIKE`
+- Debounced input (300ms)
+- Results update in real-time below the search bar
+
+### Geolocation matching logic
+
+```typescript
+function findNearestStore(
+  userLat: number,
+  userLng: number,
+  stores: Store[],
+  maxDistanceMeters: number = 200
+): Store | null {
+  // Haversine formula for each store with non-null geo_lat/geo_lng
+  // Return closest store within maxDistanceMeters, or null
+}
+```
+
+- Runs client-side (stores list is small, already fetched)
+- Only considers stores with non-null `geo_lat` and `geo_lng`
+- Threshold: 200m (configurable)
+
+### `/purchases/new` query parameters
+
+```
+/purchases/new
+  ?store_id=<uuid>           # pre-select store
+  &item_id=<uuid>            # pre-select item
+  &name=<text>               # pre-fill raw_name
+  &from_wishlist=<uuid>      # track wishlist entry for post-purchase prompt
+```
+
+All params are optional. The form works with none, some, or all of them.
 
 ---
 
 ## 7. Server Actions
 
-- `lib/actions/stores.ts`: createStore, updateStore, deleteStore (returns has_purchases error)
-- `lib/actions/purchases.ts`: createPurchase (with optional inline item creation), updatePurchase, deletePurchase
-- `lib/actions/items.ts`: createItem, updateItem, deleteItem, linkPurchasesToItem, unlinkPurchaseFromItem
-- `lib/actions/wishlist.ts`: createWishlistEntry, updateWishlistEntry, deleteWishlistEntry
+```
+lib/actions/stores.ts
+  → createStore(formData: { name, geo_lat?, geo_lng? })
+  → updateStore(id, formData: { name, geo_lat?, geo_lng? })
+  → deleteStore(id)
+    // Attempts delete. If store has purchases, Postgres rejects (restrict).
+    // Returns { error: 'has_purchases', count: N } so client can show message.
 
-Each action: server Supabase client → insert/update/delete → revalidatePath → return result
+lib/actions/purchases.ts
+  → createPurchase(formData: {
+      store_id, raw_name, purchased_at, quantity,
+      unit_volume_ml?, unit_price_eur,
+      item_id?, notes?, product_url?
+    })
+    // Optionally creates a new item in the same action if user
+    // chose to create one inline (receives item fields instead of item_id).
+  → updatePurchase(id, formData)
+  → deletePurchase(id)
+
+lib/actions/items.ts
+  → createItem(formData: { name, category?, default_volume_ml? })
+  → updateItem(id, formData)
+  → deleteItem(id)
+  → linkPurchasesToItem(itemId, purchaseIds: string[])
+  → unlinkPurchaseFromItem(purchaseId)
+
+lib/actions/wishlist.ts
+  → createWishlistEntry(formData: { text, notes? })
+  → updateWishlistEntry(id, formData: { text, notes? })
+  → deleteWishlistEntry(id)
+```
+
+Each action:
+1. Creates server Supabase client (cookie-aware)
+2. Performs insert/update/delete (RLS enforces ownership)
+3. Calls `revalidatePath()` to refresh the page
+4. Returns `{ success: true }` or `{ error: string }`
+
+**Note on `createPurchase` with inline item creation:**
+- If the form includes `new_item: { name, category?, default_volume_ml? }` instead of `item_id`, the action:
+  1. Creates the item first (`insert into items`)
+  2. Uses the returned `item.id` as `item_id` for the purchase
+  3. Both operations in a single action call
 
 ---
 
-## 8. Onboarding
+## 8. Onboarding Flow
 
-visit `/` → no session → `/login` → magic link → `/auth/callback` → session → `/` → empty state
+1. User visits `/` → middleware detects no session → redirect to `/login`
+2. User enters email → `supabase.auth.signInWithOtp({ email })`
+3. User clicks magic link in email
+4. `/auth/callback` exchanges code for session → redirect to `/`
+5. Trigger auto-creates `profiles` row
+6. `/` shows empty state: *"Welcome to Boozer! Start by adding a store you shop at, then log your first purchase."*
+7. User creates a store → adds a purchase → app is live
+
+**No manual SQL. No env vars. No admin setup.**
 
 ---
 
-## 9. Data Import
+## 9. Data Import (Excel Migration)
 
-`scripts/import-excel.ts` reads CSV, creates stores, inserts purchases.
-`scripts/sample-data.csv` contains test data.
+**Purpose:** Seed the database with historical purchase data from an existing Excel spreadsheet. This is a one-time migration run after initial deployment.
 
-CSV format:
+**Source format (Excel/CSV):**
+
+| Column | Example |
+|---|---|
+| Date purchased | 2024-03-15 |
+| Store name | Maxima |
+| Product name | Torres 10 |
+| Volume in liters | 1 |
+| Price per bottle/item | 14.99 |
+| Notes | freeform — FX info, tax, sale, gift, quantity, discounts |
+| Price per 1l | 14.99 (calculated, not imported) |
+
+**Column mapping:**
+
+| Excel column | Schema field | Transformation |
+|---|---|---|
+| Date purchased | `purchases.purchased_at` | Direct (date) |
+| Store name | `stores.name` → `purchases.store_id` | Deduplicate, create stores, reference by FK |
+| Product name | `purchases.raw_name` | Direct |
+| Volume in liters | `purchases.unit_volume_ml` | `value × 1000` |
+| Price per bottle/item | `purchases.unit_price_eur` | Direct |
+| Notes | `purchases.notes` | Direct (import as-is) |
+| Price per 1l | (not imported) | Calculated at display time |
+
+**Import script:** `scripts/import-excel.ts`
+
+**Script behavior:**
+1. Reads CSV (exported from Excel)
+2. Extracts unique store names → bulk-creates `stores` rows (no geo for imported stores)
+3. For each purchase row:
+   - Looks up `store_id` by name
+   - Converts volume: `liters × 1000` → ml
+   - Sets `quantity = 1` (default; notes may contain actual quantity but parsing is deferred)
+   - Sets `user_id` from environment variable or script argument
+4. Bulk-inserts purchases
+5. Uses Supabase service role key (`SUPABASE_SERVICE_ROLE_KEY`) to bypass RLS for import
+
+**Post-import manual steps (via app UI):**
+- Review imported stores, add geolocation where desired
+- Create canonical items (e.g., "Torres 10" / Brandy)
+- Link imported purchases to items using the `/items/[id]` suggestion UI
+
+**Timing:** Run after v1 is deployed and tested with a few manual entries. The import validates that the schema handles real data correctly.
+
+---
+
+## 10. Project Structure
+
 ```
-store_name,raw_name,purchased_at,quantity,unit_volume_ml,unit_price_eur,notes
+app/
+  layout.tsx                    # root layout, includes BottomNav + GeoContext
+  page.tsx                      # dashboard (home)
+  login/page.tsx                # magic link form
+  auth/callback/route.ts        # code exchange
+  purchases/
+    page.tsx                    # full history + search
+    new/page.tsx                # add form (inline item creation, query param pre-fill)
+    [id]/edit/page.tsx          # edit form (includes store reassignment)
+  stores/
+    page.tsx                    # list + inline add/delete
+    [id]/page.tsx               # detail + inline edit + purchases at store
+  items/
+    page.tsx                    # list + inline add/delete
+    [id]/page.tsx               # detail + inline edit + linked purchases + suggestions
+  wishlist/page.tsx             # list + inline add/edit/delete
+
+components/
+  BottomNav.tsx                 # persistent nav bar, reads GeoContext for [+] pre-fill
+  StoreSelector.tsx             # typeahead store picker (create new inline)
+  PurchaseNameInput.tsx         # typeahead: searches items + raw_names, inline item creation
+  PurchaseCard.tsx              # display: raw_name + €/L, price + vol + qty, store link + date
+  GeoLocator.tsx                # sets GeoContext with detected store
+  WishlistPanel.tsx             # dashboard wishlist section (tappable entries)
+  ItemBadge.tsx                 # item.name + category chip on purchase cards
+  LinkSuggestions.tsx           # unlinked purchase suggestions on item detail page
+  InlineEditor.tsx              # reusable edit-in-place component (stores, items)
+  EmptyState.tsx                # reusable empty state component
+  WishlistRemovePrompt.tsx      # post-purchase prompt to remove wishlist entry
+
+lib/
+  supabase/
+    client.ts                   # browser client (for typeahead queries)
+    server.ts                   # server client (cookie-aware, for actions)
+    middleware.ts                # session refresh logic
+  actions/
+    stores.ts
+    purchases.ts
+    items.ts
+    wishlist.ts
+  geo.ts                        # Haversine distance, findNearestStore
+  types.ts                      # DB types
+  context/
+    GeoContext.tsx               # React context for geo-detected store
+
+supabase/
+  schema.sql                    # all tables, triggers
+  rls.sql                       # all policies
+  seed.sql                      # optional dev seed data
+
+scripts/
+  import-excel.ts               # one-time CSV import
+  sample-data.csv               # sanitized test data
+
+middleware.ts                    # Next.js middleware → calls lib/supabase/middleware.ts
+public/
+  manifest.json
+  icons/
 ```
+
+---
+
+## 11. Acceptance Criteria (MVP)
+
+### Authentication
+- [ ] User can sign in with magic link and stays logged in across browser restarts (90-day refresh token)
+
+### Dashboard
+- [ ] Dashboard shows: search bar, geo-detected store (as informational link), wishlist, recent purchases
+- [ ] Dashboard search returns ALL purchases across all stores (matches `raw_name` OR linked `item.name`)
+- [ ] Dashboard does NOT filter by store
+- [ ] Geo-detected store is an informational link to `/stores/[id]`, not a filter
+- [ ] Geo bar is hidden when no store is detected
+- [ ] App is fully functional with no geo/store detection
+
+### Wishlist
+- [ ] Wishlist is shown prominently on dashboard above recent purchases
+- [ ] Wishlist entries are tappable → pre-fill dashboard search bar
+- [ ] User can add/edit/delete wishlist entries (text + optional notes)
+- [ ] After purchase via wishlist tap flow, user is prompted to remove the wishlist entry
+
+### Purchases
+- [ ] User can add a purchase with typeahead on store name and product name
+- [ ] Typeahead shows both canonical items and past raw_names
+- [ ] User can create a new item inline during purchase creation
+- [ ] User can skip item creation (save with raw_name only)
+- [ ] `purchased_at` defaults to today's date (date picker, not datetime)
+- [ ] User can view purchase history with search-by-name filtering
+- [ ] Each purchase displays: raw_name + €/L (line 1), unit price + volume + qty (line 2), store link + date (line 3)
+- [ ] Linked purchases show item badge (item.name + category)
+- [ ] Store names on purchase cards link to `/stores/[id]`
+- [ ] User can edit/delete a purchase
+- [ ] Editing a purchase allows reassigning to a different store
+
+### Stores
+- [ ] User can create/edit/delete stores (with optional geolocation)
+- [ ] Store editing is inline on the detail page
+- [ ] Store detail page shows all purchases at that store (searchable)
+- [ ] Deleting a store with no purchases works immediately
+- [ ] Deleting a store with purchases shows clear error message with count
+- [ ] User can reassign purchases to a different store by editing each purchase
+
+### Items
+- [ ] User can create/edit/delete canonical items (name, category, default volume)
+- [ ] Item editing is inline on the detail page
+- [ ] Item detail page shows all linked purchases
+- [ ] Item detail page shows suggested unlinked purchases (name match)
+- [ ] User can link/unlink purchases to items
+
+### General UX
+- [ ] Persistent bottom navigation bar is visible on every authenticated page
+- [ ] Bottom nav includes: Home, List, Add (+), Stores, Items
+- [ ] `[+]` pre-fills geo-detected store when available
+- [ ] `[+]` pre-fills store when on a store detail page (overrides geo)
+- [ ] `[+]` pre-fills item + name when on an item detail page
+- [ ] `[+]` carries `from_wishlist` param through the wishlist → purchase flow
+
+### Data Import
+- [ ] Import script reads CSV and creates stores + purchases
+- [ ] Imported stores have correct names, no geolocation (to be added manually)
+- [ ] Imported purchases have correct date, raw_name, volume (converted from L to ml), unit price, and notes
+- [ ] Imported purchases default to `quantity = 1`
+- [ ] All imported data belongs to the correct user
+- [ ] After import, purchases are searchable on the dashboard
+- [ ] After import, canonical items can be created and linked to imported purchases via the app UI
+
+### Security
+- [ ] Second user signing up sees only their own data
+- [ ] RLS blocks cross-user data access
+- [ ] App works on mobile (responsive, PWA-installable)
+
+---
+
+## 12. Future Enhancement Paths
+
+| Enhancement | Migration path | Breaking? |
+|---|---|---|
+| **Household sharing** | Add `households`, `household_members` tables. Add nullable `household_id` to all user-scoped tables. Backfill with default household per user. Update RLS. | No |
+| **Photo uploads** | Enable Supabase Storage bucket. Build upload UI. Populate existing `photo_urls` column. | No |
+| **Category normalization** | Replace freeform `items.category` text with a `categories` table + FK. Migrate existing values. | No |
+| **FX conversion** | `fx_currency` + `fx_unit_price` columns already exist. Add conversion API call on input. | No |
+| **Store address** | Add `address text` column to stores. | No |
+| **Wishlist status tracking** | Add `status` column + enum instead of delete. | No |
+| **Better search** | Replace `ILIKE` with `pg_trgm` trigram matching or Postgres full-text search (`tsvector`/`tsquery`). | No |
+| **Auto item matching** | Use `pg_trgm` similarity scoring to auto-suggest item links on purchase creation. | No |
+| **Barcode scanning** | Add `barcode_ean` to items. Integrate camera scan library. | No |
+| **Bulk store reassignment on delete** | Add `deleteStoreAndReassign(storeId, targetStoreId)` action. Show store picker dialog before deletion. | No |
+| **Volume unit toggle** | UI-only change. Accept ml/cl/L input, convert to ml for storage, display in preferred unit. No schema change. | No |
+| **Parse structured data from notes** | Script or UI to extract FX amounts, quantities, gift recipients, discounts from imported notes into proper fields. | No |
+| **In-app CSV import** | Build a `/settings/import` page with file upload, column mapping UI, preview, and confirm. Replaces the script for future imports. | No |
