@@ -1,7 +1,8 @@
 'use client'
 
+import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
-import { parseGoogleMapsUrl, updateStore } from '@/lib/actions/stores'
+import { parseGoogleMapsUrl, updateStore, deleteStore } from '@/lib/actions/stores'
 import InlineEditor from '@/components/InlineEditor'
 import type { Store } from '@/lib/types'
 
@@ -10,8 +11,10 @@ type Props = {
 }
 
 export default function StoreDetailHeader({ store: initialStore }: Props) {
+  const router = useRouter()
   const [store, setStore] = useState(initialStore)
   const [editingLocation, setEditingLocation] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [latValue, setLatValue] = useState(store.geo_lat != null ? String(store.geo_lat) : '')
   const [lngValue, setLngValue] = useState(store.geo_lng != null ? String(store.geo_lng) : '')
   const [mapsUrl, setMapsUrl] = useState('')
@@ -104,6 +107,16 @@ export default function StoreDetailHeader({ store: initialStore }: Props) {
     setEditingLocation(false)
   }
 
+  const handleDelete = async () => {
+    if (!window.confirm(`Delete store "${store.name}"? This cannot be undone.`)) return
+    setDeleting(true)
+    const result = await deleteStore(store.id)
+    setDeleting(false)
+    if (result.success) {
+      router.push('/stores')
+    }
+  }
+
   const hasCoordinates = store.geo_lat != null && store.geo_lng != null
   const mapsLink = hasCoordinates
     ? `https://www.google.com/maps/search/?api=1&query=${store.geo_lat},${store.geo_lng}`
@@ -124,22 +137,18 @@ export default function StoreDetailHeader({ store: initialStore }: Props) {
           <div>
             <p className="text-xs text-gray-400">Store location</p>
             {hasCoordinates ? (
-              <p className="text-sm text-gray-900">
-                {store.geo_lat}, {store.geo_lng}
-              </p>
-            ) : (
-              <p className="text-sm text-gray-500">Not set</p>
-            )}
-            {mapsLink ? (
               <a
                 href={mapsLink}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-block mt-1 text-xs text-indigo-600 hover:underline"
+                className="inline-flex items-center gap-1 text-sm text-indigo-600 hover:text-indigo-700 hover:underline"
               >
-                Open in Google Maps
+                <span>📍</span>
+                <span>{store.geo_lat}, {store.geo_lng}</span>
               </a>
-            ) : null}
+            ) : (
+              <p className="text-sm text-gray-500">Not set</p>
+            )}
           </div>
           {!editingLocation ? (
             <button
@@ -224,6 +233,17 @@ export default function StoreDetailHeader({ store: initialStore }: Props) {
             </div>
           </div>
         ) : null}
+      </div>
+
+      <div className="mt-4 pt-4 border-t border-gray-200">
+        <button
+          type="button"
+          onClick={handleDelete}
+          disabled={deleting}
+          className="w-full px-4 py-2 bg-red-50 text-red-600 rounded-lg text-sm font-medium hover:bg-red-100 disabled:opacity-50 transition-colors"
+        >
+          {deleting ? 'Deleting…' : 'Delete store'}
+        </button>
       </div>
     </div>
   )
