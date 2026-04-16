@@ -2,8 +2,9 @@ import { redirect, notFound } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import BottomNav from '@/components/BottomNav'
-import PurchaseCard from '@/components/PurchaseCard'
 import StoreDetailHeader from './StoreDetailHeader'
+import { Suspense } from 'react'
+import StorePurchasesSearchList from './StorePurchasesSearchList'
 
 export default async function StoreDetailPage({
   params,
@@ -49,19 +50,12 @@ export default async function StoreDetailPage({
           </Link>
         </div>
 
-        {purchases?.length ? (
-          <div className="space-y-3">
-            {purchases.map((p) => (
-              <Link key={p.id} href={`/purchases/${p.id}/edit`} className="block">
-                <PurchaseCard purchase={p} />
-              </Link>
-            ))}
-          </div>
-        ) : (
-          <p className="text-sm text-gray-400 text-center py-8">
-            No purchases at this store yet.
-          </p>
-        )}
+        <Suspense>
+          <StorePurchasesSearchList
+            storeId={id}
+            initialPurchases={purchases ?? []}
+          />
+        </Suspense>
       </main>
 
       <BottomNav />

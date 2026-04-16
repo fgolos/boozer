@@ -13,9 +13,12 @@ export default function PurchaseCard({ purchase }: Props) {
   return (
     <div className="bg-white rounded-xl border border-gray-200 p-4 shadow-sm">
       <div className="flex items-start justify-between gap-2">
-        <span className="font-semibold text-gray-900 text-sm leading-snug">
+        <Link
+          href={`/purchases/${purchase.id}/edit`}
+          className="font-semibold text-gray-900 text-sm leading-snug hover:underline"
+        >
           {purchase.raw_name}
-        </span>
+        </Link>
         <span className="text-sm font-mono text-indigo-700 shrink-0">
           {formatPricePerLiter(ppl)}
         </span>

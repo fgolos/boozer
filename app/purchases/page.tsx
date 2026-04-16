@@ -2,8 +2,8 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import BottomNav from '@/components/BottomNav'
-import PurchaseCard from '@/components/PurchaseCard'
-import EmptyState from '@/components/EmptyState'
+import { Suspense } from 'react'
+import PurchasesSearchList from './PurchasesSearchList'
 
 export default async function PurchasesPage() {
   const supabase = await createClient()
@@ -28,28 +28,9 @@ export default async function PurchasesPage() {
       </header>
 
       <main className="max-w-lg mx-auto px-4 pt-4">
-        {purchases?.length ? (
-          <div className="space-y-3">
-            {purchases.map((p) => (
-              <Link key={p.id} href={`/purchases/${p.id}/edit`} className="block">
-                <PurchaseCard purchase={p} />
-              </Link>
-            ))}
-          </div>
-        ) : (
-          <EmptyState
-            title="No purchases yet"
-            description="Start tracking your purchases."
-            action={
-              <Link
-                href="/purchases/new"
-                className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-sm"
-              >
-                Add purchase
-              </Link>
-            }
-          />
-        )}
+        <Suspense>
+          <PurchasesSearchList initialPurchases={purchases ?? []} />
+        </Suspense>
       </main>
 
       <BottomNav />
