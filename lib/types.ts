@@ -1,0 +1,86 @@
+export type Profile = {
+  id: string
+  created_at: string
+}
+
+export type Store = {
+  id: string
+  user_id: string
+  name: string
+  geo_lat: number | null
+  geo_lng: number | null
+  created_at: string
+  updated_at: string
+}
+
+export type Item = {
+  id: string
+  user_id: string
+  name: string
+  default_volume_ml: number | null
+  category: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type Purchase = {
+  id: string
+  user_id: string
+  store_id: string
+  raw_name: string
+  purchased_at: string
+  quantity: number
+  unit_volume_ml: number | null
+  unit_price_eur: string
+  fx_currency: string | null
+  fx_unit_price: string | null
+  product_url: string | null
+  notes: string | null
+  photo_urls: string[] | null
+  item_id: string | null
+  created_at: string
+  updated_at: string
+  store?: Store
+  item?: Item | null
+}
+
+export type WishlistEntry = {
+  id: string
+  user_id: string
+  text: string
+  notes: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type ActionResult<T = void> =
+  | { success: true; data: T }
+  | { success: false; error: string }
+
+export type PricePerLiter = number | null
+
+export function computePricePerLiter(
+  unit_price_eur: string | number,
+  unit_volume_ml: number | null
+): PricePerLiter {
+  const price = Number(unit_price_eur)
+  if (!unit_volume_ml || unit_volume_ml <= 0 || isNaN(price)) return null
+  return (price / unit_volume_ml) * 1000
+}
+
+export function formatPricePerLiter(ppl: PricePerLiter): string {
+  if (ppl === null) return '—'
+  return `€${ppl.toFixed(2)}/L`
+}
+
+export function formatPrice(price: string | number): string {
+  return `€${Number(price).toFixed(2)}`
+}
+
+export function formatDate(date: string): string {
+  return new Date(date + 'T00:00:00').toLocaleDateString('en-IE', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
+}
