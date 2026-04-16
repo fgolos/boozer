@@ -1,0 +1,161 @@
+'use client'
+
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { updatePurchase, deletePurchase } from '@/lib/actions/purchases'
+import StoreSelector from '@/components/StoreSelector'
+import type { Purchase, Store } from '@/lib/types'
+
+type Props = {
+  purchase: Purchase
+}
+
+export default function EditPurchaseForm({ purchase }: Props) {
+  const router = useRouter()
+  const [store, setStore] = useState<Store | null>(purchase.store ?? null)
+  const [rawName, setRawName] = useState(purchase.raw_name)
+  const [price, setPrice] = useState(String(purchase.unit_price_eur))
+  const [volume, setVolume] = useState(String(purchase.unit_volume_ml ?? ''))
+  const [quantity, setQuantity] = useState(String(purchase.quantity))
+  const [date, setDate] = useState(purchase.purchased_at)
+  const [notes, setNotes] = useState(purchase.notes ?? '')
+  const [productUrl, setProductUrl] = useState(purchase.product_url ?? '')
+  const [saving, setSaving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!store) { setError('Please select a store.'); return }
+    setSaving(true)
+    setError(null)
+    const result = await updatePurchase(purchase.id, {
+      store_id: store.id,
+      raw_name: rawName.trim(),
+      purchased_at: date,
+      quantity: parseInt(quantity) || 1,
+      unit_volume_ml: volume ? parseInt(volume) : null,
+      unit_price_eur: parseFloat(price),
+      product_url: productUrl || null,
+      notes: notes || null,
+    })
+    setSaving(false)
+    if (!result.success) { setError(result.error); return }
+    router.push('/purchases')
+  }
+
+  const handleDelete = async () => {
+    if (!confirm('Delete this purchase?')) return
+    setDeleting(true)
+    await deletePurchase(purchase.id)
+    router.push('/purchases')
+  }
+
+  return (
+    <form onSubmit={handleSave} className="max-w-lg mx-auto px-4 pt-4 pb-8 space-y-5">
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">Store</label>
+        <StoreSelector value={store} onChange={setStore} />
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">Product name</label>
+        <input
+          type="text"
+          value={rawName}
+          onChange={(e) => setRawName(e.target.value)}
+          required
+          className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        />
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Price (€)</label>
+          <input
+            type="number"
+            value={price}
+            onChange={(e) => setPrice(e.target.value)}
+            step="0.01"
+            min="0"
+            required
+            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Volume (mL)</label>
+          <input
+            type="number"
+            value={volume}
+            onChange={(e) => setVolume(e.target.value)}
+            min="0"
+            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Quantity</label>
+          <input
+            type="number"
+            value={quantity}
+            onChange={(e) => setQuantity(e.target.value)}
+            min="1"
+            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Date</label>
+          <input
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+        </div>
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">Notes</label>
+        <textarea
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          rows={2}
+          className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+        />
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">Product URL</label>
+        <input
+          type="url"
+          value={productUrl}
+          onChange={(e) => setProductUrl(e.target.value)}
+          className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        />
+      </div>
+
+      {error && (
+        <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+          {error}
+        </p>
+      )}
+
+      <div className="flex gap-3">
+        <button
+          type="submit"
+          disabled={saving}
+          className="flex-1 py-3 bg-indigo-600 text-white rounded-xl font-semibold text-sm disabled:opacity-50"
+        >
+          {saving ? 'Saving…' : 'Save changes'}
+        </button>
+        <button
+          type="button"
+          onClick={handleDelete}
+          disabled={deleting}
+          className="px-5 py-3 border border-red-300 text-red-600 rounded-xl text-sm font-semibold disabled:opacity-50"
+        >
+          {deleting ? '…' : 'Delete'}
+        </button>
+      </div>
+    </form>
+  )
+}
