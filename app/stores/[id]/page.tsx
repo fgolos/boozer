@@ -1,6 +1,7 @@
 import { redirect, notFound } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
+import PageHeader from '@/components/PageHeader'
 import BottomNav from '@/components/BottomNav'
 import StoreDetailHeader from './StoreDetailHeader'
 import { Suspense } from 'react'
@@ -29,11 +30,7 @@ export default async function StoreDetailPage({
 
   return (
     <div className="min-h-screen pb-24">
-      <header className="sticky top-0 z-40 bg-white border-b border-gray-200 px-4 py-3 shadow-sm">
-        <Link href="/stores" className="text-sm text-indigo-500 hover:underline">
-          ← Stores
-        </Link>
-      </header>
+      <PageHeader backHref="/stores" backLabel="Stores" hideSignOut={true} />
 
       <main className="max-w-lg mx-auto px-4 pt-4 space-y-4">
         <StoreDetailHeader store={store} />

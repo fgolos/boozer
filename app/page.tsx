@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
+import PageHeader from '@/components/PageHeader'
 import BottomNav from '@/components/BottomNav'
 import WishlistPanel from '@/components/WishlistPanel'
 import PurchaseCard from '@/components/PurchaseCard'
@@ -31,17 +32,7 @@ export default async function DashboardPage() {
 
   return (
     <div className="min-h-screen pb-24">
-      <header className="sticky top-0 z-40 bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between shadow-sm">
-        <h1 className="font-bold text-lg text-indigo-600">🍾 Boozer</h1>
-        <form action="/auth/signout" method="POST">
-          <button
-            type="submit"
-            className="text-xs text-gray-400 hover:text-gray-600"
-          >
-            Sign out
-          </button>
-        </form>
-      </header>
+      <PageHeader />
 
       <main className="max-w-lg mx-auto px-4 pt-4 space-y-5">
         <GeoLocator stores={stores ?? []} />

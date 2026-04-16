@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import PageHeader from '@/components/PageHeader'
 import BottomNav from '@/components/BottomNav'
 import ItemsList from './ItemsList'
 
@@ -15,9 +16,7 @@ export default async function ItemsPage() {
 
   return (
     <div className="min-h-screen pb-24">
-      <header className="sticky top-0 z-40 bg-white border-b border-gray-200 px-4 py-3 shadow-sm">
-        <h1 className="font-bold text-lg">Items</h1>
-      </header>
+      <PageHeader title="Items" />
 
       <ItemsList items={items ?? []} />
 

@@ -138,7 +138,7 @@ export default function StoreDetailHeader({ store: initialStore }: Props) {
             <p className="text-xs text-gray-400">Store location</p>
             {hasCoordinates ? (
               <a
-                href={mapsLink}
+                href={mapsLink!}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 text-sm text-indigo-600 hover:text-indigo-700 hover:underline"
