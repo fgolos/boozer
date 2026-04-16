@@ -1,8 +1,374 @@
 store_name,raw_name,purchased_at,quantity,unit_volume_ml,unit_price_eur,notes
-Local Off-Licence,Jameson Irish Whiskey 700mL,2024-01-15,1,700,24.99,
-SuperValu,Talisker 10 Year Old,2024-02-20,1,700,49.99,On offer
-Local Off-Licence,Sauvignon Blanc,2024-03-01,2,750,9.99,Great for weeknights
-Lidl,Tullamore D.E.W. 700mL,2024-03-10,1,700,21.99,
-SuperValu,Pinot Grigio 750mL,2024-04-01,1,750,11.99,
-Local Off-Licence,Hendricks Gin 700mL,2024-04-12,1,700,32.99,
-Lidl,Chieftain Whiskey 1L,2024-05-05,1,1000,19.99,Good value
+IKI Bajorų kelias,Caribia Ginger Beer,2022-08-21,1,330,0.69,
+Sangaida,Pulltex Inox Stopper for Sparkling Wine,2022-09-23,1,,6.47,
+Sangaida,Freeflow Pourer Stainless Steel,2022-09-23,1,,1.82,
+Sangaida,Buteliukas stikl. lašams 20ml,2022-09-23,1,20,1.19,
+balticxl.lt,Kalvadosas-Pere Magloire VSOP 40% 0.5L,2022-10-12,1,500,17.99,
+balticxl.lt,Romas-Plantation Original Dark 40% 0.7L,2022-10-12,1,700,18.99,
+balticxl.lt,Likeris-Bols Blue Curacao 21% 0.7L,2022-10-12,1,700,11.99,
+ABC Hwy 72,PIRASSUNUNGA CACHACA 51- BRAZIL 80 PR. LITER,2022-10-28,1,700,26.6,$26.49 ($24.99 plus 6% tax)
+ABC Hwy 72,DEL MAGUEY VIDA MEZCAL 84 PR. 750 ML,2022-11-02,1,750,41.89,$41.33 ($38.99 plus 6% tax)
+ABC Hwy 72,RITTENHOUSE RYE B.I.B. 100 PR. 4 YR. 750 ML,2022-11-02,1,750,29,$28.61 ($26.99 plus 6% tax)
+balticxl.lt,Royal Club Ginger Ale,2022-11-08,1,330,0.49,
+balticxl.lt,Vermutas-Cocchi Storico Vermouth Di Torino 16% 0.75L,2022-11-08,1,750,18.99,
+balticxl.lt,Vermutas-Martini Bianco 15% 1L,2022-11-08,1,1000,11.99,
+balticxl.lt,Likeris-Galliano L'Autentico 42.3% 0.5L,2022-11-08,1,500,15.99,
+balticxl.lt,Aperityvas-Fernet Branca 39% 0.7L + Glas,2022-11-08,1,700,21.99,
+Maxima Akropolis,Gordon's Gin 1L,2022-11-11,1,1000,17.99,
+Maxima Akropolis,Rasa Soda,2022-11-11,1,1000,0.89,
+Sangaida,MONIN Cloudy Lemonade bazė 1 l,2022-12-09,1,1000,6.99,
+gerimas.lt,CHAMBORD BLACK RASPBERRY LIQUEUR 0.5L (16.5%),2022-12-08,1,500,16.49,
+gerimas.lt,"Havana Club 3 0,7L 40%",2022-12-08,1,700,13.99,
+balticxl.lt,Likeris-Bols Kiwi 17% 0.7L,2022-12-16,1,700,9.99,
+balticxl.lt,Sirupas-1883 Passion Fruit 1L,2022-12-16,1,1000,9.99,
+balticxl.lt,Kokteilis vyšnios-Luxardo Marachino Cherries 400g,2022-12-16,1,,9.99,
+Maxima Akropolis,Caribia Ginger Beer,2022-12-17,1,330,0.65,
+vynoteka.lt,Koskenkorva 1 L,2022-12-19,1,1000,15.99,
+Sangaida,"Monin KLEVŲ SU PRIESKONIAIS sirupas, 0,7 l",2022-12-22,1,700,7.7,
+Sangaida,"Monin MEDAUS sirupas, 0,7 l",2022-12-22,1,700,6.26,
+Sangaida,"Monin AGAVŲ sirupas, 0,7 l",2022-12-22,1,700,11.06,
+Sangaida,"Monin IMBIERO sirupas, 0,7 l",2022-12-22,1,700,6.26,
+Sangaida,Easy Foam,2022-12-22,1,100,45.11,
+vynoteka.lt,Bacardi Superior Blanco 1 L,2022-12-27,1,1000,17.99,
+vynoteka.lt,"Torres 10 Smoked Barrel 0,7 L",2022-12-27,1,700,16.99,
+vynoteka.lt,Torres 10 1 L,2022-12-27,1,1000,22.99,
+vynoteka.lt,Koskenkorva 1 L,2022-12-27,1,1000,15.99,
+vynoteka.lt,"Glen Moray Speyside 15YO 0,7 L",2022-12-27,1,700,35.99,
+vynoteka.lt,Bacardi Spiced 1 L,2022-12-27,1,1000,17.99,
+vynoteka.lt,"Artisanal Plantation Original Dark Double Aged 0,7 L",2022-12-27,1,700,17.99,
+balticxl.lt,Degtine-Absolut Vanilia 38% 0.7L,2022-12-28,1,700,16.99,
+balticxl.lt,Sirupas-1883 Pistachio 1L,2022-12-28,1,1000,8.99,
+balticxl.lt,Sirupas-1883 Ginger Ale Mixers 1L,2022-12-28,1,1000,9.99,
+balticxl.lt,Cachaca-Cachaca 51 40% 1L,2022-12-28,1,1000,20.99,
+amberdrinks.lt,FRESCOBALDI REMOLE TOSCANA I.G.P.,2022-12-28,1,750,8.99,
+amberdrinks.lt,FRONTERA CABERNET SAUVIGNON BIB,2022-12-28,1,3000,19.99,
+amberdrinks.lt,Giffard VANILĖS sirupas,2022-12-28,1,1000,6.99,
+amberdrinks.lt,TORRES 10,2022-12-28,1,1500,35.49,
+vynoteka.lt,"Čepkelių spanguolinė žiema 0,7 L",2022-12-28,1,700,6.49,
+vynoteka.lt,"Tio Pepe Fino Muy Seco 0,75 L",2022-12-28,1,750,11.99,
+Carrefour Diest,Suze gentian liqueur,2023-01-18,1,1000,14.39,
+Colruyt Diest,GRAND MARNIER liquor 40%vol 70cl,2023-01-18,1,700,22.99,
+Colruyt Diest,MANDARIN NAPOLEON liqueur 38% 70cl,2023-01-18,1,700,25.29,
+Carrefour Kuringen,Bénédictine D.O.M. Liqueur 70cl,2023-01-19,1,700,20,
+vynoteka.lt,Gordon's London Dry Gin 1 L,2023-01-21,1,1000,17.99,
+balticxl.lt,Likeris-Bols Advocaat 15% 0.7L,2023-01-21,1,700,10.99,
+balticxl.lt,Sirupas-1883 Cane Sugar 1L,2023-01-21,1,1000,6.99,
+balticxl.lt,Likeris-Luxardo Triplum Triple Sec Orange 39% 1L,2023-01-26,1,1000,20.99,
+balticxl.lt,Likeris-Luxardo Cherry Sangue Morlacco 30% 0.7L,2023-01-26,1,700,15.99,
+balticxl.lt,Sirupas-The Bitter Truth Orange Flower Water 125ml,2023-01-26,1,125,14.99,
+balticxl.lt,Likeris-Drambuie 40% 0.7L,2023-01-26,1,700,24.99,
+Sangaida,Kapsulės ISI sifonui SODA (10),2023-01-26,1,,5.18,
+WAW Spirit of Poland by Baltona,Przepalanka Góralska,2023-01-20,1,500,9.8,45 PLN
+WAW Spirit of Poland by Baltona,Żubrówka Czarna 1L,2023-01-20,1,1000,23.09,106 PLN
+balticxl.lt,Nealkoholinis gaivusis gerimas-Goslings Ginger Beer 0.33L D,2023-02-04,1,330,1.19,
+balticxl.lt,Sirupas-1883 Banana 1L,2023-02-04,1,1000,6.99,
+balticxl.lt,Sirupas-1883 Salted Caramel 1L,2023-02-04,1,1000,9.99,
+balticxl.lt,Sirupas-1883 Lavender 1L,2023-02-04,1,1000,8.99,
+Sangaida,Stiklinė viskiui BACH (335 ml),2023-02-04,1,335,5.99,
+Sangaida,"Monin IMBIERINIŲ MEDUOLIŲ sirupas, 0,25 l",2023-02-04,1,250,4.88,
+Sangaida,Nealkoholinis likeris Orange Sec Lyre's 200 ml,2023-02-04,1,200,2.99,
+Sangaida,Stiklinė BACH (360 ml),2023-02-20,1,360,5.77,
+Sangaida,"Monin CURACAO BLUE sirupas, 0,7 l",2023-02-20,1,700,7.28,
+Sangaida,Kamštis-piltuvėlis buteliui,2023-02-20,1,,5.31,
+Sangaida,"Butelis, su piltuvėliu AUTHENTIC (660 ml)",2023-02-20,1,660,5.12,
+balticxl.lt,Aperityvas-Campari Bitter 25% 1L,2023-02-20,1,1000,21.99,
+balticxl.lt,Likeris-Bols Advocaat 15% 0.7L,2023-02-20,1,700,10.99,
+balticxl.lt,Pisco-Barsol Mosto Verde Italia 41.8% 0.7L,2023-02-20,1,700,31.51,"На сайте было за 39.99€. Не знаю, почему продали дешевле."
+Vynoteka Pašilaičiai,"Tio Pepe Fino Muy Seco 0,75 L",2023-02-24,1,750,11.99,
+WAW Premium Food Gate,Bimber Góralski 0.5L,2023-02-28,1,500,10.58,51 PLN
+Carrefour Leuven,Gordon's 0.0% Alcohol Free,2023-03-01,1,700,16.45,
+Carrefour Leuven,Godelina Rabotvins 0.75,2023-03-01,1,750,5.39,
+Carrefour Leuven,Distillerie Hepp EAU DE VIE Poire Williams,2023-03-01,1,700,17.09,
+Spirits-Wijnen & Co,Marie Brizzard Gingembre Essense 0.5,2023-03-02,1,500,16.94,
+Spirits-Wijnen & Co,Chartreuse Jaune 70cl,2023-03-02,1,700,35.39,На сайте 32.52
+Spirits-Wijnen & Co,Chartreuse vert 70cl,2023-03-02,1,700,44.29,На сайте 43.58
+Lidl Hasselt,Ricard Pastis 0.7,2023-03-02,1,700,20.69,
+WAW Baltona,Żubrówka Czarna 1L,2023-03-03,1,1000,22.59,106 PLN
+WAW Baltona,Żubrówka Czarna 0.7L,2023-03-03,1,700,17.05,80 PLN
+balticxl.lt,Vermutas-Martini Rosso 15% 1L,2023-03-06,1,1000,11.99,
+balticxl.lt,Put.Vynas-Cornaro Treviso Prosecco Brut DOC 11.5% 0.75L,2023-03-06,1,750,9.99,
+balticxl.lt,Put.Vynas-Cornaro Valdobbiadene Prosecco Superiore Extra Dry DOCG 11.5% 0.75L,2023-03-06,1,750,9.99,
+balticxl.lt,Put.Vynas-Cornaro Treviso Prosecco,2023-03-06,1,750,9.99,
+balticxl.lt,Put.Vynas-Montelliana Valdobbiadene Prosecco Superiore Extra Dry DOCG 11% 0.75L,2023-03-06,1,750,9.99,
+balticxl.lt,Put.Vynas-Montelliana Prosecco,2023-03-06,1,750,9.99,
+balticxl.lt,Put.Vynas-Montelliana Prosecco,2023-03-06,1,750,8.99,
+Vynoteka Linkmenu,"Alfonso Oloroso Sherry 0,75 L",2023-03-06,1,750,14.99,
+ABC Hwy 72,PIRASSUNUNGA CACHACA 51- BRAZIL 80 PR. LITER,2023-03-17,1,1000,24.84,$26.49 ($24.99 plus 6% tax)
+Total Wine Nashville,Del Maguey Vida Mezcal 750ml,2023-03-30,1,750,33.21,$36.21 ($32.99 plus 9.76% tax)
+WAW Premium Food Gate,Żubrówka Czarna 1L,2024-04-06,1,1000,19.03,89 PLN
+Carrefour Kuringen,L'Héritier-Guyot Crème de Mûre 70cl,2023-04-17,1,700,7,Он был на большой скидке
+Horeca Van Zon Beringen,Wray & Nephew White Overproof Rum 70cl,2023-04-18,1,700,26.21,
+Horeca Van Zon Beringen,St-Germain Elderflower Liqueur 700ml,2023-04-18,1,700,36.28,
+balticxl.lt,Viskis-Wild Turkey Rye 40.5% 0.7L,2023-04-21,1,700,21.99,
+balticxl.lt,Sirupas-1883 Cane Sugar 1L,2023-04-21,1,1000,6.99,
+IKI Bajorų kelias,Caribia Ginger Beer,2023-05-05,1,330,0.85,
+amberdrinks.lt,LIKERIS Giffard Creme Violette (amberdrinks.lt),2023-05-12,1,700,11.99,На сайте 12.99
+amberdrinks.lt,LIKERIS Amaro Montenegro (amberdrinks.lt),2023-05-12,1,700,13.99,На сайте 14.49
+amberdrinks.lt,San Pellegrino Pompelmo (amberdrinks.lt),2023-05-12,1,330,0.89,На сайте 1.09
+balticxl.lt,Viskis-Four Roses 40% 1L,2023-05-12,1,1000,21.99,
+balticxl.lt,Viskis-JW Red Label 40% 0.7L,2023-05-12,1,700,13.99,
+balticxl.lt,Likeris-Cynar Artischocken 16.5% 0.7L,2023-05-12,1,700,15.99,
+balticxl.lt,Romas-Doorly's XO 40% 0.7L + GB,2023-05-12,1,700,39.99,
+balticxl.lt,Put.vynas-Montelliana Treviso Prosecco Extra Dry DOC 11.5% 0.75L,2023-05-12,1,750,8.99,
+Sangaida,"Monin KOKOSŲ sirupas, 0,7 l",2023-05-12,1,700,7.28,На сайте 7.49
+Sangaida,"Monin PASIFLORŲ sirupas, 0,7 l",2023-05-12,1,700,8.54,На сайте 8.79
+Sangaida,"Monin GRENADINAS sirupas, 0,7 l",2023-05-12,1,700,6.17,На сайте 6.49
+Sangaida,"Monin LEVANDŲ sirupas, 0,7 l",2023-05-12,1,700,8.54,На сайте 8.79
+Sangaida,Kapsulės ISI sifonui SODA (10),2023-05-12,1,,5.18,
+Maxima Ogmios,Gordon's Gin 1L,2023-05-24,1,1000,19.99,
+balticxl.lt,Likeris-Luxardo Maraschino 32% 0.7L,2023-05-31,1,700,19.99,
+balticxl.lt,Sirupas-1883 Cane Sugar 1L,2023-05-31,1,1000,6.99,
+balticxl.lt,Likeris-Luxardo Triplum Triple Sec Orange 39% 1L,2023-05-31,1,1000,20.99,
+Horeca Van Zon Beringen,Wray & Nephew White Overproof Rum 70cl,2023-06-15,1,700,26.21,
+Horeca Van Zon Beringen,Lustau Amontillado Los Arcos,2023-06-15,1,750,10.29,
+Horeca Van Zon Beringen,Ancho Reyes 70cl,2023-06-16,1,700,41.09,
+IKI Baltupiai,San Pellegrino Pompelmo,2023-06-18,1,330,0.95,
+amberdrinks.lt,GIFFARD AGAVE SIRUPAS,2023-06-19,1,700,10.99,
+balticxl.lt,Viskis-Ballantine's 40% 0.7L,2023-06-19,1,700,14.99,
+balticxl.lt,Likeris-Luxardo Limoncello 27% 0.7L,2023-06-19,1,700,15.99,
+balticxl.lt,Cachaca-Cachaca 51 40% 1L,2023-06-19,1,1000,20.99,
+balticxl.lt,Aperityvas-Aperol 11% 1L,2023-06-19,1,1000,18.99,
+balticxl.lt,Mineralinis-Maniva Classic PET gazuotas 1.5L D,2023-06-19,1,1500,0.79,
+Maxima Pašilaičiai,"Romas Havana Anejo 3YO (37,5%), 700 ml",2023-06-20,1,700,14.99,
+Maxima Pašilaičiai,"Romas BACARDI CARTA BLANCA (37,5%), 700 ml",2023-06-20,1,700,19.99,
+Sainsbury's Purley Way,Pimm's No.1 Cup 1L,2023-07-13,1,1000,14,12.00 GBP
+Sainsbury's Purley Way,Stone's Original Green Ginger Wine 700ml,2023-07-13,1,700,8,6.85 GBP
+Gatwick Duty Free,Sipsmith London Dry Gin 1L,2023-07-14,1,1000,30.14,25.79 GBP
+IKI Bajorų kelias,"SAN PELLEGRINO Limonata, 0.33l",2023-07-17,1,330,1.09,
+Horeca Van Zon Beringen,Giffard Egg White 700ml,2023-07-27,1,700,10.3,
+Carrefour Kuringen,Byrrh 1L,2023-07-27,1,1000,10,
+BRU Aelia,Pallini Limoncello 1L,2023-07-29,1,1000,21.1,
+BRU Aelia,Martini Bianco 1.5L,2023-07-29,1,1500,12.15,
+WAW Aelia,Żubrówka Czarna 1L,2023-07-29,1,1000,20.24,89 PLN
+WAW Aelia,Krupnik Malina 500ml,2023-07-29,1,500,8.87,39 PLN
+Promo Cash&Carry,"Spiritinis gėtimas ANGOSTURA, Aromatic Bitters, Kartusis, 44,7%, 0,2 l",2023-08-02,1,200,14.99,
+Promo Cash&Carry,"Tekila Rooster Rojo Anejo, 100% Agave, 38%, 0,7 l, stiklinis butelys",2023-08-02,1,700,23.99,
+Promo Cash&Carry,"Burbonas FOUR ROSES, 40%, 1 l",2023-08-02,1,1000,22.99,
+Promo Cash&Carry,"Džinas GORDON'S Dry, 37,5%, 1 l",2023-08-02,1,1000,25.99,
+Promo Cash&Carry,"Brendis TORRES 10, 38 %, 1 l",2023-08-02,1,1000,24.99,
+amberdrinks.lt,Giffard Raspberry Syrup,2023-08-17,1,1000,6.99,
+amberdrinks.lt,Sanpellegrino Tonica Oakwood,2023-08-17,1,330,0.89,
+balticxl.lt,Džinas-Hayman's Old Tom's 41.4% 0.7L,2023-08-17,1,700,23.99,
+balticxl.lt,Romas-Pusser's Rum Gunpowder Proof 54.5% 0.7L,2023-08-17,1,700,34.99,
+Maxima Ogmios,"Škotiškas viskis JOHNNIE WALKER RED LABEL (40%), 1000 ml",2023-09-05,1,1000,19.99,
+Sangaida,"Taurė šampanui, plati EMBASSY (163 ml)",2023-09-07,1,,3.81,
+Sangaida,Koštuvėlis barui (7 cm) FINE,2023-09-07,1,,7.8,
+Sangaida,Kapsulės ISI sifonui SODA (10),2023-09-07,1,,5.18,
+zana.lt,"Taurė kokteiliui Bormioli Rocco NOVECENTO, 150 ml",2023-09-08,1,,3.57,"6 штук, Nick & Nora"
+Vynoteka Lukšio,Rooster Rojo Reposado 0.7l,2023-09-12,1,700,20.99,
+Vynoteka Lukšio,Meadow Maker Ginger Ale 1l,2023-09-12,1,1000,2.09,
+Maxima Akropolis,Caribia Ginger Beer,2023-09-14,1,330,0.79,
+Vynoteka Akropolis,The Famous Grouse 1 L,2023-09-14,1,1000,21.99,
+Vynoteka Akropolis,Martini Bianco 1 L,2023-09-14,1,1000,12.99,
+zana.lt,"Taurė kokteiliui Bormioli Rocco NOVECENTO, 250 ml",2023-09-15,1,,3.54,"6 штук, Coupe"
+Promo Cash&Carry,"Burbonas FOUR ROSES, 40%, 1 l",2023-09-20,1,1000,22.99,
+amberdrinks.lt,GANCIA VERMOUTH BIANCO,2023-09-20,1,1000,8.99,На сайте 10.49
+balticxl.lt,Royal Club Ginger Ale,2023-09-20,1,330,0.59,
+balticxl.lt,Aperityvas-Cocchi Aperitivo Americano 16.5% 0.75L,2023-09-20,1,750,19.99,
+balticxl.lt,Sirupas-1883 Cane Sugar 1L,2023-09-20,1,1000,7.99,
+Maxima Mindaugo,Caribia Ginger Beer,2023-10-07,1,330,0.79,
+Maxima Mindaugo,Sanpellegrino Tonica Oakwood,2023-10-07,1,330,1.19,
+Auchan Valenciennes,Crème de Cassis Impérial,2023-10-08,1,700,7.35,
+Horeca Van Zon Beringen,Giffard Egg White 700ml,2023-10-09,1,700,10.3,
+Carrefour Kuringen,Gueuze Lambic Bottles 6 x 25 cl,2023-10-09,1,250,7.59,Plus 0.60 for 6 bottles
+Carrefour Kuringen,Faro Lambic Beer Bottle 35.5 cl,2023-10-09,1,355,2.65,Bought 4 bottles for 10.60
+WAW Baltona,Pallini Limoncello 1L,2023-10-11,1,1000,24.75,"109 PLN, за все - 183 PLN, Revolut обещал 40.45 EUR, Swedbank взял 41.55 EUR (~0.3% + 0.99 fee)"
+WAW Baltona,Krupnik Pistachio 0.5l,2023-10-11,1,500,8.4,37 PLN
+WAW Baltona,Krupnik Mango 0.5l,2023-10-11,1,500,8.4,37 PLN
+balticxl.lt,Džinas-Gordon's London Dry 37.5% 1L,2023-10-16,1,1000,20.99,
+balticxl.lt,Vermutas-Cocchi Storico Vermouth Di Torino 16% 0.75L,2023-10-16,1,750,18.99,
+balticxl.lt,Likeris-E.Briottet a la Fleur de Sureau 18% 0.7L,2023-10-16,1,700,17.99,
+balticxl.lt,E.BRIOTTET Dijon Creme de Cassis 0.7L (20%),2023-10-16,1,700,15.99,
+Promo Cash&Carry,"Burbonas FOUR ROSES, 40%, 1 l",2023-10-19,1,1000,22.99,
+Promo Cash&Carry,"Likeris VANA TALLINN Cream, 16%, 0,5 l",2023-10-19,1,500,8.99,
+Promo Cash&Carry,"Gaivusis gėrimas BRITVIC Ginger ale, 200 ml D",2023-10-19,1,200,0.94,На сайте 0.99
+Promo Cash&Carry,"Gaivusis gėrimas BRITVIC Ginger beer, 200 ml D",2023-10-19,1,200,0.94,На сайте 0.99
+ABC SELECT SPIRITS Madison,EVAN WILLIAMS B.I.B. WHITE LABEL 100 PR. 750 ML,2023-10-26,1,750,18.09,$17.99 + 6% tax ($19.99 in their catalog)
+ABC SELECT SPIRITS Madison,COCKTAIL ESSENTIALS SIMPLE SYR.UP 2 PR. 375 ML,2023-10-26,1,375,3.61,$3.59 + 6% tax
+Total Wine Knoxville,"Legado Reposado Tequila, 750ml",2023-11-02,1,750,19.56,$18.99 + 9.25%
+Total Wine Knoxville,"Old Grand Dad 100, 750ml",2023-11-02,1,750,25.74,$24.99 + 9.25%
+Total Wine Knoxville,"Wild Turkey Rye 101, 750ml",2023-11-02,1,750,25.74,$24.99 + 9.25%
+ABC SELECT SPIRITS Madison,"Rittenhouse Rye 100, 750 ml",2023-11-06,1,750,26.66,$26.99 + 6% tax
+ABC SELECT SPIRITS Madison,"Legado Blanco Tequila, 750 ml",2023-11-06,1,750,25.67,$25.99 + 6% tax
+Vynoteka Pavilnionių,"Rooster Rojo Tequila Blanco 0,7 L",2023-11-17,1,700,19.99,
+Promo Cash&Carry,"Burbonas FOUR ROSES, 40%, 1 l",2023-11-19,1,1000,22.99,
+vynoteka.lt,Torres 10 1 L,2023-11-24,1,1000,22.99,
+Horeca Van Zon Beringen,Elixir d'Anvers 37% 70cl,2023-12-12,1,700,29.78,
+Horeca Van Zon Beringen,DOM Benedictine Likeur 40% 70cl,2023-12-12,1,700,27.89,
+WAW Premium Food Gate,Żubrówka Czarna 1L,2023-12-12,1,1000,20.63,89 PLN
+WAW Premium Food Gate,"Cytrynówka Góralska 0,5L 30%",2023-12-12,1,500,11.36,49 PLN
+balticxl.lt,Džinas-Gordon's London Dry 37.5% 1L,2023-12-21,1,1000,20.99,
+balticxl.lt,Aperityvas-Campari Bitter 25% 1L,2023-12-21,1,1000,23.99,
+balticxl.lt,Put.vynas-Cornaro Asolo Prosecco Superiore Extra Dry DOCG 11.5% 0.75L,2023-12-21,5,750,9.99,
+balticxl.lt,Trauktinė-The Bitter Truth Grapefruit Bittter 44% 0.2L,2023-12-21,1,200,19.99,
+balticxl.lt,Trauktinė-The Bitter Truth Celery Bitter 44% 0.2L,2023-12-21,1,200,19.99,
+Sangaida,"Monin MUSCOVADO CUKRAUS sirupas, 0,7 l",2023-12-21,1,700,8.95,"На сайте 9,25 €"
+Sangaida,"Formelė ledo kamuoliukams (3 rut.), plastikinė",2023-12-21,1,,6.12,
+Sangaida,"Kamštis/piltuvėlis buteliui, metalinis",2023-12-21,2,,2.88,
+Sangaida,Guminė lystelė taurėms MONIN,2023-12-21,1,,16.86,
+Vynoteka Kaunas Molas,"Olmeca Altos Plata 0,7 L",2023-12-23,1,700,29.99,Оле и Диме на Новый Год
+Maxima,"PAKRUOJO DVARO SENO KRIENO trauktinė, 42 %, 500 ml",2023-12-23,1,500,18.99,Оле и Диме на Новый Год
+balticxl.lt,Aperityvas-Lillet Blanc 17% 0.75L,2024-01-10,1,750,13.99,На сайте 15.99
+balticxl.lt,Sirupas-1883 Ginger Beer Mixers 1L,2024-01-10,1,1000,9.99,
+balticxl.lt,Vermutas-Martini Bianco 15% 1L,2024-01-10,1,1000,12.99,
+Promo Cash&Carry,"Burbonas FOUR ROSES, 40%, 0,7 l",2024-01-10,1,700,17.99,
+Sangaida,"Monin ŠOKOLADINI�� SAUSAINIŲ sirupas, 0,7 l",2024-01-17,1,700,8.95,На сайте 9.25
+Sangaida,Kapsulės ISI sifonui SODA (10),2024-01-17,1,,5.18,
+amberdrinks.lt,TEQUILA Rooster Rojo 100% Agave Tequila Blanco,2024-01-17,1,700,20.99,
+amberdrinks.lt,GIFFARD AGAVE SIRUPAS,2024-01-17,1,700,10.99,
+amberdrinks.lt,SIRUPAS Giffard MIGDOLŲ sirupas,2024-01-17,1,1000,6.99,
+balticxl.lt,Put.vynas-Domus Picta Valdobbiadene Prosecco Superiore Brut DOCG 11.5% 0.75L,2024-01-17,1,750,13.99,На сайте 12.99
+balticxl.lt,Put.vynas-Juve & Camps Cinta Purpura Reserva Brut 2017 12% 0.75L,2024-01-17,1,750,13.99,На сайте 12.99
+balticxl.lt,Džinas-Gordon's London Dry 37.5% 1L,2024-01-17,1,1000,21.99,
+balticxl.lt,Aperityvas-Fernet Branca 35% 1L,2024-01-17,1,1000,29.99,
+balticxl.lt,Likeris-Bols Coffee 24% 0.7L,2024-01-17,1,700,13.99,
+balticxl.lt,Likeris-Bols Creme de Cacao White 24% 0.7L,2024-01-17,1,700,13.99,
+balticxl.lt,Vermutas-Martini Bianco 15% 1L,2024-01-17,1,1000,12.99,
+balticxl.lt,Royal Club Tonic,2024-01-17,1,330,0.59,
+balticxl.lt,Vermutas-Martini Rosso 15% 1L,2024-01-18,1,1000,14.98,
+balticxl.lt,Džinas-Hayman's Sloe Gin 26% 0.7L,2024-01-18,1,700,21,
+t Bakske Tessenderlo,"3 Fonteinen Oude Geuze 37,5 cl",2024-02-07,1,375,6,Купил 2 бутылки на пробу
+Horeca Van Zon Beringen,Powder Aquafaba 30g,2024-02-07,1,,4.87,
+Horeca Van Zon Beringen,Giffard Egg White 700ml,2024-02-07,1,700,10.3,
+Carrefour Kuringen,Pineau des Charentes white MONRILLAC,2024-02-07,1,750,7.39,
+Carrefour Kuringen,Pommeau de Normandie ANEE 0.7l,2024-02-07,1,700,12.99,
+Carrefour Kuringen,St Raphaël Le Quina Rouge,2024-02-07,1,750,15.75,
+Horeca Van Zon Beringen,Fee Brothers Aztec Chocolate Bitters 150 ml,2024-02-08,1,150,14.92,
+Horeca Van Zon Beringen,DOM Benedictine Likeur 40% 70cl,2024-02-08,1,700,33.45,
+Horeca Van Zon Beringen,BarSol Primero Quebranta Pisco 70cl,2024-02-08,1,700,34.24,
+Kaufland Gellenkirchen,Jägermeister 0.35l,2024-02-08,1,350,7.29,
+Vynoteka Akropolis,Jack Daniel's Apple 0.7l,2024-02-12,1,700,22.99,
+Vynoteka Akropolis,Jack Daniel's Rye 0.7l,2024-02-12,1,700,25.99,
+balticxl.lt,Likeris-Suze Liqueur de Gentiane 15% 1L,2024-02-21,1,1000,22.99,
+balticxl.lt,Trauktinė-The Bitter Truth Olive 39% 0.2L,2024-02-21,1,200,19.99,
+balticxl.lt,Sirupas-1883 Lavender 1L,2024-02-21,1,1000,10.99,
+Vynoteka Helios,Jack Daniel's Honey 0.7l,2024-02-22,1,700,22.99,
+Vynoteka Helios,Jack Daniel's Fire 0.7l,2024-02-22,1,700,22.99,
+balticxl.lt,Romas-Smith & Cross Origin 57% 0.7L,2024-02-27,1,700,29.99,
+balticxl.lt,Likeris-Jagermeister 35% 1L,2024-02-27,1,1000,25.99,
+Sangaida,Kapsulės sifonui,2024-02-27,1,,3.99,"Не ISI, а какой-то другой бренд"
+Sangaida,Pompa MONIN 10 ml (1 l stikliniam buteliui),2024-02-27,1,,2.36,
+Sangaida,Pompa MONIN 5 ml (1 l stikliniam buteliui),2024-02-28,1,,2.36,
+amberdrinks.lt,Rooster Rojo Ahumado,2024-03-14,1,700,23.2,"Лена. На сайте: € 28.99"
+amberdrinks.lt,TEQUILA KAH Reposado (бутылка),2024-03-14,1,700,27.3,"Лена. На сайте: € 39.99"
+amberdrinks.lt,Sanpellegrino Tonica Oakwood,2024-03-14,1,330,0.7,"Лена. На сайте: € 0.89"
+balticxl.lt,Likeris-Suze Liqueur de Gentiane 15% 1L,2024-03-14,1,1000,22.99,
+balticxl.lt,Likeris-Bols Advocaat 15% 0.7L,2024-03-14,1,700,12.99,
+balticxl.lt,Sirupas-1883 Cane Sugar 1L,2024-03-14,1,1000,7.99,
+Biedronka Suwalki,Johnnie Walker Red Label 1.5L,2024-03-18,1,1500,21.57,
+Carrefour Kraainem,Extrait de Spa 75 cl,2024-03-19,1,750,9.45,
+EDEKA Schäpers,Julischka 500ml,2024-03-20,1,500,10.99,
+EDEKA Schäpers,DOM Benedictine Likeur 40% 70cl,2024-03-20,1,700,20.99,Купил 2 бутылки
+EDEKA Schäpers,LINIE Aquavit 0.7l,2024-03-20,1,700,14.99,
+EDEKA Schäpers,Papa Fuego Mexikaner 0.7l,2024-03-20,1,700,9.99,
+balticxl.lt,Vermutas-Dolin Dry 17.5% 0.75L,2024-03-26,1,750,13.99,
+balticxl.lt,Likeris-Bols Butterscotch 24% 0.7l,2024-03-26,1,700,14.99,
+balticxl.lt,Likeris-Bols Natural Yoghurt 0.7l,2024-03-26,1,700,12.99,Купил 2 бутылки. Всё же специально для меня привезли :)
+balticxl.lt,Likeris-Baileys Original Irish Cream 17% 1L,2024-03-26,1,1000,25.99,
+Maxima Akropolis,Gordon's Gin 1L,2024-04-05,1,1000,18.99,
+Maxima Akropolis,Absolut Citron 0.7L,2024-04-05,1,700,14.99,
+Maxima Akropolis,Absolut Vanilia 0.7L,2024-04-05,1,700,14.99,
+balticxl.lt,Viskis-Jim Beam 40% 1L,2024-04-13,1,1000,24.99,
+balticxl.lt,Likeris-Luxardo Triplum Triple Sec Orange 39% 1L,2024-04-13,1,1000,24.99,
+balticxl.lt,Sake-Hokkan Ougyoku Junmai Ginjo Sake 14.5% 0.72L,2024-04-13,1,720,16.99,
+balticxl.lt,Vynas-Choya Original 10% 0.75L,2024-04-13,1,750,8.99,
+balticxl.lt,Vynas-Choya Dry 10% 0.75L,2024-04-13,1,750,10.99,
+Vynoteka Akropolis,Torres 10 1 L,2024-04-20,1,1000,24.99,
+Montreal Duty Free,Coureur des Bois Maple Whisky 0.75l,2024-05-06,1,750,21.43,31.45 CAD
+London Stansted Duty Free,Tanqueray London Dry Gin 43.1% 1L,2024-06-09,1,1000,18.59,15.59 GBP (31.18 GBP for 2)
+IKI Bajorų kelias,Caribia Ginger Beer,2024-06-10,1,330,0.85,
+Vynoteka,"Tullamore Dew Irish Whiskey 0,7 l",2024-06-16,1,700,17.99,
+Vynoteka,Bacardi Superior Blanco 1 L,2024-06-23,1,1000,21.99,
+balticxl.lt,Cachaca-Velho Barreiro 39% 1L,2024-07-03,1,1000,22.99,
+balticxl.lt,Likeris-Passoa 17% 1L,2024-07-03,1,1000,20.99,
+balticxl.lt,Sirupas-1883 Cane Sugar 1L,2024-07-03,1,1000,7.99,
+balticxl.lt,Degtine-Absolut Vanilia 38% 0.7L,2024-07-22,1,700,16.99,
+balticxl.lt,Degtine-Koskenkorva 40% 1L,2024-07-22,1,1000,19.99,
+Candy Pop,"CANADA DRY (GINGER ALE), 355ml",2024-07-22,1,355,1.19,+0.10 deposit
+Heraklion Duty Free,Skinos Mastiha 30% 0.5l,2024-08-31,1,500,18.1,
+Heraklion Duty Free,Ouzo Plomari,2024-08-31,1,1000,19.2,
+amberdrinks.lt,Giffard VANILĖS sirupas,2024-09-12,1,1000,7.99,
+amberdrinks.lt,Giffard Curacao Orange,2024-09-12,1,700,15.49,
+Horeca Van Zon Beringen,Wray & Nephew White Overproof Rum 70cl,2024-09-20,1,700,27.21,"2 штуки, чуть дороже, чем в прошлый раз"
+EDEKA Schäpers,PITU Cachaca Premium do Brasil,2024-09-20,1,700,9.99,
+balticxl.lt,Sirupas-1883 Cane Sugar 1L,2024-10-02,1,1000,7.99,
+balticxl.lt,Romas-Havana Club Anejo 3YO 37.5% 0.7L,2024-10-02,1,700,15.99,
+Vynoteka Riga Olipmia,Four Roses 1 L,2024-10-14,1,1000,21.99,Купил 2 бутылки
+Vynoteka Riga Olipmia,"Ron Abuelo Añejo 0,7 L",2024-10-14,1,700,16.99,
+Vynoteka Riga Olipmia,"Ron Abuelo Añejo 7 Años 0,7 L",2024-10-14,1,700,22.99,
+Rimi Riga Olimpia,Allažu ķimelis,2024-10-14,1,500,6.19,
+Promo Cash&Carry,"Degtinė ABSOLUT, 40%, 1 l",2024-11-08,1,1000,19.99,
+Promo Cash&Carry,"Romas HAVANA CLUB Original, Anejo 3YO, 37,5%, 0,7 l",2024-11-08,1,700,15.99,
+Promo Cash&Carry,"Romas HAVANA CLUB Especial, 37,5%, 0,7 l",2024-11-08,1,700,14.99,
+RIX Duty Free,Southern Comfort,2024-11-27,1,1000,18.9,
+Maxima Pašilaičiai,Brandy TORRES 10,2024-11-29,1,700,15.99,
+Maxima Pašilaičiai,Brandy TORRES 10 BOURBON BARREL,2024-11-29,1,700,17.99,
+Norfa Moletu,Brandy TORRES 10,2024-12-02,1,700,15.99,
+Eindhoven Airport Duty Free,Baileys Original Irish Cream 17% 1L,2024-12-17,1,1000,19.16,
+WAW Baltona,Żubrówka Czarna 1L,2024-12-18,1,1000,23.34,2 бутылки по 99 PLN
+balticxl.lt,Aperityvas-Lillet Blanc 17% 0.75L,2024-12-20,1,750,16.99,
+balticxl.lt,Romas-Clement White Rum Agricole 40% 0.7L,2024-12-20,1,700,19.99,
+Maxima Pašilaičiai,Brandy TORRES 10,2024-11-29,1,700,15.99,2 бутылки
+balticxl.lt,Likeris-E.Briottet de Gingembre 18% 0.7L,2025-02-05,1,700,17.99,
+balticxl.lt,Likeris-Luxardo Triplum Triple Sec Orange 39% 1L,2025-02-05,1,1000,29.99,
+balticxl.lt,Sirupas-1883 Strawberry 1L,2025-02-05,1,1000,9.99,
+balticxl.lt,Degtine-Absolut Vanilia 38% 0.7L,2025-02-05,1,700,15.99,
+Maxima Mindaugo,Suntory Whiskey,2025-02-15,1,700,49.29,
+Horeca Van Zon Beringen,Tio Pepe Sherry 15% 1L,2025-02-25,1,1000,17.27,
+Carrefour Kraainem,Port Fine White 75 cl,2025-02-24,1,750,6.49,
+Horeca Van Zon Beringen,Sherry Fino Dry Tio Pepe 1L,2025-02-25,1,1000,17.27,
+Spirits-Wijnen & Co,Chartreuse Yellow,2025-02-25,1,700,37.93,
+Spirits-Wijnen & Co,Marie Brizzard Gingembre Essense 0.5,2025-02-25,1,500,16.94,
+EDEKA Schäpers,Zwack Unicum,2025-02-26,1,700,15.99,
+EDEKA Schäpers,Papidoux Fine Calvados 40 % 70cl,2025-02-26,1,700,14.99,
+Promo Cash&Carry,"Likeris DISARONNO, Originale, 28%, 0,7l",2025-05-04,1,700,20.39,
+Carrefour Kraainem,Extrait de Spa 75 cl,2025-05-05,1,750,9.79,
+EDEKA Schäpers,"Schladerer Klassik Obstwasserbrand 0,7L",2025-05-07,1,700,15.99,
+EDEKA Schäpers,"Helbing Kümmel 0,7l (35% vol.)",2025-05-07,1,700,11.49,
+balticxl.lt,Sirupas-1883 Cane Sugar 1L,2025-05-14,1,1000,7.99,
+balticxl.lt,Likeris-E.Briottet a la Fleur de Sureau 18% 0.7L,2025-05-14,1,700,22,
+balticxl.lt,Likeris-Cynar Artischocken 16.5% 0.7L,2025-05-14,1,700,18.99,
+balticxl.lt,Degtine-Absolut Vanilia 38% 0.7L,2025-05-14,1,700,15.99,
+amberdrinks.lt,Giffard Creme Mure Blackberry,2025-05-14,1,700,13.99,
+Sangaida,"Monin MEDAUS sirupas, 0,7 l",2025-05-14,1,700,7.28,
+Sangaida,"Monin KLEVŲ SU PRIESKONIAIS sirupas, 0,7 l",2025-05-14,1,700,8.95,
+Sangaida,Kapsulės ISI sifonui SODA (10),2025-05-14,2,,5.18,
+Sangaida,Kapsulės ISI sifonui SODA (10),2025-05-28,2,,5.18,
+Sangaida,"Monin PERSIKŲ tyrė, 1 l",2025-06-13,1,1000,15.14,
+Sangaida,"Monin ARBŪZŲ sirupas, 0,7 l",2025-06-13,1,700,8.54,
+Sangaida,"Koncentratas PURE by Monin AGURKŲ, 0,7 L",2025-06-13,1,700,9.12,
+Maxima Pašilaičiai,"Kartaus skonio spiritinis gėrimas Angostura Arom.Bitter 44,7% 0.2l",2025-06-13,1,200,14.99,
+Vynoteka Pašilaičiai,"Zubrowka Bison Grass 0,5 L",2025-06-13,1,500,11.99,
+Rimi,"Likeris VANA TALLINN, 40 %, 0,5 l",2025-06-14,1,500,13.99,
+Sangaida,"Monin CLOUDY LEMONADE sirupas, 1 l",2025-07-05,1,1000,7.3,
+Sangaida,"Monin KIVIŲ sirupas, 0,7 l",2025-07-05,1,700,8.79,
+London City Duty Free,Gordon's Gin 1L,2025-07-14,1,1000,28.93,Bought 2 for 12.5 GBP per bottle
+London City Duty Free,Hendrik's Gin 1L,2025-07-14,1,1000,33.21,Bought 1 for 28.70 GBP
+Heraklion Duty Free,Skinos Mastiha 30% 1l,2025-08-23,1,1000,26.19,
+Maxima BIG,"Pražydusi klevų žiedais 0,5 L",2025-09-08,1,500,19.99,
+Maxima BIG,"Seno krieno trauktinė 0,5 L",2025-09-08,1,500,19.99,Подарок Димке Шкурному в Гродно
+Maxima BIG,"Jack Daniel's 0,7 L",2025-09-08,1,700,21.99,Подарок Лёшке Шкурному на день Рождения
+balticxl.lt,Brendis-Torres 10 Imperial Gran Reserva 38% 1L,2025-09-24,1,1000,24.99,
+balticxl.lt,Trauktinė-The Bitter Truth Black Cherry Bitter 44% 0.2L,2025-09-24,1,200,19.99,
+balticxl.lt,Degtine-Koskenkorva 40% 1L,2025-09-24,1,1000,20.99,
+balticxl.lt,Sirupas-1883 Agave Organic 1L,2025-09-24,1,1000,14.99,
+Vynoteka,Martini Bianco 1 L,2025-10-04,1,1000,14.99,
+Bottlery,Likerinis vynas VITO CURATOLO MARSALA Superiore Dolce 5 YO 0.75l 18.0%,2025-10-12,1,750,23.12,25.69 € минус Лидина 10%-ая скидка
+Horeca Van Zon Beringen,Powder Aquafaba 30g,2025-10-17,1,,5.02,Купил два пакетика
+Rimi Mylia,"Viskis JOHNIE WALKER RED LABEL, 40 %, 1 l",2025-10-22,1,1000,20.99,
+Rimi Mylia,"KOSKENKORVA VODKA ORIGINAL, 40%, 1 l",2025-10-22,1,1000,19.99,
+balticxl.lt,Brendis-Torres 10 Imperial Gran Reserva 38% 1L,2025-10-22,1,1000,24.99,
+balticxl.lt,Likeris-The Bitter Truth Pimento Dram 22% 0.5L,2025-10-22,1,500,19.99,
+balticxl.lt,Likeris-Southern Comfort 35% 1L,2025-10-22,1,1000,26.99,
+Maxima Pašilaičiai,"Degtinė ABSOLUT VANILIA, 700 ml",2025-10-26,1,700,15.99,
+Promo Cash&Carry,"Degtinė DANZKA, 40%, 1 l",2025-11-08,1,1000,20.99,
+Promo Cash&Carry,"Burbonas FOUR ROSES, 40%, 0,7 l",2025-11-08,1,700,19.99,
+IKI Bajorų kelias,Caribia Ginger Beer,2025-11-09,1,330,0.74,
+Vynoteka,Koskenkorva 1 L,2025-12-05,1,1000,18.99,2 бутылки
+balticxl.lt,Vynas-LOIMU Glogi 2025 15% 0.75L,2025-12-17,1,750,16.99,
+balticxl.lt,Brendis-Torres 10 Imperial Gran Reserva 38% 1L,2025-12-17,1,1000,24.99,
+balticxl.lt,Sirupas-1883 Cane Sugar 1L,2025-12-17,1,1000,7.99,
+Vynoteka,VALHALLA Herb Liqueur 1 L,2026-02-01,1,1000,26.99,
+Sangaida,Kapsulės ISI sifonui SODA (10),2026-02-03,1,,5.18,
+Vynoteka,Torres 10,2026-04-04,1,700,18.49,
+Lidl,Classic Degtine 38%,2026-04-10,4,500,7.79,
