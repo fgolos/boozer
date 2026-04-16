@@ -34,12 +34,12 @@ export default async function DashboardPage() {
       <header className="sticky top-0 z-40 bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between shadow-sm">
         <h1 className="font-bold text-lg text-indigo-600">🍾 Boozer</h1>
         <form action="/auth/signout" method="POST">
-          <Link
-            href="/auth/signout"
+          <button
+            type="submit"
             className="text-xs text-gray-400 hover:text-gray-600"
           >
             Sign out
-          </Link>
+          </button>
         </form>
       </header>
 
