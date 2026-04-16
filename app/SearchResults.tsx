@@ -26,13 +26,31 @@ export default function SearchResults() {
         return
       }
       setLoading(true)
-      const { data } = await supabase
-        .from('purchases')
-        .select('*, store:stores(*), item:items(*)')
-        .or(`raw_name.ilike.%${query}%,item.name.ilike.%${query}%`)
-        .order('purchased_at', { ascending: false })
-        .limit(50)
-      setResults(data ?? [])
+      const [{ data: byName }, { data: byItem }] = await Promise.all([
+        supabase
+          .from('purchases')
+          .select('*, store:stores(*), item:items(*)')
+          .ilike('raw_name', `%${query}%`)
+          .order('purchased_at', { ascending: false })
+          .limit(50),
+        // !inner forces an inner join so PostgREST filters on item.name work correctly
+        supabase
+          .from('purchases')
+          .select('*, store:stores(*), item:items!inner(*)')
+          .ilike('item.name', `%${query}%`)
+          .order('purchased_at', { ascending: false })
+          .limit(50),
+      ])
+      const seen = new Set<string>()
+      const merged: Purchase[] = []
+      for (const p of [...(byName ?? []), ...(byItem ?? [])]) {
+        if (!seen.has(p.id)) {
+          seen.add(p.id)
+          merged.push(p)
+        }
+      }
+      merged.sort((a, b) => b.purchased_at.localeCompare(a.purchased_at))
+      setResults(merged.slice(0, 50))
       setLoading(false)
     }, 300)
     return () => clearTimeout(timer)
