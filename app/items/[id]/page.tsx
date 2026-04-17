@@ -45,7 +45,7 @@ export default async function ItemDetailPage({
         <ItemDetailHeader item={item} />
 
         <div className="flex items-center justify-between">
-          <h2 className="font-semibold text-gray-800">
+          <h2 className="text-sm font-semibold text-gray-700">
             Purchase history ({purchases?.length ?? 0})
           </h2>
           <Link

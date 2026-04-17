@@ -3,20 +3,19 @@
 import { useState, useTransition } from 'react'
 import { linkPurchasesToItem } from '@/lib/actions/items'
 import type { Purchase } from '@/lib/types'
-import { formatPrice, formatDate } from '@/lib/types'
+import { computePricePerLiter, formatPricePerLiter, formatDate } from '@/lib/types'
 
 type Props = {
   itemId: string
   suggestions: Purchase[]
 }
 
-export default function LinkSuggestions({ itemId, suggestions }: Props) {
+export default function LinkSuggestions({ itemId, suggestions: initialSuggestions }: Props) {
+  const [suggestions, setSuggestions] = useState(initialSuggestions)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [, startTransition] = useTransition()
-  const [done, setDone] = useState(false)
 
   if (!suggestions.length) return null
-  if (done) return null
 
   const toggle = (id: string) => {
     setSelected((prev) => {
@@ -27,22 +26,39 @@ export default function LinkSuggestions({ itemId, suggestions }: Props) {
     })
   }
 
+  const toggleAll = () => {
+    const allSelected = suggestions.every((p) => selected.has(p.id))
+    if (allSelected) {
+      setSelected(new Set())
+    } else {
+      setSelected(new Set(suggestions.map((p) => p.id)))
+    }
+  }
+
   const handleLink = () => {
     if (!selected.size) return
+    const ids = [...selected]
     startTransition(async () => {
-      await linkPurchasesToItem(itemId, [...selected])
-      setDone(true)
+      await linkPurchasesToItem(itemId, ids)
+      setSuggestions((prev) => prev.filter((p) => !ids.includes(p.id)))
+      setSelected(new Set())
     })
   }
 
   return (
     <div className="mt-6">
-      <h3 className="text-sm font-semibold text-gray-700 mb-2">
-        💡 Suggested unlinked purchases
-      </h3>
-      <p className="text-xs text-gray-400 mb-3">
-        Select purchases to link to this item
-      </p>
+      <div className="flex items-center justify-between mb-2">
+        <h3 className="text-sm font-semibold text-gray-700">
+          Suggested unlinked purchases ({suggestions.length})
+        </h3>
+        <button
+          type="button"
+          onClick={toggleAll}
+          className="text-xs text-indigo-500 hover:text-indigo-700"
+        >
+          {selected.size === suggestions.length ? 'Deselect all' : 'Select all'}
+        </button>
+      </div>
       <ul className="space-y-2">
         {suggestions.map((p) => (
           <li key={p.id}>
@@ -56,7 +72,7 @@ export default function LinkSuggestions({ itemId, suggestions }: Props) {
               <div className="text-sm">
                 <span className="font-medium">{p.raw_name}</span>
                 <span className="text-gray-400 ml-2 text-xs">
-                  {formatPrice(p.unit_price_eur)} · {formatDate(p.purchased_at)}
+                  {formatPricePerLiter(computePricePerLiter(p.unit_price_eur, p.unit_volume_ml))} · {formatDate(p.purchased_at)}
                 </span>
               </div>
             </label>
