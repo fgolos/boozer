@@ -3,8 +3,14 @@
 import Link from 'next/link'
 import { useGeo } from '@/lib/context/GeoContext'
 
+function formatDistance(distanceMetres: number): string {
+  if (distanceMetres < 1000) return `${Math.round(distanceMetres)} m`
+  if (distanceMetres < 10000) return `${(distanceMetres / 1000).toFixed(1)} km`
+  return `${Math.round(distanceMetres / 1000)} km`
+}
+
 export default function GeoStoreLink() {
-  const { nearbyStore, loading } = useGeo()
+  const { nearbyStores, loading } = useGeo()
 
   if (loading) {
     return (
@@ -14,17 +20,29 @@ export default function GeoStoreLink() {
     )
   }
 
-  if (!nearbyStore) return null
+  if (nearbyStores.length === 0) return null
 
   return (
-    <Link
-      href={`/stores/${nearbyStore.id}`}
-      className="flex items-center gap-2 text-sm text-indigo-700 bg-indigo-50 rounded-xl px-3 py-2 hover:bg-indigo-100 transition-colors"
-    >
-      <span>📍</span>
-      <span>
-        You&apos;re near: <strong>{nearbyStore.name}</strong> →
-      </span>
-    </Link>
+    <section className="bg-indigo-50 border border-indigo-100 rounded-xl px-3 py-2">
+      <div className="flex items-center justify-between mb-1.5">
+        <p className="text-xs font-semibold uppercase tracking-wide text-indigo-700">
+          Nearby stores
+        </p>
+        <p className="text-xs text-indigo-600">{nearbyStores.length}</p>
+      </div>
+      <ul className="space-y-1">
+        {nearbyStores.map(({ store, distanceMetres }) => (
+          <li key={store.id}>
+            <Link
+              href={`/stores/${store.id}`}
+              className="flex items-center justify-between gap-2 text-sm text-indigo-800 hover:text-indigo-900"
+            >
+              <span className="truncate">{store.name}</span>
+              <span className="text-xs text-indigo-600 whitespace-nowrap">{formatDistance(distanceMetres)}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }

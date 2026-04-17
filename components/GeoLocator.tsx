@@ -10,39 +10,38 @@ type Props = {
 }
 
 export default function GeoLocator({ stores }: Props) {
-  const { setNearbyStore, setLoading } = useGeo()
+  const { setNearbyStore, setNearbyStores, setLoading } = useGeo()
 
   useEffect(() => {
-    if (!('geolocation' in navigator)) return
-    if (!stores.length) return
+    if (!('geolocation' in navigator) || !stores.length) {
+      setNearbyStore(null)
+      setNearbyStores([])
+      return
+    }
 
     setLoading(true)
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const { latitude, longitude } = pos.coords
-        let closest: Store | null = null
-        let minDist = Infinity
+        const nearby = stores
+          .filter((store) => store.geo_lat != null && store.geo_lng != null)
+          .map((store) => ({
+            store,
+            distanceMetres: haversineDistance(
+              { lat: latitude, lng: longitude },
+              { lat: store.geo_lat as number, lng: store.geo_lng as number }
+            ),
+          }))
+          .filter(({ distanceMetres }) => distanceMetres <= GEO_THRESHOLD_METRES)
+          .sort((a, b) => a.distanceMetres - b.distanceMetres)
 
-        for (const store of stores) {
-          if (store.geo_lat == null || store.geo_lng == null) continue
-          const dist = haversineDistance(
-            { lat: latitude, lng: longitude },
-            { lat: store.geo_lat, lng: store.geo_lng }
-          )
-          if (dist < minDist) {
-            minDist = dist
-            closest = store
-          }
-        }
-
-        if (closest && minDist <= GEO_THRESHOLD_METRES) {
-          setNearbyStore(closest)
-        } else {
-          setNearbyStore(null)
-        }
+        setNearbyStores(nearby)
+        setNearbyStore(nearby[0]?.store ?? null)
         setLoading(false)
       },
       () => {
+        setNearbyStore(null)
+        setNearbyStores([])
         setLoading(false)
       },
       { timeout: 5000, maximumAge: 60000 }

@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createStore } from '@/lib/actions/stores'
 import type { Store } from '@/lib/types'
-import { haversineDistance } from '@/lib/geo'
+import { haversineDistance, GEO_THRESHOLD_METRES } from '@/lib/geo'
 
 type Props = {
   stores: Store[]
@@ -153,6 +153,11 @@ export default function StoresList({ stores: initialStores }: Props) {
                       <p className="text-sm text-gray-900 truncate">
                         <span className="font-medium hover:text-indigo-600">{store.name}</span>
                         <span className="text-xs text-gray-500 ml-2">{formatDistance(distance)}</span>
+                        {distance != null && distance <= GEO_THRESHOLD_METRES && (
+                          <span className="ml-2 inline-flex items-center rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700 align-middle">
+                            Nearby
+                          </span>
+                        )}
                       </p>
                     </Link>
                     <a

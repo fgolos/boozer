@@ -16,4 +16,4 @@ export function haversineDistance(a: Coordinates, b: Coordinates): number {
   return R * 2 * Math.atan2(Math.sqrt(a2), Math.sqrt(1 - a2))
 }
 
-export const GEO_THRESHOLD_METRES = 200
+export const GEO_THRESHOLD_METRES = 300
