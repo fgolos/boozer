@@ -37,13 +37,13 @@ export default async function DashboardPage() {
       <main className="max-w-lg mx-auto px-4 pt-4 space-y-5">
         <GeoLocator stores={stores ?? []} />
 
-        <Suspense>
-          <SearchResults />
-        </Suspense>
+        <WishlistPanel entries={wishlist ?? []} />
 
         <GeoStoreLink />
 
-        <WishlistPanel entries={wishlist ?? []} />
+        <Suspense>
+          <SearchResults />
+        </Suspense>
 
         <section>
           <div className="flex items-center justify-between mb-3">
