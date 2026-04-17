@@ -305,7 +305,7 @@ No helper functions. No cross-table lookups. Every policy is `user_id = auth.uid
 | `/stores/[id]` | **Store detail**: edit store inline, all purchases at this store (searchable) | Standalone page |
 | `/items` | List canonical items + inline add/delete | Single page |
 | `/items/[id]` | **Item detail**: edit item inline, linked purchases, link suggestions | Standalone page |
-| `/wishlist` | List + inline add/edit/delete entries | Single page |
+
 
 ### Bottom navigation bar
 

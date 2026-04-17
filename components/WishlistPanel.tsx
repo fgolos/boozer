@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import Link from 'next/link'
-import { createWishlistEntry, deleteWishlistEntry } from '@/lib/actions/wishlist'
+import { createWishlistEntry, deleteWishlistEntry, updateWishlistEntry } from '@/lib/actions/wishlist'
 import type { WishlistEntry } from '@/lib/types'
 
 type Props = {
@@ -14,6 +14,10 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
   const [newText, setNewText] = useState('')
   const [adding, setAdding] = useState(false)
   const [, startTransition] = useTransition()
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editText, setEditText] = useState('')
+  const [editNotes, setEditNotes] = useState('')
+  const [saving, setSaving] = useState(false)
 
   const handleAdd = async () => {
     if (!newText.trim()) return
@@ -35,14 +39,39 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
     })
   }
 
+  const handleEditStart = (entry: WishlistEntry) => {
+    setEditingId(entry.id)
+    setEditText(entry.text)
+    setEditNotes(entry.notes ?? '')
+  }
+
+  const handleEditCancel = () => {
+    setEditingId(null)
+    setEditText('')
+    setEditNotes('')
+  }
+
+  const handleEditSave = async (entryId: string) => {
+    if (!editText.trim()) return
+    setSaving(true)
+    const result = await updateWishlistEntry(entryId, {
+      text: editText.trim(),
+      notes: editNotes.trim() || null,
+    })
+    setSaving(false)
+    if (result.success) {
+      setEntries((prev) =>
+        prev.map((e) => (e.id === entryId ? result.data : e))
+      )
+      handleEditCancel()
+    }
+  }
+
   if (entries.length === 0 && !adding) {
     return (
       <div className="bg-amber-50 rounded-xl border border-amber-200 p-4">
         <div className="flex items-center justify-between mb-2">
           <h2 className="font-semibold text-amber-900 text-sm">🛒 Wishlist</h2>
-          <Link href="/wishlist" className="text-xs text-amber-700 hover:underline">
-            Manage
-          </Link>
         </div>
         <form
           onSubmit={(e) => { e.preventDefault(); handleAdd() }}
@@ -71,36 +100,75 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
     <div className="bg-amber-50 rounded-xl border border-amber-200 p-4">
       <div className="flex items-center justify-between mb-3">
         <h2 className="font-semibold text-amber-900 text-sm">🛒 Wishlist</h2>
-        <Link href="/wishlist" className="text-xs text-amber-700 hover:underline">
-          Manage all
-        </Link>
       </div>
 
       <ul className="space-y-2">
         {entries.map((entry) => (
-          <li key={entry.id} className="flex items-center justify-between gap-2">
-            <Link
-              href={`/?q=${encodeURIComponent(entry.text)}`}
-              className="flex-1 text-sm text-amber-900 hover:text-indigo-600 truncate"
-            >
-              {entry.text}
-            </Link>
-            <div className="flex items-center gap-1 shrink-0">
-              <Link
-                href={`/purchases/new?name=${encodeURIComponent(entry.text)}&from_wishlist=${entry.id}`}
-                className="text-xs px-2 py-1 bg-indigo-100 text-indigo-700 rounded-lg hover:bg-indigo-200"
-              >
-                Buy
-              </Link>
-              <button
-                type="button"
-                onClick={() => handleDelete(entry.id)}
-                className="text-xs px-2 py-1 text-red-400 hover:text-red-600"
-                aria-label="Remove"
-              >
-                ×
-              </button>
-            </div>
+          <li key={entry.id}>
+            {editingId === entry.id ? (
+              <div className="space-y-2 p-2 bg-white rounded-lg border border-amber-300">
+                <input
+                  type="text"
+                  value={editText}
+                  onChange={(e) => setEditText(e.target.value)}
+                  className="w-full text-sm border border-amber-200 rounded px-2 py-1 focus:outline-none focus:ring-2 focus:ring-amber-400"
+                />
+                <input
+                  type="text"
+                  value={editNotes}
+                  onChange={(e) => setEditNotes(e.target.value)}
+                  placeholder="Notes (optional)"
+                  className="w-full text-xs border border-amber-200 rounded px-2 py-1 focus:outline-none focus:ring-2 focus:ring-amber-400 text-gray-600"
+                />
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleEditSave(entry.id)}
+                    disabled={saving || !editText.trim()}
+                    className="flex-1 text-xs px-2 py-1 bg-amber-500 text-white rounded disabled:opacity-50"
+                  >
+                    {saving ? 'Saving…' : 'Save'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleEditCancel}
+                    className="flex-1 text-xs px-2 py-1 border border-amber-300 text-amber-700 rounded hover:bg-amber-50"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-2">
+                <Link
+                  href={`/purchases/new?name=${encodeURIComponent(entry.text)}&from_wishlist=${entry.id}`}
+                  className="flex-1 min-w-0 hover:opacity-70"
+                >
+                  <p className="text-sm text-amber-900 truncate hover:underline">{entry.text}</p>
+                  {entry.notes && (
+                    <p className="text-xs text-amber-700 truncate">{entry.notes}</p>
+                  )}
+                </Link>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleEditStart(entry)}
+                    className="text-lg text-amber-700 hover:text-amber-900"
+                    aria-label="Edit"
+                  >
+                    ✎
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(entry.id)}
+                    className="text-lg text-red-400 hover:text-red-600"
+                    aria-label="Delete"
+                  >
+                    ×
+                  </button>
+                </div>
+              </div>
+            )}
           </li>
         ))}
       </ul>

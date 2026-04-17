@@ -19,7 +19,6 @@ export async function createWishlistEntry(
     .single()
 
   if (error) return { success: false, error: error.message }
-  revalidatePath('/wishlist')
   revalidatePath('/')
   return { success: true, data }
 }
@@ -41,7 +40,6 @@ export async function updateWishlistEntry(
     .single()
 
   if (error) return { success: false, error: error.message }
-  revalidatePath('/wishlist')
   revalidatePath('/')
   return { success: true, data }
 }
@@ -58,7 +56,6 @@ export async function deleteWishlistEntry(id: string): Promise<ActionResult> {
     .eq('user_id', user.id)
 
   if (error) return { success: false, error: error.message }
-  revalidatePath('/wishlist')
   revalidatePath('/')
   return { success: true, data: undefined }
 }
