@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { createStore } from '@/lib/actions/stores'
 import type { Store } from '@/lib/types'
 import { haversineDistance } from '@/lib/geo'
@@ -11,6 +12,7 @@ type Props = {
 }
 
 export default function StoresList({ stores: initialStores }: Props) {
+  const router = useRouter()
   const [stores, setStores] = useState(initialStores)
   const [newName, setNewName] = useState('')
   const [filterQuery, setFilterQuery] = useState('')
@@ -81,6 +83,7 @@ export default function StoresList({ stores: initialStores }: Props) {
     if (result.success) {
       setStores((prev) => [...prev, result.data])
       setNewName('')
+      router.push(`/stores/${result.data.id}?edit=location`)
     } else {
       setError(result.error)
     }

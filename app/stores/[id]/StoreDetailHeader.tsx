@@ -1,6 +1,6 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { parseGoogleMapsUrl, updateStore, deleteStore } from '@/lib/actions/stores'
 import InlineEditor from '@/components/InlineEditor'
@@ -12,8 +12,10 @@ type Props = {
 
 export default function StoreDetailHeader({ store: initialStore }: Props) {
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const autoEditLocation = searchParams.get('edit') === 'location'
   const [store, setStore] = useState(initialStore)
-  const [editingLocation, setEditingLocation] = useState(false)
+  const [editingLocation, setEditingLocation] = useState(() => autoEditLocation)
   const [deleting, setDeleting] = useState(false)
   const [latValue, setLatValue] = useState(store.geo_lat != null ? String(store.geo_lat) : '')
   const [lngValue, setLngValue] = useState(store.geo_lng != null ? String(store.geo_lng) : '')
@@ -26,6 +28,11 @@ export default function StoreDetailHeader({ store: initialStore }: Props) {
     setLatValue(store.geo_lat != null ? String(store.geo_lat) : '')
     setLngValue(store.geo_lng != null ? String(store.geo_lng) : '')
   }, [store.geo_lat, store.geo_lng])
+
+  useEffect(() => {
+    if (!autoEditLocation) return
+    router.replace(`/stores/${store.id}`, { scroll: false })
+  }, [autoEditLocation, router, store.id])
 
   const resetLocationEditor = () => {
     setLatValue(store.geo_lat != null ? String(store.geo_lat) : '')
