@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import Link from 'next/link'
+import SectionHeader from '@/components/SectionHeader'
 import { createWishlistEntry, deleteWishlistEntry, updateWishlistEntry } from '@/lib/actions/wishlist'
 import type { WishlistEntry } from '@/lib/types'
 
@@ -12,6 +13,7 @@ type Props = {
 export default function WishlistPanel({ entries: initialEntries }: Props) {
   const [entries, setEntries] = useState(initialEntries)
   const [newText, setNewText] = useState('')
+  const [newNotes, setNewNotes] = useState('')
   const [adding, setAdding] = useState(false)
   const [, startTransition] = useTransition()
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -22,11 +24,12 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
   const handleAdd = async () => {
     if (!newText.trim()) return
     setAdding(true)
-    const result = await createWishlistEntry(newText.trim())
+    const result = await createWishlistEntry(newText.trim(), newNotes.trim() || null)
     setAdding(false)
     if (result.success) {
       setEntries((prev) => [...prev, result.data])
       setNewText('')
+      setNewNotes('')
     }
   }
 
@@ -70,27 +73,36 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
   if (entries.length === 0 && !adding) {
     return (
       <div className="bg-amber-50 rounded-xl border border-amber-200 p-4">
-        <div className="flex items-center justify-between mb-2">
-          <h2 className="font-semibold text-amber-900 text-sm">🛒 Wishlist</h2>
+        <div className="mb-2">
+          <SectionHeader title="🛒 Wishlist" count={0} tone="amber" />
         </div>
         <form
           onSubmit={(e) => { e.preventDefault(); handleAdd() }}
-          className="flex gap-2 mt-2"
+          className="space-y-2 mt-2"
         >
           <input
             type="text"
             value={newText}
             onChange={(e) => setNewText(e.target.value)}
-            placeholder="Add to wishlist…"
-            className="flex-1 border border-amber-200 bg-white rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+            placeholder="Wishlist item…"
+            className="w-full border border-amber-200 bg-white rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
           />
-          <button
-            type="submit"
-            disabled={adding || !newText.trim()}
-            className="px-3 py-1.5 text-sm bg-amber-500 text-white rounded-lg disabled:opacity-50 active:bg-amber-600"
-          >
-            Add
-          </button>
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={newNotes}
+              onChange={(e) => setNewNotes(e.target.value)}
+              placeholder="Notes (optional)"
+              className="flex-1 border border-amber-200 bg-white rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+            />
+            <button
+              type="submit"
+              disabled={adding || !newText.trim()}
+              className="px-3 py-1.5 text-sm bg-amber-500 text-white rounded-lg disabled:opacity-50 active:bg-amber-600"
+            >
+              Add
+            </button>
+          </div>
         </form>
       </div>
     )
@@ -98,8 +110,8 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
 
   return (
     <div className="bg-amber-50 rounded-xl border border-amber-200 p-4">
-      <div className="flex items-center justify-between mb-3">
-        <h2 className="font-semibold text-amber-900 text-sm">🛒 Wishlist</h2>
+      <div className="mb-3">
+        <SectionHeader title="🛒 Wishlist" count={entries.length} tone="amber" />
       </div>
 
       <ul className="space-y-2">
@@ -175,22 +187,31 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
 
       <form
         onSubmit={(e) => { e.preventDefault(); handleAdd() }}
-        className="flex gap-2 mt-3"
+        className="space-y-2 mt-3"
       >
         <input
           type="text"
           value={newText}
           onChange={(e) => setNewText(e.target.value)}
-          placeholder="Add to wishlist…"
-          className="flex-1 border border-amber-200 bg-white rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+          placeholder="Wishlist item…"
+          className="w-full border border-amber-200 bg-white rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
         />
-        <button
-          type="submit"
-          disabled={adding || !newText.trim()}
-          className="px-3 py-1.5 text-sm bg-amber-500 text-white rounded-lg disabled:opacity-50 active:bg-amber-600"
-        >
-          Add
-        </button>
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={newNotes}
+            onChange={(e) => setNewNotes(e.target.value)}
+            placeholder="Notes (optional)"
+            className="flex-1 border border-amber-200 bg-white rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+          />
+          <button
+            type="submit"
+            disabled={adding || !newText.trim()}
+            className="px-3 py-1.5 text-sm bg-amber-500 text-white rounded-lg disabled:opacity-50 active:bg-amber-600"
+          >
+            Add
+          </button>
+        </div>
       </form>
     </div>
   )

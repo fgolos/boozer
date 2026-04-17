@@ -39,7 +39,7 @@ export default function StorePurchasesSearchList({
       }
 
       setLoading(true)
-      const [{ data: byName }, { data: byItem }] = await Promise.all([
+      const [{ data: byName }, { data: byItem }, { data: byNotes }, { data: byItemCategory }] = await Promise.all([
         supabase
           .from('purchases')
           .select('*, store:stores(*), item:items(*)')
@@ -55,11 +55,31 @@ export default function StorePurchasesSearchList({
           .ilike('item.name', `%${query}%`)
           .order('purchased_at', { ascending: false })
           .limit(50),
+        supabase
+          .from('purchases')
+          .select('*, store:stores(*), item:items(*)')
+          .eq('store_id', storeId)
+          .ilike('notes', `%${query}%`)
+          .order('purchased_at', { ascending: false })
+          .limit(50),
+        // !inner forces an inner join so PostgREST filters on item.category work correctly
+        supabase
+          .from('purchases')
+          .select('*, store:stores(*), item:items!inner(*)')
+          .eq('store_id', storeId)
+          .ilike('item.category', `%${query}%`)
+          .order('purchased_at', { ascending: false })
+          .limit(50),
       ])
 
       const seen = new Set<string>()
       const merged: Purchase[] = []
-      for (const p of [...(byName ?? []), ...(byItem ?? [])]) {
+      for (const p of [
+        ...(byName ?? []),
+        ...(byItem ?? []),
+        ...(byNotes ?? []),
+        ...(byItemCategory ?? []),
+      ]) {
         if (!seen.has(p.id)) {
           seen.add(p.id)
           merged.push(p)
@@ -92,7 +112,7 @@ export default function StorePurchasesSearchList({
           type="search"
           value={query}
           onChange={(e) => handleChange(e.target.value)}
-          placeholder="Search purchases by name…"
+          placeholder="Search purchases by name, notes, or item category…"
           className="w-full border border-gray-300 rounded-xl px-4 py-3 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white shadow-sm"
           autoComplete="off"
         />

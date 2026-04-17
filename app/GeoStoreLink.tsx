@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import SectionHeader from '@/components/SectionHeader'
 import { useGeo } from '@/lib/context/GeoContext'
 
 function formatDistance(distanceMetres: number): string {
@@ -24,11 +25,13 @@ export default function GeoStoreLink() {
 
   return (
     <section className="bg-indigo-50 border border-indigo-100 rounded-xl px-3 py-2">
-      <div className="flex items-center justify-between mb-1.5">
-        <p className="text-xs font-semibold uppercase tracking-wide text-indigo-700">
-          Nearby stores
-        </p>
-        <p className="text-xs text-indigo-600">{nearbyStores.length}</p>
+      <div className="mb-1.5">
+        <SectionHeader
+          title="📍 Nearby Stores"
+          count={nearbyStores.length}
+          variant="secondary"
+          tone="indigo"
+        />
       </div>
       <ul className="space-y-1">
         {nearbyStores.map(({ store, distanceMetres }) => (

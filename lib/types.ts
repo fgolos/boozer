@@ -1,8 +1,3 @@
-export type Profile = {
-  id: string
-  created_at: string
-}
-
 export type Store = {
   id: string
   user_id: string

@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import PurchaseCard from '@/components/PurchaseCard'
 import EmptyState from '@/components/EmptyState'
+import SectionHeader from '@/components/SectionHeader'
 import type { Purchase } from '@/lib/types'
 
 type Props = {
@@ -39,7 +40,7 @@ export default function PurchasesSearchList({ initialPurchases }: Props) {
       }
 
       setLoading(true)
-      const [{ data: byName }, { data: byItem }] = await Promise.all([
+      const [{ data: byName }, { data: byItem }, { data: byStore }, { data: byNotes }, { data: byItemCategory }] = await Promise.all([
         supabase
           .from('purchases')
           .select('*, store:stores(*), item:items(*)')
@@ -53,11 +54,37 @@ export default function PurchasesSearchList({ initialPurchases }: Props) {
           .ilike('item.name', `%${query}%`)
           .order('purchased_at', { ascending: false })
           .limit(50),
+        // !inner forces an inner join so PostgREST filters on store.name work correctly
+        supabase
+          .from('purchases')
+          .select('*, store:stores!inner(*), item:items(*)')
+          .ilike('store.name', `%${query}%`)
+          .order('purchased_at', { ascending: false })
+          .limit(50),
+        supabase
+          .from('purchases')
+          .select('*, store:stores(*), item:items(*)')
+          .ilike('notes', `%${query}%`)
+          .order('purchased_at', { ascending: false })
+          .limit(50),
+        // !inner forces an inner join so PostgREST filters on item.category work correctly
+        supabase
+          .from('purchases')
+          .select('*, store:stores(*), item:items!inner(*)')
+          .ilike('item.category', `%${query}%`)
+          .order('purchased_at', { ascending: false })
+          .limit(50),
       ])
 
       const seen = new Set<string>()
       const merged: Purchase[] = []
-      for (const p of [...(byName ?? []), ...(byItem ?? [])]) {
+      for (const p of [
+        ...(byName ?? []),
+        ...(byItem ?? []),
+        ...(byStore ?? []),
+        ...(byNotes ?? []),
+        ...(byItemCategory ?? []),
+      ]) {
         if (!seen.has(p.id)) {
           seen.add(p.id)
           merged.push(p)
@@ -82,6 +109,9 @@ export default function PurchasesSearchList({ initialPurchases }: Props) {
     }
   }
 
+  const hasQuery = query.trim().length > 0
+  const sectionTitle = hasQuery ? 'Search Results' : 'Purchases'
+
   return (
     <div>
       <div className="relative">
@@ -89,7 +119,7 @@ export default function PurchasesSearchList({ initialPurchases }: Props) {
           type="search"
           value={query}
           onChange={(e) => handleChange(e.target.value)}
-          placeholder="Search purchases by name…"
+          placeholder="Search purchases by name, store, notes, or item category…"
           className="w-full border border-gray-300 rounded-xl px-4 py-3 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white shadow-sm"
           autoComplete="off"
         />
@@ -98,7 +128,11 @@ export default function PurchasesSearchList({ initialPurchases }: Props) {
         )}
       </div>
 
-      <div className="mt-4 space-y-3">
+      <div className="mt-4 mb-2">
+        <SectionHeader title={sectionTitle} count={results.length} />
+      </div>
+
+      <div className="space-y-3">
         {results.length === 0 && !loading ? (
           query ? (
             <p className="text-sm text-gray-400 text-center py-4">

@@ -4,7 +4,6 @@ import { createClient } from '@/lib/supabase/server'
 import PageHeader from '@/components/PageHeader'
 import BottomNav from '@/components/BottomNav'
 import WishlistPanel from '@/components/WishlistPanel'
-import PurchaseCard from '@/components/PurchaseCard'
 import GeoLocator from '@/components/GeoLocator'
 import GeoStoreLink from './GeoStoreLink'
 import { Suspense } from 'react'
@@ -15,18 +14,13 @@ export default async function DashboardPage() {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
 
-  const [{ data: wishlist }, { data: recentPurchases }, { data: stores }] =
+  const [{ data: wishlist }, { data: stores }] =
     await Promise.all([
       supabase
         .from('wishlist_entries')
         .select('*')
         .order('created_at', { ascending: false })
         .limit(10),
-      supabase
-        .from('purchases')
-        .select('*, store:stores(*), item:items(*)')
-        .order('purchased_at', { ascending: false })
-        .limit(20),
       supabase.from('stores').select('*'),
     ])
 
@@ -44,29 +38,6 @@ export default async function DashboardPage() {
         <Suspense>
           <SearchResults />
         </Suspense>
-
-        <section>
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="font-semibold text-gray-800">Recent Purchases</h2>
-            <Link href="/purchases" className="text-xs text-indigo-500 hover:underline">
-              View all
-            </Link>
-          </div>
-          {recentPurchases?.length ? (
-            <div className="space-y-3">
-              {recentPurchases.map((p) => (
-                <PurchaseCard key={p.id} purchase={p} />
-              ))}
-            </div>
-          ) : (
-            <p className="text-sm text-gray-400 text-center py-8">
-              No purchases yet.{' '}
-              <Link href="/purchases/new" className="text-indigo-500 hover:underline">
-                Add your first one!
-              </Link>
-            </p>
-          )}
-        </section>
       </main>
 
       <BottomNav />

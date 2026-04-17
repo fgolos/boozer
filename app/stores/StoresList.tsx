@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { createStore } from '@/lib/actions/stores'
+import { createStore, parseGoogleMapsUrl } from '@/lib/actions/stores'
+import SectionHeader from '@/components/SectionHeader'
 import type { Store } from '@/lib/types'
 import { haversineDistance, GEO_THRESHOLD_METRES } from '@/lib/geo'
 
@@ -18,6 +19,11 @@ export default function StoresList({ stores: initialStores }: Props) {
   const [filterQuery, setFilterQuery] = useState('')
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [newMapsUrl, setNewMapsUrl] = useState('')
+  const [newLat, setNewLat] = useState('')
+  const [newLng, setNewLng] = useState('')
+  const [locationError, setLocationError] = useState<string | null>(null)
+  const [extracting, setExtracting] = useState(false)
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null)
   const [locationState, setLocationState] = useState<'idle' | 'ready' | 'unavailable'>('idle')
 
@@ -73,17 +79,63 @@ export default function StoresList({ stores: initialStores }: Props) {
     return `${Math.round(distanceMetres / 1000)} km`
   }
 
+  const handleExtractFromUrl = async () => {
+    setLocationError(null)
+    if (!newMapsUrl.trim()) {
+      setLocationError('Paste a Google Maps URL first')
+      return
+    }
+    setExtracting(true)
+    const result = await parseGoogleMapsUrl(newMapsUrl)
+    setExtracting(false)
+    if (!result.success) {
+      setLocationError(result.error)
+      return
+    }
+    setNewLat(String(result.data.geo_lat))
+    setNewLng(String(result.data.geo_lng))
+    setNewMapsUrl(result.data.resolved_url)
+  }
+
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!newName.trim()) return
     setAdding(true)
     setError(null)
-    const result = await createStore(newName.trim())
+    setLocationError(null)
+
+    let geo_lat: number | null = null
+    let geo_lng: number | null = null
+
+    if (newLat.trim() || newLng.trim()) {
+      const lat = Number(newLat.trim())
+      const lng = Number(newLng.trim())
+      if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
+        setLocationError('Latitude must be a valid number between -90 and 90')
+        setAdding(false)
+        return
+      }
+      if (!Number.isFinite(lng) || lng < -180 || lng > 180) {
+        setLocationError('Longitude must be a valid number between -180 and 180')
+        setAdding(false)
+        return
+      }
+      geo_lat = lat
+      geo_lng = lng
+    }
+
+    const result = await createStore(newName.trim(), geo_lat, geo_lng)
     setAdding(false)
     if (result.success) {
       setStores((prev) => [...prev, result.data])
       setNewName('')
-      router.push(`/stores/${result.data.id}?edit=location`)
+      setNewLat('')
+      setNewLng('')
+      setNewMapsUrl('')
+      // Only redirect to location editor if no coords were provided
+      if (geo_lat === null) {
+        router.push(`/stores/${result.data.id}?edit=location`)
+      }
     } else {
       setError(result.error)
     }
@@ -91,29 +143,73 @@ export default function StoresList({ stores: initialStores }: Props) {
 
   return (
     <div className="max-w-lg mx-auto px-4 pt-4 pb-8">
-      <form onSubmit={handleAdd} className="flex gap-2 mb-5">
-        <input
-          type="text"
-          value={newName}
-          onChange={(e) => setNewName(e.target.value)}
-          placeholder="Add a store…"
-          className="flex-1 border border-gray-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-        />
-        <button
-          type="submit"
-          disabled={adding || !newName.trim()}
-          className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-sm font-medium disabled:opacity-50"
-        >
-          {adding ? '…' : 'Add'}
-        </button>
-      </form>
+      <div className="mb-5 rounded-2xl border border-indigo-100 bg-indigo-50/70 p-3">
+        <form onSubmit={handleAdd} className="space-y-2">
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder="Store name…"
+              className="flex-1 border border-gray-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+            <button
+              type="submit"
+              disabled={adding || !newName.trim()}
+              className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-sm font-medium disabled:opacity-50"
+            >
+              {adding ? '…' : 'Add'}
+            </button>
+          </div>
 
-      <div className="mb-4">
+          <div className="space-y-2 rounded-xl border border-gray-200 bg-white p-3">
+            <p className="text-xs text-gray-500">Location <span className="font-normal">(optional)</span></p>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={newMapsUrl}
+                onChange={(e) => setNewMapsUrl(e.target.value)}
+                placeholder="Paste maps link and click Extract"
+                className="flex-1 border border-gray-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+              <button
+                type="button"
+                onClick={handleExtractFromUrl}
+                disabled={extracting || !newMapsUrl.trim()}
+                className="px-3 py-2 bg-gray-200 text-gray-700 rounded-xl text-sm font-medium hover:bg-gray-300 disabled:opacity-50 shrink-0"
+              >
+                {extracting ? '…' : 'Extract'}
+              </button>
+            </div>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={newLat}
+                onChange={(e) => setNewLat(e.target.value)}
+                placeholder="e.g. 53.3498"
+                className="flex-1 border border-gray-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+              <input
+                type="text"
+                value={newLng}
+                onChange={(e) => setNewLng(e.target.value)}
+                placeholder="e.g. -6.2603"
+                className="flex-1 border border-gray-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+            {locationError && (
+              <p className="text-xs text-red-600">{locationError}</p>
+            )}
+          </div>
+        </form>
+      </div>
+
+      <div className="mb-5 rounded-xl border border-gray-200 bg-white p-3">
         <input
           type="text"
           value={filterQuery}
           onChange={(e) => setFilterQuery(e.target.value)}
-          placeholder="Filter by store name…"
+          placeholder="Search stores by name…"
           className="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
         />
       </div>
@@ -129,13 +225,11 @@ export default function StoresList({ stores: initialStores }: Props) {
       ) : (
         <div className="space-y-5">
           <section>
-            <div className="flex items-center justify-between mb-2">
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500">
-                Nearby & Located
-              </h2>
-              <span className="text-xs text-gray-400">
-                {sortedWithDistance.length}
-              </span>
+            <div className="mb-2">
+              <SectionHeader
+                title="Nearby Stores"
+                count={sortedWithDistance.length}
+              />
             </div>
 
             {sortedWithDistance.length === 0 ? (
@@ -182,11 +276,11 @@ export default function StoresList({ stores: initialStores }: Props) {
           </section>
 
           <section>
-            <div className="flex items-center justify-between mb-2">
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500">
-                No Geolocation
-              </h2>
-              <span className="text-xs text-gray-400">{storesWithoutGeo.length}</span>
+            <div className="mb-2">
+              <SectionHeader
+                title="Stores Without Geolocation"
+                count={storesWithoutGeo.length}
+              />
             </div>
 
             {storesWithoutGeo.length === 0 ? (

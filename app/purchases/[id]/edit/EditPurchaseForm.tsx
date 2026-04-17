@@ -20,6 +20,8 @@ export default function EditPurchaseForm({ purchase }: Props) {
   const [date, setDate] = useState(purchase.purchased_at)
   const [notes, setNotes] = useState(purchase.notes ?? '')
   const [productUrl, setProductUrl] = useState(purchase.product_url ?? '')
+  const [fxCurrency, setFxCurrency] = useState(purchase.fx_currency ?? '')
+  const [fxPrice, setFxPrice] = useState(purchase.fx_unit_price != null ? String(purchase.fx_unit_price) : '')
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -36,6 +38,8 @@ export default function EditPurchaseForm({ purchase }: Props) {
       quantity: parseInt(quantity) || 1,
       unit_volume_ml: volume ? parseInt(volume) : null,
       unit_price_eur: parseFloat(price),
+      fx_currency: fxCurrency || null,
+      fx_unit_price: fxPrice ? parseFloat(fxPrice) : null,
       product_url: productUrl || null,
       notes: notes || null,
     })
@@ -83,7 +87,7 @@ export default function EditPurchaseForm({ purchase }: Props) {
           />
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Volume (mL)</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Volume (mL) <span className="font-normal">(optional)</span></label>
           <input
             type="number"
             value={volume}
@@ -103,7 +107,7 @@ export default function EditPurchaseForm({ purchase }: Props) {
           />
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Date</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Date <span className="font-normal">(optional)</span></label>
           <input
             type="date"
             value={date}
@@ -111,10 +115,33 @@ export default function EditPurchaseForm({ purchase }: Props) {
             className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
         </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">FX Currency <span className="font-normal">(optional)</span></label>
+          <input
+            type="text"
+            value={fxCurrency}
+            onChange={(e) => setFxCurrency(e.target.value.toUpperCase())}
+            placeholder="e.g. USD (optional)"
+            maxLength={10}
+            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">FX Price <span className="font-normal">(optional)</span></label>
+          <input
+            type="number"
+            value={fxPrice}
+            onChange={(e) => setFxPrice(e.target.value)}
+            placeholder="Price in FX currency (optional)"
+            step="0.01"
+            min="0"
+            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+        </div>
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">Notes</label>
+        <label className="block text-sm font-medium text-gray-700 mb-1">Notes <span className="font-normal">(optional)</span></label>
         <textarea
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
@@ -124,7 +151,7 @@ export default function EditPurchaseForm({ purchase }: Props) {
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">Product URL</label>
+        <label className="block text-sm font-medium text-gray-700 mb-1">Product URL <span className="font-normal">(optional)</span></label>
         <input
           type="url"
           value={productUrl}

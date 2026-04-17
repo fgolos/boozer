@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useTransition } from 'react'
+import SectionHeader from '@/components/SectionHeader'
 import { linkPurchasesToItem } from '@/lib/actions/items'
 import type { Purchase } from '@/lib/types'
 import { computePricePerLiter, formatPricePerLiter, formatDate } from '@/lib/types'
@@ -47,17 +48,21 @@ export default function LinkSuggestions({ itemId, suggestions: initialSuggestion
 
   return (
     <div className="mt-6">
-      <div className="flex items-center justify-between mb-2">
-        <h3 className="text-sm font-semibold text-gray-700">
-          Suggested unlinked purchases ({suggestions.length})
-        </h3>
-        <button
-          type="button"
-          onClick={toggleAll}
-          className="text-xs text-indigo-500 hover:text-indigo-700"
-        >
-          {selected.size === suggestions.length ? 'Deselect all' : 'Select all'}
-        </button>
+      <div className="mb-2">
+        <SectionHeader
+          as="h3"
+          title="Suggested Unlinked Purchases"
+          count={suggestions.length}
+          action={(
+            <button
+              type="button"
+              onClick={toggleAll}
+              className="text-xs text-indigo-600 hover:text-indigo-700"
+            >
+              {selected.size === suggestions.length ? 'Deselect all' : 'Select all'}
+            </button>
+          )}
+        />
       </div>
       <ul className="space-y-2">
         {suggestions.map((p) => (

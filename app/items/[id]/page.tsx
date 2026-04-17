@@ -5,6 +5,7 @@ import PageHeader from '@/components/PageHeader'
 import BottomNav from '@/components/BottomNav'
 import PurchaseCard from '@/components/PurchaseCard'
 import LinkSuggestions from '@/components/LinkSuggestions'
+import SectionHeader from '@/components/SectionHeader'
 import ItemDetailHeader from './ItemDetailHeader'
 
 export default async function ItemDetailPage({
@@ -44,16 +45,19 @@ export default async function ItemDetailPage({
       <main className="max-w-lg mx-auto px-4 pt-4 space-y-4">
         <ItemDetailHeader item={item} />
 
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-gray-700">
-            Purchase history ({purchases?.length ?? 0})
-          </h2>
-          <Link
-            href={`/purchases/new?item_id=${id}&name=${encodeURIComponent(item.name)}`}
-            className="text-xs text-indigo-600 hover:underline"
-          >
-            + Add
-          </Link>
+        <div>
+          <SectionHeader
+            title="Purchase History"
+            count={purchases?.length ?? 0}
+            action={(
+              <Link
+                href={`/purchases/new?item_id=${id}&name=${encodeURIComponent(item.name)}`}
+                className="text-xs text-indigo-600 hover:underline"
+              >
+                + Add
+              </Link>
+            )}
+          />
         </div>
 
         {purchases?.length ? (

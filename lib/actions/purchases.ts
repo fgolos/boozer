@@ -11,6 +11,8 @@ type CreatePurchaseInput = {
   quantity: number
   unit_volume_ml?: number | null
   unit_price_eur: number
+  fx_currency?: string | null
+  fx_unit_price?: number | null
   product_url?: string | null
   notes?: string | null
   item_id?: string | null
@@ -56,6 +58,8 @@ export async function createPurchase(
       quantity: input.quantity,
       unit_volume_ml: input.unit_volume_ml ?? null,
       unit_price_eur: input.unit_price_eur,
+      fx_currency: input.fx_currency ?? null,
+      fx_unit_price: input.fx_unit_price ?? null,
       product_url: input.product_url ?? null,
       notes: input.notes ?? null,
       item_id,
@@ -80,6 +84,8 @@ type UpdatePurchaseInput = Partial<
     | 'quantity'
     | 'unit_volume_ml'
     | 'unit_price_eur'
+    | 'fx_currency'
+    | 'fx_unit_price'
     | 'product_url'
     | 'notes'
     | 'item_id'

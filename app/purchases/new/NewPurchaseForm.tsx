@@ -28,6 +28,8 @@ export default function NewPurchaseForm() {
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10))
   const [notes, setNotes] = useState('')
   const [productUrl, setProductUrl] = useState('')
+  const [fxCurrency, setFxCurrency] = useState('')
+  const [fxPrice, setFxPrice] = useState('')
 
   // Inline item creation
   const [createItem, setCreateItem] = useState(false)
@@ -91,6 +93,8 @@ export default function NewPurchaseForm() {
       quantity: parseInt(quantity) || 1,
       unit_volume_ml: volume ? parseInt(volume) : null,
       unit_price_eur: parseFloat(price),
+      fx_currency: fxCurrency || null,
+      fx_unit_price: fxPrice ? parseFloat(fxPrice) : null,
       product_url: productUrl || null,
       notes: notes || null,
       item_id: selectedItem?.id ?? null,
@@ -221,7 +225,7 @@ export default function NewPurchaseForm() {
           />
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Volume (mL)</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Volume (mL) <span className="font-normal">(optional)</span></label>
           <input
             type="number"
             value={volume}
@@ -242,7 +246,7 @@ export default function NewPurchaseForm() {
           />
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Date</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Date <span className="font-normal">(optional)</span></label>
           <input
             type="date"
             value={date}
@@ -250,21 +254,44 @@ export default function NewPurchaseForm() {
             className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
         </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">FX Currency <span className="font-normal">(optional)</span></label>
+          <input
+            type="text"
+            value={fxCurrency}
+            onChange={(e) => setFxCurrency(e.target.value.toUpperCase())}
+            placeholder="e.g. USD (optional)"
+            maxLength={10}
+            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">FX Price <span className="font-normal">(optional)</span></label>
+          <input
+            type="number"
+            value={fxPrice}
+            onChange={(e) => setFxPrice(e.target.value)}
+            placeholder="Price in FX currency (optional)"
+            step="0.01"
+            min="0"
+            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+        </div>
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">Notes</label>
+        <label className="block text-sm font-medium text-gray-700 mb-1">Notes <span className="font-normal">(optional)</span></label>
         <textarea
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           rows={2}
-          placeholder="Optional notes…"
+          placeholder="Notes (optional)"
           className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
         />
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">Product URL</label>
+        <label className="block text-sm font-medium text-gray-700 mb-1">Product URL <span className="font-normal">(optional)</span></label>
         <input
           type="url"
           value={productUrl}

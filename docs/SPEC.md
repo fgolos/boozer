@@ -16,7 +16,7 @@
 - Shared households / collections
 - Photo uploads
 - Inventory depletion tracking
-- FX currency conversion (columns reserved)
+- FX currency conversion to EUR (API integration reserved for future)
 - Automatic item matching / AI suggestions
 - Category normalization (freeform text for v1)
 
@@ -53,8 +53,8 @@
      - Category (freeform, optional)
      - Default volume (optional)
    - **If user skips item creation** → purchase saved with `raw_name` only, `item_id` null
-5. User enters price, volume, quantity, date (defaults to today)
-6. Optional: notes, product URL
+5. User enters price (EUR), volume, quantity, date (defaults to today)
+6. Optional: notes, product URL, FX currency + FX unit price (for foreign purchases)
 7. Submit → back to dashboard
 
 ### Use Case 4: Wishlist
@@ -359,17 +359,6 @@ All authenticated pages include a persistent bottom navigation bar:
 │  │ Oban 14              [→]│    │
 │  └─────────────────────────┘    │
 ├─────────────────────────────────┤
-│  Recent purchases:              │
-│                                 │
-│  Hendrick's Gin        €40.71/L│
-│  €28.50 · 700ml · qty 1        │
-│  BevMo → · 3 Jan 2026          │
-│                                 │
-│  Torres 10             €14.99/L│
-│  €14.99 · 1000ml · qty 1       │
-│  Maxima → · 15 Dec 2025        │
-│                                 │
-├─────────────────────────────────┤
 │  🏠    📋    [+]    🏪    🍾  │
 └─────────────────────────────────┘
 ```
@@ -380,16 +369,14 @@ All authenticated pages include a persistent bottom navigation bar:
 - Geo-detected store shown as informational link → tapping goes to `/stores/[id]`
 - Geo bar is hidden when no store is detected
 - App is fully functional with no geo/store detection
-- Wishlist shown prominently above recent purchases
+- Wishlist shown prominently on dashboard as primary quick-access feature
 - Wishlist entries are tappable → pre-fill search bar with entry text
-- Store names on purchase cards are links to `/stores/[id]`
-- Each purchase card shows item badge if linked to a canonical item
 
-**Purchase card display order:**
-- **Line 1:** `raw_name` (left-aligned) + `price_per_liter` (right-aligned, calculated as `unit_price_eur / unit_volume_ml * 1000`)
-- **Line 2:** `unit_price_eur` · `unit_volume_ml` · `quantity`
+**Purchase card display** (used in search results, item detail, store detail pages):
+- **Line 1:** `raw_name` (left-aligned) + `price_per_liter` (right-aligned, calculated as `unit_price_eur / unit_volume_ml * 1000`) if volume available
+- **Line 2:** `unit_price_eur` · `unit_volume_ml` (if present) · `quantity`
 - **Line 3:** `store.name` (link to `/stores/[id]`) · `purchased_at`
-- **Badge (if linked):** `item.name` + `category`
+- **Badge (if linked):** `item.name` + `category` (if present)
 
 ### Wishlist → Purchase → Remove flow
 
@@ -731,9 +718,11 @@ public/
 | **Household sharing** | Add `households`, `household_members` tables. Add nullable `household_id` to all user-scoped tables. Backfill with default household per user. Update RLS. | No |
 | **Photo uploads** | Enable Supabase Storage bucket. Build upload UI. Populate existing `photo_urls` column. | No |
 | **Category normalization** | Replace freeform `items.category` text with a `categories` table + FK. Migrate existing values. | No |
-| **FX conversion** | `fx_currency` + `fx_unit_price` columns already exist. Add conversion API call on input. | No |
+| **FX conversion API** | `fx_currency` + `fx_unit_price` columns already stored. Add real-time conversion to EUR on input using exchange rate API. Display converted price alongside FX price. | No |
 | **Store address** | Add `address text` column to stores. | No |
 | **Wishlist status tracking** | Add `status` column + enum instead of delete. | No |
+| **Wishlist store targeting** | Add `store_ids UUID[]` column to `wishlist_entries`. On wishlist form, add optional multi-select to link one or more stores. On dashboard, display stores below each wishlist entry (e.g., "Looking at: BevMo, Maxima"). Helps user remember where to look, or buy from specific preferred locations. | No |
+| **Wishlist + nearby stores** | Add optional `item_id` FK to `wishlist_entries`. On dashboard, show items from wishlist with available stores where you've bought similar items in the past. Requires (1) item linking UI in wishlist form, (2) query past purchases by item to find stores, (3) display as "Available at: [Store A, Store B]" on dashboard wishlist panel. | No |
 | **Better search** | Replace `ILIKE` with `pg_trgm` trigram matching or Postgres full-text search (`tsvector`/`tsquery`). | No |
 | **Auto item matching** | Use `pg_trgm` similarity scoring to auto-suggest item links on purchase creation. | No |
 | **Barcode scanning** | Add `barcode_ean` to items. Integrate camera scan library. | No |
