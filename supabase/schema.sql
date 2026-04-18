@@ -1,5 +1,7 @@
 -- Boozer v1.1 — Database Schema
 
+create extension if not exists pgcrypto;
+
 create table public.profiles (
   id          uuid primary key references auth.users(id) on delete cascade,
   created_at  timestamptz not null default now()
@@ -41,7 +43,7 @@ create table public.purchases (
   id              uuid primary key default gen_random_uuid(),
   user_id         uuid not null references public.profiles(id) on delete cascade,
   store_id        uuid not null references public.stores(id) on delete restrict,
-  raw_name        text not null,
+  legacy_name     text,
   purchased_at    date not null default current_date,
   quantity        integer not null default 1,
   unit_volume_ml  integer,
@@ -51,7 +53,7 @@ create table public.purchases (
   product_url     text,
   notes           text,
   photo_urls      text[],
-  item_id         uuid references public.items(id) on delete set null,
+  item_id         uuid not null references public.items(id) on delete restrict,
   created_at      timestamptz not null default now(),
   updated_at      timestamptz not null default now()
 );
@@ -72,6 +74,12 @@ begin
   return new;
 end;
 $$ language plpgsql;
+
+create index purchases_item_id_idx on public.purchases(item_id);
+create index purchases_store_id_idx on public.purchases(store_id);
+create index purchases_user_purchased_at_idx on public.purchases(user_id, purchased_at desc);
+create index stores_user_name_idx on public.stores(user_id, name);
+create index items_user_name_idx on public.items(user_id, name);
 
 create trigger stores_updated_at before update on public.stores for each row execute function public.set_updated_at();
 create trigger items_updated_at before update on public.items for each row execute function public.set_updated_at();

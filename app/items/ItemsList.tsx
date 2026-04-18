@@ -1,13 +1,18 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
-import { createItem, deleteItem } from '@/lib/actions/items'
+import { createItem } from '@/lib/actions/items'
+import ErrorAlert from '@/components/ErrorAlert'
 import SectionHeader from '@/components/SectionHeader'
 import type { Item } from '@/lib/types'
 
+type ItemWithCount = Item & {
+  purchase_count: number
+}
+
 type Props = {
-  items: Item[]
+  items: ItemWithCount[]
 }
 
 export default function ItemsList({ items: initialItems }: Props) {
@@ -18,7 +23,6 @@ export default function ItemsList({ items: initialItems }: Props) {
   const [filterQuery, setFilterQuery] = useState('')
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [, startTransition] = useTransition()
 
   const normalizedFilter = filterQuery.trim().toLowerCase()
   const filteredItems = normalizedFilter
@@ -38,24 +42,13 @@ export default function ItemsList({ items: initialItems }: Props) {
     const result = await createItem(newName.trim(), newCategory || null, Number.isFinite(volumeParsed) ? volumeParsed : null)
     setAdding(false)
     if (result.success) {
-      setItems((prev) => [...prev, result.data])
+      setItems((prev) => [...prev, { ...result.data, purchase_count: 0 }])
       setNewName('')
       setNewCategory('')
       setNewVolume('')
     } else {
       setError(result.error)
     }
-  }
-
-  const handleDelete = (id: string) => {
-    startTransition(async () => {
-      const result = await deleteItem(id)
-      if (result.success) {
-        setItems((prev) => prev.filter((i) => i.id !== id))
-      } else {
-        setError(result.error)
-      }
-    })
   }
 
   return (
@@ -106,7 +99,7 @@ export default function ItemsList({ items: initialItems }: Props) {
         />
       </div>
 
-      {error && <p className="text-sm text-red-600 mb-3">{error}</p>}
+      {error && <ErrorAlert message={error} className="mb-3" />}
 
       {items.length === 0 ? (
         <p className="text-sm text-gray-400 text-center py-8">No items yet.</p>
@@ -120,26 +113,29 @@ export default function ItemsList({ items: initialItems }: Props) {
 
           <ul className="space-y-2">
             {filteredItems.map((item) => (
-              <li key={item.id} className="flex items-center justify-between bg-white rounded-xl border border-gray-200 px-4 py-3 shadow-sm">
+              <li key={item.id} className="bg-white rounded-xl border border-gray-200 px-4 py-3 shadow-sm">
                 <Link
                   href={`/items/${item.id}`}
                   className="flex-1 min-w-0"
                 >
-                  <p className="text-sm font-medium text-gray-900 truncate">{item.name}</p>
-                  {(item.category || item.default_volume_ml != null) && (
-                    <p className="text-xs text-gray-400">
-                      {item.category ?? 'Uncategorized'}
-                      {item.default_volume_ml != null && ` · ${item.default_volume_ml} mL`}
-                    </p>
-                  )}
+                  <div className="flex items-center justify-between gap-2 min-w-0">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <p className="text-sm font-medium text-gray-900 truncate">{item.name}</p>
+                      <span
+                        className="inline-flex items-center justify-center rounded-full bg-gray-100 text-gray-700 text-[11px] font-semibold px-2 py-0.5 shrink-0"
+                        title={`${item.purchase_count} purchase${item.purchase_count === 1 ? '' : 's'}`}
+                      >
+                        {item.purchase_count}
+                      </span>
+                    </div>
+                    {item.category ? (
+                      <span className="text-xs text-gray-500 shrink-0 text-right">{item.category}</span>
+                    ) : null}
+                  </div>
+                  {item.default_volume_ml != null ? (
+                    <p className="text-xs text-gray-400">{item.default_volume_ml} mL</p>
+                  ) : null}
                 </Link>
-                <button
-                  type="button"
-                  onClick={() => handleDelete(item.id)}
-                  className="text-xs text-red-400 hover:text-red-600 ml-3 shrink-0"
-                >
-                  Delete
-                </button>
               </li>
             ))}
           </ul>

@@ -1,61 +1,67 @@
 import Link from 'next/link'
 import type { Purchase } from '@/lib/types'
-import { computePricePerLiter, formatPricePerLiter, formatPrice, formatDate } from '@/lib/types'
-import ItemBadge from './ItemBadge'
+import { computePricePerLiter, formatPricePerLiter, formatPrice, formatDate, getPurchaseDisplayName } from '@/lib/types'
 
 type Props = {
   purchase: Purchase
+  context?: 'default' | 'store' | 'item'
 }
 
-export default function PurchaseCard({ purchase }: Props) {
+export default function PurchaseCard({ purchase, context = 'default' }: Props) {
   const ppl = computePricePerLiter(purchase.unit_price_eur, purchase.unit_volume_ml)
+  const itemCategory = purchase.item?.category ?? null
+  const showCategory = context !== 'item' && !!itemCategory
+  const showStore = context !== 'store'
 
   return (
     <div className="bg-white rounded-xl border border-gray-200 p-4 shadow-sm">
       <div className="flex items-start justify-between gap-2">
-        <Link
-          href={`/purchases/${purchase.id}/edit`}
-          className="font-semibold text-gray-900 text-sm leading-snug hover:underline"
-        >
-          {purchase.raw_name}
-        </Link>
-        <span className="text-sm font-mono text-indigo-700 shrink-0">
+        <div className="min-w-0 text-sm leading-snug">
+          <Link
+            href={`/purchases/${purchase.id}/edit`}
+            className="font-semibold text-gray-900 hover:underline"
+          >
+            {getPurchaseDisplayName(purchase)}
+          </Link>
+          {showCategory ? (
+            <span className="text-gray-500">{' · '}{itemCategory}</span>
+          ) : null}
+        </div>
+        <span className="text-sm font-mono font-semibold text-indigo-700 shrink-0">
           {formatPricePerLiter(ppl)}
         </span>
       </div>
 
-      <div className="text-xs text-gray-500 mt-1 flex items-center gap-1.5 flex-wrap">
-        <span>{formatPrice(purchase.unit_price_eur)}</span>
-        {purchase.unit_volume_ml && (
-          <>
-            <span>·</span>
-            <span>{purchase.unit_volume_ml} mL</span>
-          </>
-        )}
-        <span>·</span>
-        <span>qty {purchase.quantity}</span>
-      </div>
-
       <div className="text-xs text-gray-400 mt-1 flex items-center gap-1.5 flex-wrap">
-        {purchase.store ? (
-          <Link
-            href={`/stores/${purchase.store.id}`}
-            className="text-indigo-500 hover:underline"
-          >
-            {purchase.store.name}
-          </Link>
+        {showStore ? (
+          purchase.store ? (
+            <Link
+              href={`/stores/${purchase.store.id}`}
+              className="text-indigo-500 hover:underline"
+            >
+              {purchase.store.name}
+            </Link>
+          ) : (
+            <span>Unknown store</span>
+          )
         ) : (
-          <span>Unknown store</span>
+          <span>At this store</span>
         )}
         <span>·</span>
         <span>{formatDate(purchase.purchased_at)}</span>
       </div>
 
-      {purchase.item && (
-        <div className="mt-2">
-          <ItemBadge item={purchase.item} />
-        </div>
-      )}
+      <div className="text-xs text-gray-500 mt-1 flex items-center gap-1.5 flex-wrap">
+        {purchase.unit_volume_ml != null && (
+          <>
+            <span>{purchase.unit_volume_ml} mL</span>
+            <span>·</span>
+          </>
+        )}
+        <span>{formatPrice(purchase.unit_price_eur)}</span>
+        <span>·</span>
+        <span>qty {purchase.quantity}</span>
+      </div>
     </div>
   )
 }

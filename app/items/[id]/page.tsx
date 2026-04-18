@@ -1,12 +1,15 @@
 import { redirect, notFound } from 'next/navigation'
-import Link from 'next/link'
+import type { Metadata } from 'next'
 import { createClient } from '@/lib/supabase/server'
 import PageHeader from '@/components/PageHeader'
 import BottomNav from '@/components/BottomNav'
-import PurchaseCard from '@/components/PurchaseCard'
-import LinkSuggestions from '@/components/LinkSuggestions'
-import SectionHeader from '@/components/SectionHeader'
 import ItemDetailHeader from './ItemDetailHeader'
+import { Suspense } from 'react'
+import ItemPurchasesSearchList from './ItemPurchasesSearchList'
+
+export const metadata: Metadata = {
+  title: 'Item Details',
+}
 
 export default async function ItemDetailPage({
   params,
@@ -29,52 +32,20 @@ export default async function ItemDetailPage({
 
   if (!item) notFound()
 
-  // Suggestion: unlinked purchases where raw_name ilike item.name
-  const { data: suggestions } = await supabase
-    .from('purchases')
-    .select('*, store:stores(*), item:items(*)')
-    .ilike('raw_name', `%${item.name}%`)
-    .is('item_id', null)
-    .order('purchased_at', { ascending: false })
-    .limit(10)
-
   return (
     <div className="min-h-screen pb-24">
-      <PageHeader backHref="/items" backLabel="Items" hideSignOut={true} />
+      <PageHeader title="Item Details" backHref="/items" backLabel="Items" hideSignOut={true} />
 
       <main className="max-w-lg mx-auto px-4 pt-4 space-y-4">
         <ItemDetailHeader item={item} />
 
-        <div>
-          <SectionHeader
-            title="Purchase History"
-            count={purchases?.length ?? 0}
-            action={(
-              <Link
-                href={`/purchases/new?item_id=${id}&name=${encodeURIComponent(item.name)}`}
-                className="text-xs text-indigo-600 hover:underline"
-              >
-                + Add
-              </Link>
-            )}
+        <Suspense>
+          <ItemPurchasesSearchList
+            itemId={id}
+            itemName={item.name}
+            initialPurchases={purchases ?? []}
           />
-        </div>
-
-        {purchases?.length ? (
-          <div className="space-y-3">
-            {purchases.map((p) => (
-              <Link key={p.id} href={`/purchases/${p.id}/edit`} className="block">
-                <PurchaseCard purchase={p} />
-              </Link>
-            ))}
-          </div>
-        ) : (
-          <p className="text-sm text-gray-400 text-center py-4">
-            No purchases linked to this item.
-          </p>
-        )}
-
-        <LinkSuggestions itemId={id} suggestions={suggestions ?? []} />
+        </Suspense>
       </main>
 
       <BottomNav />

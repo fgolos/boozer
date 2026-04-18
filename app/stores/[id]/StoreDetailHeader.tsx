@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { parseGoogleMapsUrl, updateStore, deleteStore } from '@/lib/actions/stores'
+import ErrorAlert from '@/components/ErrorAlert'
 import InlineEditor from '@/components/InlineEditor'
 import type { Store } from '@/lib/types'
 
@@ -23,6 +24,7 @@ export default function StoreDetailHeader({ store: initialStore }: Props) {
   const [locationError, setLocationError] = useState<string | null>(null)
   const [savingLocation, setSavingLocation] = useState(false)
   const [extracting, setExtracting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
   useEffect(() => {
     setLatValue(store.geo_lat != null ? String(store.geo_lat) : '')
@@ -116,12 +118,15 @@ export default function StoreDetailHeader({ store: initialStore }: Props) {
 
   const handleDelete = async () => {
     if (!window.confirm(`Delete store "${store.name}"? This cannot be undone.`)) return
+    setDeleteError(null)
     setDeleting(true)
     const result = await deleteStore(store.id)
     setDeleting(false)
     if (result.success) {
       router.push('/stores')
+      return
     }
+    setDeleteError(result.error)
   }
 
   const hasCoordinates = store.geo_lat != null && store.geo_lng != null
@@ -218,7 +223,7 @@ export default function StoreDetailHeader({ store: initialStore }: Props) {
             </div>
 
             {locationError ? (
-              <p className="text-xs text-red-600">{locationError}</p>
+              <ErrorAlert message={locationError} compact={true} />
             ) : null}
 
             <div className="flex gap-2 pt-1">
@@ -251,6 +256,9 @@ export default function StoreDetailHeader({ store: initialStore }: Props) {
         >
           {deleting ? 'Deleting…' : 'Delete store'}
         </button>
+        {deleteError ? (
+          <ErrorAlert message={deleteError} compact={true} className="mt-2" />
+        ) : null}
       </div>
     </div>
   )

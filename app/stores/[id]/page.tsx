@@ -1,11 +1,15 @@
 import { redirect, notFound } from 'next/navigation'
-import Link from 'next/link'
+import type { Metadata } from 'next'
 import { createClient } from '@/lib/supabase/server'
 import PageHeader from '@/components/PageHeader'
 import BottomNav from '@/components/BottomNav'
 import StoreDetailHeader from './StoreDetailHeader'
 import { Suspense } from 'react'
 import StorePurchasesSearchList from './StorePurchasesSearchList'
+
+export const metadata: Metadata = {
+  title: 'Store Details',
+}
 
 export default async function StoreDetailPage({
   params,
@@ -30,27 +34,16 @@ export default async function StoreDetailPage({
 
   return (
     <div className="min-h-screen pb-24">
-      <PageHeader backHref="/stores" backLabel="Stores" hideSignOut={true} />
+      <PageHeader title="Store Details" backHref="/stores" backLabel="Stores" hideSignOut={true} />
 
       <main className="max-w-lg mx-auto px-4 pt-4 space-y-4">
         <StoreDetailHeader store={store} />
-
-        <div className="flex items-center justify-between">
-          <h2 className="font-semibold text-gray-800">
-            Purchases ({purchases?.length ?? 0})
-          </h2>
-          <Link
-            href={`/purchases/new?store_id=${id}`}
-            className="text-xs text-indigo-600 hover:underline"
-          >
-            + Add
-          </Link>
-        </div>
 
         <Suspense>
           <StorePurchasesSearchList
             storeId={id}
             initialPurchases={purchases ?? []}
+            addPurchaseHref={`/purchases/new?store_id=${id}`}
           />
         </Suspense>
       </main>

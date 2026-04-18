@@ -22,7 +22,7 @@ export type Purchase = {
   id: string
   user_id: string
   store_id: string
-  raw_name: string
+  legacy_name: string | null
   purchased_at: string
   quantity: number
   unit_volume_ml: number | null
@@ -32,11 +32,11 @@ export type Purchase = {
   product_url: string | null
   notes: string | null
   photo_urls: string[] | null
-  item_id: string | null
+  item_id: string
   created_at: string
   updated_at: string
   store?: Store
-  item?: Item | null
+  item?: Item
 }
 
 export type WishlistEntry = {
@@ -78,4 +78,16 @@ export function formatDate(date: string): string {
     month: 'short',
     year: 'numeric',
   })
+}
+
+/**
+ * Get the display name for a purchase
+ * Prefers item.name over legacy_name for UI display
+ */
+export function getPurchaseDisplayName(purchase: Purchase): string {
+  if (purchase.item) {
+    return purchase.item.name
+  }
+  // Fallback if item not populated (shouldn't happen post-backfill)
+  return purchase.legacy_name || '(unnamed)'
 }

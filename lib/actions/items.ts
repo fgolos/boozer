@@ -58,56 +58,39 @@ export async function deleteItem(id: string): Promise<ActionResult> {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { success: false, error: 'Not authenticated' }
 
+  const { count, error: countError } = await supabase
+    .from('purchases')
+    .select('id', { count: 'exact', head: true })
+    .eq('item_id', id)
+
+  if (countError) return { success: false, error: countError.message }
+
+  if (count && count > 0) {
+    return {
+      success: false,
+      error: `Cannot delete: this item has ${count} purchase(s). Delete or reassign them first.`,
+    }
+  }
+
   const { error } = await supabase
     .from('items')
     .delete()
     .eq('id', id)
     .eq('user_id', user.id)
 
-  if (error) return { success: false, error: error.message }
+  if (error) {
+    const isReferenceError = error.message.toLowerCase().includes('foreign key')
+      || error.message.toLowerCase().includes('violates')
+      || error.message.toLowerCase().includes('constraint')
+    if (isReferenceError) {
+      return {
+        success: false,
+        error: 'Cannot delete: this item is still referenced by purchases. Delete or reassign those purchases first.',
+      }
+    }
+    return { success: false, error: error.message }
+  }
   revalidatePath('/items')
-  revalidatePath('/')
-  return { success: true, data: undefined }
-}
-
-export async function linkPurchasesToItem(
-  itemId: string,
-  purchaseIds: string[]
-): Promise<ActionResult> {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return { success: false, error: 'Not authenticated' }
-
-  const { error } = await supabase
-    .from('purchases')
-    .update({ item_id: itemId })
-    .in('id', purchaseIds)
-    .eq('user_id', user.id)
-
-  if (error) return { success: false, error: error.message }
-  revalidatePath(`/items/${itemId}`)
-  revalidatePath('/purchases')
-  revalidatePath('/')
-  return { success: true, data: undefined }
-}
-
-export async function unlinkPurchaseFromItem(
-  purchaseId: string,
-  itemId: string
-): Promise<ActionResult> {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return { success: false, error: 'Not authenticated' }
-
-  const { error } = await supabase
-    .from('purchases')
-    .update({ item_id: null })
-    .eq('id', purchaseId)
-    .eq('user_id', user.id)
-
-  if (error) return { success: false, error: error.message }
-  revalidatePath(`/items/${itemId}`)
-  revalidatePath('/purchases')
   revalidatePath('/')
   return { success: true, data: undefined }
 }

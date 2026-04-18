@@ -179,10 +179,12 @@ export async function deleteStore(id: string): Promise<ActionResult> {
   if (!user) return { success: false, error: 'Not authenticated' }
 
   // Check for purchases at this store
-  const { count } = await supabase
+  const { count, error: countError } = await supabase
     .from('purchases')
     .select('id', { count: 'exact', head: true })
     .eq('store_id', id)
+
+  if (countError) return { success: false, error: countError.message }
 
   if (count && count > 0) {
     return {
@@ -197,7 +199,18 @@ export async function deleteStore(id: string): Promise<ActionResult> {
     .eq('id', id)
     .eq('user_id', user.id)
 
-  if (error) return { success: false, error: error.message }
+  if (error) {
+    const isReferenceError = error.message.toLowerCase().includes('foreign key')
+      || error.message.toLowerCase().includes('violates')
+      || error.message.toLowerCase().includes('constraint')
+    if (isReferenceError) {
+      return {
+        success: false,
+        error: 'Cannot delete: this store is still referenced by purchases. Reassign those purchases first.',
+      }
+    }
+    return { success: false, error: error.message }
+  }
   revalidatePath('/stores')
   revalidatePath('/')
   return { success: true, data: undefined }

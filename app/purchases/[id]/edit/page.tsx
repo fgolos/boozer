@@ -1,8 +1,13 @@
 import { redirect, notFound } from 'next/navigation'
+import type { Metadata } from 'next'
 import { createClient } from '@/lib/supabase/server'
 import PageHeader from '@/components/PageHeader'
 import BottomNav from '@/components/BottomNav'
 import EditPurchaseForm from './EditPurchaseForm'
+
+export const metadata: Metadata = {
+  title: 'Edit Purchase Details',
+}
 
 export default async function EditPurchasePage({
   params,
@@ -24,7 +29,7 @@ export default async function EditPurchasePage({
 
   return (
     <div className="min-h-screen pb-24">
-      <PageHeader title="Edit Purchase" backHref="/purchases" backLabel="Purchases" />
+      <PageHeader title="Edit Purchase Details" backHref="/purchases" backLabel="Purchases" />
 
       <EditPurchaseForm purchase={purchase} />
 

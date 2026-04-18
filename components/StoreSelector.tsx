@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { createStore } from '@/lib/actions/stores'
+import ErrorAlert from '@/components/ErrorAlert'
 import type { Store } from '@/lib/types'
 
 type Props = {
@@ -11,7 +12,7 @@ type Props = {
   placeholder?: string
 }
 
-export default function StoreSelector({ value, onChange, placeholder = 'Select or create store…' }: Props) {
+export default function StoreSelector({ value, onChange, placeholder = 'Search or create store…' }: Props) {
   const [query, setQuery] = useState(value?.name ?? '')
   const [results, setResults] = useState<Store[]>([])
   const [open, setOpen] = useState(false)
@@ -133,7 +134,9 @@ export default function StoreSelector({ value, onChange, placeholder = 'Select o
             </button>
           )}
           {error && (
-            <p className="px-3 py-2 text-xs text-red-500">{error}</p>
+            <div className="px-2 py-2 border-t border-gray-100">
+              <ErrorAlert message={error} compact={true} />
+            </div>
           )}
         </div>
       )}

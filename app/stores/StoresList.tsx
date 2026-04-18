@@ -4,12 +4,17 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createStore, parseGoogleMapsUrl } from '@/lib/actions/stores'
+import ErrorAlert from '@/components/ErrorAlert'
 import SectionHeader from '@/components/SectionHeader'
 import type { Store } from '@/lib/types'
 import { haversineDistance, GEO_THRESHOLD_METRES } from '@/lib/geo'
 
+type StoreWithCount = Store & {
+  purchase_count: number
+}
+
 type Props = {
-  stores: Store[]
+  stores: StoreWithCount[]
 }
 
 export default function StoresList({ stores: initialStores }: Props) {
@@ -127,7 +132,7 @@ export default function StoresList({ stores: initialStores }: Props) {
     const result = await createStore(newName.trim(), geo_lat, geo_lng)
     setAdding(false)
     if (result.success) {
-      setStores((prev) => [...prev, result.data])
+      setStores((prev) => [...prev, { ...result.data, purchase_count: 0 }])
       setNewName('')
       setNewLat('')
       setNewLng('')
@@ -198,7 +203,7 @@ export default function StoresList({ stores: initialStores }: Props) {
               />
             </div>
             {locationError && (
-              <p className="text-xs text-red-600">{locationError}</p>
+              <ErrorAlert message={locationError} compact={true} />
             )}
           </div>
         </form>
@@ -215,7 +220,7 @@ export default function StoresList({ stores: initialStores }: Props) {
       </div>
 
       {error && (
-        <p className="text-sm text-red-600 mb-3">{error}</p>
+        <ErrorAlert message={error} className="mb-3" />
       )}
 
       {stores.length === 0 ? (
@@ -244,9 +249,14 @@ export default function StoresList({ stores: initialStores }: Props) {
                       href={`/stores/${store.id}`}
                       className="flex-1 min-w-0"
                     >
-                      <p className="text-sm text-gray-900 truncate">
-                        <span className="font-medium hover:text-indigo-600">{store.name}</span>
-                        <span className="text-xs text-gray-500 ml-2">{formatDistance(distance)}</span>
+                      <p className="text-sm text-gray-900 truncate flex items-center gap-2">
+                        <span className="font-medium hover:text-indigo-600 truncate">{store.name}</span>
+                        <span
+                          className="inline-flex items-center justify-center rounded-full bg-gray-100 text-gray-700 text-[11px] font-semibold px-2 py-0.5 shrink-0"
+                          title={`${store.purchase_count} purchase${store.purchase_count === 1 ? '' : 's'}`}
+                        >
+                          {store.purchase_count}
+                        </span>
                         {distance != null && distance <= GEO_THRESHOLD_METRES && (
                           <span className="ml-2 inline-flex items-center rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700 align-middle">
                             Nearby
@@ -258,10 +268,11 @@ export default function StoresList({ stores: initialStores }: Props) {
                       href={`https://www.google.com/maps/search/?api=1&query=${store.geo_lat},${store.geo_lng}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-lg ml-2 hover:opacity-70 transition-opacity"
+                      className="ml-2 inline-flex items-center gap-1 text-xs text-gray-500 hover:text-indigo-600 transition-colors shrink-0"
                       aria-label={`Open ${store.name} in maps`}
                     >
-                      📍
+                      <span>{formatDistance(distance)}</span>
+                      <span className="text-lg leading-none">📍</span>
                     </a>
                   </li>
                 ))}
@@ -293,9 +304,17 @@ export default function StoresList({ stores: initialStores }: Props) {
                   <li key={store.id} className="flex items-center justify-between bg-white rounded-xl border border-gray-200 px-4 py-3 shadow-sm">
                     <Link
                       href={`/stores/${store.id}`}
-                      className="flex-1 text-sm font-medium text-gray-900 hover:text-indigo-600"
+                      className="flex-1 min-w-0 text-sm text-gray-900 hover:text-indigo-600"
                     >
-                      {store.name}
+                      <p className="flex items-center gap-2">
+                        <span className="font-medium truncate">{store.name}</span>
+                        <span
+                          className="inline-flex items-center justify-center rounded-full bg-gray-100 text-gray-700 text-[11px] font-semibold px-2 py-0.5 shrink-0"
+                          title={`${store.purchase_count} purchase${store.purchase_count === 1 ? '' : 's'}`}
+                        >
+                          {store.purchase_count}
+                        </span>
+                      </p>
                     </Link>
                   </li>
                 ))}

@@ -3,8 +3,10 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { updatePurchase, deletePurchase } from '@/lib/actions/purchases'
+import ErrorAlert from '@/components/ErrorAlert'
+import PurchaseNameInput from '@/components/PurchaseNameInput'
 import StoreSelector from '@/components/StoreSelector'
-import type { Purchase, Store } from '@/lib/types'
+import type { Item, Purchase, Store } from '@/lib/types'
 
 type Props = {
   purchase: Purchase
@@ -13,27 +15,45 @@ type Props = {
 export default function EditPurchaseForm({ purchase }: Props) {
   const router = useRouter()
   const [store, setStore] = useState<Store | null>(purchase.store ?? null)
-  const [rawName, setRawName] = useState(purchase.raw_name)
+  const [itemName, setItemName] = useState(purchase.item?.name ?? purchase.legacy_name ?? '')
+  const [selectedItem, setSelectedItem] = useState<Item | null>(purchase.item ?? null)
   const [price, setPrice] = useState(String(purchase.unit_price_eur))
   const [volume, setVolume] = useState(String(purchase.unit_volume_ml ?? ''))
   const [quantity, setQuantity] = useState(String(purchase.quantity))
   const [date, setDate] = useState(purchase.purchased_at)
   const [notes, setNotes] = useState(purchase.notes ?? '')
   const [productUrl, setProductUrl] = useState(purchase.product_url ?? '')
+  const [legacyName, setLegacyName] = useState(purchase.legacy_name ?? '')
   const [fxCurrency, setFxCurrency] = useState(purchase.fx_currency ?? '')
   const [fxPrice, setFxPrice] = useState(purchase.fx_unit_price != null ? String(purchase.fx_unit_price) : '')
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const handleItemSelect = (item: Item) => {
+    setSelectedItem(item)
+    setItemName(item.name)
+    if (item.default_volume_ml) {
+      setVolume(String(item.default_volume_ml))
+    }
+  }
+
+  const handleItemNameChange = (value: string) => {
+    setItemName(value)
+    if (selectedItem && value.trim().toLowerCase() !== selectedItem.name.toLowerCase()) {
+      setSelectedItem(null)
+    }
+  }
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!store) { setError('Please select a store.'); return }
+    if (!itemName.trim()) { setError('Please select or enter an item.'); return }
     setSaving(true)
     setError(null)
     const result = await updatePurchase(purchase.id, {
       store_id: store.id,
-      raw_name: rawName.trim(),
+      legacy_name: legacyName.trim() || null,
       purchased_at: date,
       quantity: parseInt(quantity) || 1,
       unit_volume_ml: volume ? parseInt(volume) : null,
@@ -42,6 +62,13 @@ export default function EditPurchaseForm({ purchase }: Props) {
       fx_unit_price: fxPrice ? parseFloat(fxPrice) : null,
       product_url: productUrl || null,
       notes: notes || null,
+      item_id: selectedItem?.id,
+      ...(!selectedItem
+        ? {
+            new_item_name: itemName.trim(),
+            new_item_default_volume_ml: volume ? parseInt(volume) : null,
+          }
+        : {}),
     })
     setSaving(false)
     if (!result.success) { setError(result.error); return }
@@ -63,13 +90,12 @@ export default function EditPurchaseForm({ purchase }: Props) {
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">Product name</label>
-        <input
-          type="text"
-          value={rawName}
-          onChange={(e) => setRawName(e.target.value)}
-          required
-          className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        <label className="block text-sm font-medium text-gray-700 mb-1">Item *</label>
+        <PurchaseNameInput
+          value={itemName}
+          onChange={handleItemNameChange}
+          onItemSelect={handleItemSelect}
+          placeholder="Search or create item…"
         />
       </div>
 
@@ -146,7 +172,7 @@ export default function EditPurchaseForm({ purchase }: Props) {
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           rows={2}
-          className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+          className="block w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
         />
       </div>
 
@@ -160,10 +186,19 @@ export default function EditPurchaseForm({ purchase }: Props) {
         />
       </div>
 
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">Legacy name <span className="font-normal text-gray-500">(optional)</span></label>
+        <input
+          type="text"
+          value={legacyName}
+          onChange={(e) => setLegacyName(e.target.value)}
+          placeholder="Optional legacy display name"
+          className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        />
+      </div>
+
       {error && (
-        <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
-          {error}
-        </p>
+        <ErrorAlert message={error} />
       )}
 
       <div className="flex gap-3">

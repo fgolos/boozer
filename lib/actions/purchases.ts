@@ -6,7 +6,7 @@ import type { ActionResult, Purchase } from '@/lib/types'
 
 type CreatePurchaseInput = {
   store_id: string
-  raw_name: string
+  legacy_name?: string | null
   purchased_at: string
   quantity: number
   unit_volume_ml?: number | null
@@ -53,7 +53,7 @@ export async function createPurchase(
     .insert({
       user_id: user.id,
       store_id: input.store_id,
-      raw_name: input.raw_name,
+      legacy_name: input.legacy_name ?? null,
       purchased_at: input.purchased_at,
       quantity: input.quantity,
       unit_volume_ml: input.unit_volume_ml ?? null,
@@ -79,7 +79,7 @@ type UpdatePurchaseInput = Partial<
   Pick<
     CreatePurchaseInput,
     | 'store_id'
-    | 'raw_name'
+    | 'legacy_name'
     | 'purchased_at'
     | 'quantity'
     | 'unit_volume_ml'
@@ -90,7 +90,11 @@ type UpdatePurchaseInput = Partial<
     | 'notes'
     | 'item_id'
   >
->
+> & {
+  new_item_name?: string | null
+  new_item_category?: string | null
+  new_item_default_volume_ml?: number | null
+}
 
 export async function updatePurchase(
   id: string,
@@ -100,9 +104,34 @@ export async function updatePurchase(
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { success: false, error: 'Not authenticated' }
 
+  const payload = { ...updates }
+  let item_id = payload.item_id
+
+  if (!item_id && payload.new_item_name) {
+    const { data: newItem, error: itemError } = await supabase
+      .from('items')
+      .insert({
+        user_id: user.id,
+        name: payload.new_item_name,
+        category: payload.new_item_category ?? null,
+        default_volume_ml: payload.new_item_default_volume_ml ?? null,
+      })
+      .select()
+      .single()
+
+    if (itemError) return { success: false, error: itemError.message }
+    item_id = newItem.id
+  }
+
+  delete payload.new_item_name
+  delete payload.new_item_category
+  delete payload.new_item_default_volume_ml
+
+  payload.item_id = item_id
+
   const { data, error } = await supabase
     .from('purchases')
-    .update(updates)
+    .update(payload)
     .eq('id', id)
     .eq('user_id', user.id)
     .select('*, store:stores(*), item:items(*)')

@@ -2,18 +2,22 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import PurchaseCard from '@/components/PurchaseCard'
+import SectionHeader from '@/components/SectionHeader'
 import type { Purchase } from '@/lib/types'
 
 type Props = {
   storeId: string
   initialPurchases: Purchase[]
+  addPurchaseHref: string
 }
 
 export default function StorePurchasesSearchList({
   storeId,
   initialPurchases,
+  addPurchaseHref,
 }: Props) {
   const searchParams = useSearchParams()
   const router = useRouter()
@@ -44,7 +48,7 @@ export default function StorePurchasesSearchList({
           .from('purchases')
           .select('*, store:stores(*), item:items(*)')
           .eq('store_id', storeId)
-          .ilike('raw_name', `%${query}%`)
+          .ilike('legacy_name', `%${query}%`)
           .order('purchased_at', { ascending: false })
           .limit(50),
         // !inner forces an inner join so PostgREST filters on item.name work correctly
@@ -107,12 +111,28 @@ export default function StorePurchasesSearchList({
 
   return (
     <div>
+      <div className="mb-2">
+        <SectionHeader
+          title="Purchases"
+          count={results.length}
+          countVariant="badge"
+          action={(
+            <Link
+              href={addPurchaseHref}
+              className="text-xs text-indigo-600 hover:underline"
+            >
+              Add purchase
+            </Link>
+          )}
+        />
+      </div>
+
       <div className="relative">
         <input
           type="search"
           value={query}
           onChange={(e) => handleChange(e.target.value)}
-          placeholder="Search purchases by name, notes, or item category…"
+          placeholder="Search purchases by item name, item category, or notes…"
           className="w-full border border-gray-300 rounded-xl px-4 py-3 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white shadow-sm"
           autoComplete="off"
         />
@@ -133,7 +153,7 @@ export default function StorePurchasesSearchList({
             </p>
           )
         ) : (
-          results.map((p) => <PurchaseCard key={p.id} purchase={p} />)
+          results.map((p) => <PurchaseCard key={p.id} purchase={p} context="store" />)
         )}
       </div>
     </div>

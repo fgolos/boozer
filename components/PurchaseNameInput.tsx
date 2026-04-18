@@ -4,9 +4,9 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import type { Item } from '@/lib/types'
 
-type Suggestion =
-  | { type: 'item'; item: Item }
-  | { type: 'raw_name'; name: string }
+type Suggestion = {
+  item: Item
+}
 
 type Props = {
   value: string
@@ -19,7 +19,7 @@ export default function PurchaseNameInput({
   value,
   onChange,
   onItemSelect,
-  placeholder = 'Product name…',
+  placeholder = 'Search or create item…',
 }: Props) {
   const [results, setResults] = useState<Suggestion[]>([])
   const [open, setOpen] = useState(false)
@@ -33,38 +33,14 @@ export default function PurchaseNameInput({
         return
       }
 
-      const [{ data: items }, { data: rawNames }] = await Promise.all([
-        supabase
-          .from('items')
-          .select('*')
-          .ilike('name', `%${q}%`)
-          .order('name')
-          .limit(5),
-        supabase
-          .from('purchases')
-          .select('raw_name')
-          .ilike('raw_name', `%${q}%`)
-          .limit(10),
-      ])
+      const { data: items } = await supabase
+        .from('items')
+        .select('*')
+        .ilike('name', `%${q}%`)
+        .order('name')
+        .limit(10)
 
-      const seen = new Set<string>()
-      const suggestions: Suggestion[] = []
-
-      for (const item of items ?? []) {
-        suggestions.push({ type: 'item', item })
-        seen.add(item.name.toLowerCase())
-      }
-
-      const rawSet = new Set<string>()
-      for (const p of rawNames ?? []) {
-        const rn = p.raw_name as string
-        if (!rawSet.has(rn.toLowerCase()) && !seen.has(rn.toLowerCase())) {
-          rawSet.add(rn.toLowerCase())
-          suggestions.push({ type: 'raw_name', name: rn })
-        }
-      }
-
-      setResults(suggestions.slice(0, 10))
+      setResults((items ?? []).map((item) => ({ item })))
     },
     [supabase]
   )
@@ -88,12 +64,8 @@ export default function PurchaseNameInput({
   }, [handleClickOutside])
 
   const handleSelect = (s: Suggestion) => {
-    if (s.type === 'item') {
-      onChange(s.item.name)
-      onItemSelect?.(s.item)
-    } else {
-      onChange(s.name)
-    }
+    onChange(s.item.name)
+    onItemSelect?.(s.item)
     setOpen(false)
   }
 
@@ -110,22 +82,17 @@ export default function PurchaseNameInput({
       />
       {open && results.length > 0 && (
         <div className="absolute z-50 mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-lg max-h-52 overflow-y-auto">
-          {results.map((s, i) => (
+          {results.map((s) => (
             <button
-              key={i}
+              key={s.item.id}
               type="button"
               onMouseDown={(e) => { e.preventDefault(); handleSelect(s) }}
               className="w-full text-left px-3 py-2 text-sm hover:bg-indigo-50 transition-colors flex items-center gap-2"
             >
-              {s.type === 'item' && (
-                <span className="text-xs bg-indigo-100 text-indigo-700 rounded px-1.5 py-0.5 shrink-0">
-                  item
-                </span>
-              )}
               <span className="truncate">
-                {s.type === 'item' ? s.item.name : s.name}
+                {s.item.name}
               </span>
-              {s.type === 'item' && s.item.category && (
+              {s.item.category && (
                 <span className="text-xs text-gray-400 ml-auto shrink-0">
                   {s.item.category}
                 </span>

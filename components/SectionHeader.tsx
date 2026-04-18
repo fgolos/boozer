@@ -7,6 +7,7 @@ type SectionHeaderProps = {
   as?: 'h2' | 'h3'
   variant?: 'primary' | 'secondary'
   tone?: 'default' | 'amber' | 'indigo'
+  countVariant?: 'text' | 'badge'
 }
 
 export default function SectionHeader({
@@ -16,6 +17,7 @@ export default function SectionHeader({
   as = 'h2',
   variant = 'primary',
   tone = 'default',
+  countVariant = 'badge',
 }: SectionHeaderProps) {
   const HeadingTag = as
 
@@ -32,6 +34,12 @@ export default function SectionHeader({
   })()
 
   const countClassName = (() => {
+    if (countVariant === 'badge') {
+      if (tone === 'amber') return 'inline-flex items-center justify-center rounded-full bg-amber-100 text-amber-800 text-[11px] font-semibold px-2 py-0.5'
+      if (tone === 'indigo') return 'inline-flex items-center justify-center rounded-full bg-indigo-100 text-indigo-700 text-[11px] font-semibold px-2 py-0.5'
+      return 'inline-flex items-center justify-center rounded-full bg-gray-100 text-gray-700 text-[11px] font-semibold px-2 py-0.5'
+    }
+
     if (tone === 'amber') return 'text-xs text-amber-700'
     if (tone === 'indigo') return 'text-xs text-indigo-600'
     return 'text-xs text-gray-500'
@@ -39,13 +47,13 @@ export default function SectionHeader({
 
   return (
     <div className="flex items-center justify-between gap-3">
-      <HeadingTag className={headingClassName}>{title}</HeadingTag>
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex items-center gap-2 min-w-0">
+        <HeadingTag className={headingClassName}>{title}</HeadingTag>
         {typeof count === 'number' && (
           <span className={countClassName}>{count}</span>
         )}
-        {action}
       </div>
+      {action ? <div className="shrink-0">{action}</div> : null}
     </div>
   )
 }

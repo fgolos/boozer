@@ -44,7 +44,7 @@ export default function PurchasesSearchList({ initialPurchases }: Props) {
         supabase
           .from('purchases')
           .select('*, store:stores(*), item:items(*)')
-          .ilike('raw_name', `%${query}%`)
+          .ilike('legacy_name', `%${query}%`)
           .order('purchased_at', { ascending: false })
           .limit(50),
         // !inner forces an inner join so PostgREST filters on item.name work correctly
@@ -119,7 +119,7 @@ export default function PurchasesSearchList({ initialPurchases }: Props) {
           type="search"
           value={query}
           onChange={(e) => handleChange(e.target.value)}
-          placeholder="Search purchases by name, store, notes, or item category…"
+          placeholder="Search purchases by item name, item category, store, or notes…"
           className="w-full border border-gray-300 rounded-xl px-4 py-3 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white shadow-sm"
           autoComplete="off"
         />

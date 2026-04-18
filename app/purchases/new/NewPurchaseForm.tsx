@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { createPurchase } from '@/lib/actions/purchases'
+import ErrorAlert from '@/components/ErrorAlert'
 import StoreSelector from '@/components/StoreSelector'
 import PurchaseNameInput from '@/components/PurchaseNameInput'
 import WishlistRemovePrompt from '@/components/WishlistRemovePrompt'
@@ -20,7 +21,7 @@ export default function NewPurchaseForm() {
   const fromWishlist = searchParams.get('from_wishlist')
 
   const [store, setStore] = useState<Store | null>(null)
-  const [rawName, setRawName] = useState(preName)
+  const [itemName, setItemName] = useState(preName)
   const [selectedItem, setSelectedItem] = useState<Item | null>(null)
   const [price, setPrice] = useState('')
   const [volume, setVolume] = useState('')
@@ -30,12 +31,6 @@ export default function NewPurchaseForm() {
   const [productUrl, setProductUrl] = useState('')
   const [fxCurrency, setFxCurrency] = useState('')
   const [fxPrice, setFxPrice] = useState('')
-
-  // Inline item creation
-  const [createItem, setCreateItem] = useState(false)
-  const [newItemName, setNewItemName] = useState('')
-  const [newItemCategory, setNewItemCategory] = useState('')
-  const [newItemVolume, setNewItemVolume] = useState('')
 
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -65,7 +60,7 @@ export default function NewPurchaseForm() {
       .then(({ data }) => {
         if (data) {
           setSelectedItem(data)
-          setRawName(data.name)
+          setItemName(data.name)
           if (data.default_volume_ml) setVolume(String(data.default_volume_ml))
         }
       })
@@ -74,21 +69,30 @@ export default function NewPurchaseForm() {
 
   const handleItemSelect = (item: Item) => {
     setSelectedItem(item)
+    setItemName(item.name)
     if (item.default_volume_ml) setVolume(String(item.default_volume_ml))
+  }
+
+  const handleItemNameChange = (value: string) => {
+    setItemName(value)
+    if (selectedItem && value.trim().toLowerCase() !== selectedItem.name.toLowerCase()) {
+      setSelectedItem(null)
+    }
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!store) { setError('Please select a store.'); return }
-    if (!rawName.trim()) { setError('Please enter a product name.'); return }
     if (!price || isNaN(Number(price))) { setError('Please enter a valid price.'); return }
+    if (!itemName.trim()) { setError('Please select or enter an item.'); return }
+
+    const itemId = selectedItem?.id
 
     setSaving(true)
     setError(null)
 
     const result = await createPurchase({
       store_id: store.id,
-      raw_name: rawName.trim(),
       purchased_at: date,
       quantity: parseInt(quantity) || 1,
       unit_volume_ml: volume ? parseInt(volume) : null,
@@ -97,12 +101,11 @@ export default function NewPurchaseForm() {
       fx_unit_price: fxPrice ? parseFloat(fxPrice) : null,
       product_url: productUrl || null,
       notes: notes || null,
-      item_id: selectedItem?.id ?? null,
-      ...(createItem && newItemName && !selectedItem
+      item_id: itemId,
+      ...(!selectedItem
         ? {
-            new_item_name: newItemName,
-            new_item_category: newItemCategory || null,
-            new_item_default_volume_ml: newItemVolume ? parseInt(newItemVolume) : null,
+            new_item_name: itemName.trim(),
+            new_item_default_volume_ml: volume ? parseInt(volume) : null,
           }
         : {}),
     })
@@ -116,7 +119,7 @@ export default function NewPurchaseForm() {
 
     if (fromWishlist) {
       setSavedWishlistId(fromWishlist)
-      setSavedWishlistText(preName || rawName)
+      setSavedWishlistText(preName || selectedItem?.name || itemName || '')
     } else {
       router.push('/')
     }
@@ -150,65 +153,14 @@ export default function NewPurchaseForm() {
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">Product name *</label>
+        <label className="block text-sm font-medium text-gray-700 mb-1">Item *</label>
         <PurchaseNameInput
-          value={rawName}
-          onChange={setRawName}
+          value={itemName}
+          onChange={handleItemNameChange}
           onItemSelect={handleItemSelect}
+          placeholder="Search or create item…"
         />
-        {selectedItem && (
-          <p className="text-xs text-indigo-600 mt-1">
-            Linked to item: <strong>{selectedItem.name}</strong>
-            <button
-              type="button"
-              onClick={() => setSelectedItem(null)}
-              className="ml-2 text-gray-400 hover:text-red-500"
-            >
-              ×
-            </button>
-          </p>
-        )}
       </div>
-
-      {!selectedItem && rawName && (
-        <div className="bg-gray-50 rounded-xl border border-gray-200 p-3">
-          <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={createItem}
-              onChange={(e) => setCreateItem(e.target.checked)}
-              className="rounded border-gray-300 text-indigo-600"
-            />
-            Create a new item for this purchase
-          </label>
-          {createItem && (
-            <div className="mt-3 space-y-3">
-              <input
-                type="text"
-                value={newItemName}
-                onChange={(e) => setNewItemName(e.target.value)}
-                placeholder="Item name"
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              />
-              <input
-                type="text"
-                value={newItemCategory}
-                onChange={(e) => setNewItemCategory(e.target.value)}
-                placeholder="Category (optional)"
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              />
-              <input
-                type="number"
-                value={newItemVolume}
-                onChange={(e) => setNewItemVolume(e.target.value)}
-                placeholder="Default volume (mL, optional)"
-                min="0"
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              />
-            </div>
-          )}
-        </div>
-      )}
 
       <div className="grid grid-cols-2 gap-3">
         <div>
@@ -286,7 +238,7 @@ export default function NewPurchaseForm() {
           onChange={(e) => setNotes(e.target.value)}
           rows={2}
           placeholder="Notes (optional)"
-          className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+          className="block w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
         />
       </div>
 
@@ -302,9 +254,7 @@ export default function NewPurchaseForm() {
       </div>
 
       {error && (
-        <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
-          {error}
-        </p>
+        <ErrorAlert message={error} />
       )}
 
       <button

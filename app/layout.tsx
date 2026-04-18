@@ -3,7 +3,10 @@ import './globals.css'
 import { GeoProvider } from '@/lib/context/GeoContext'
 
 export const metadata: Metadata = {
-  title: 'Boozer',
+  title: {
+    default: 'Boozer',
+    template: '%s | Boozer',
+  },
   description: 'Track your liquor & wine purchases',
   manifest: '/manifest.json',
   appleWebApp: {

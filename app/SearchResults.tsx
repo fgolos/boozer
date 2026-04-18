@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import PurchaseCard from '@/components/PurchaseCard'
+import SectionHeader from '@/components/SectionHeader'
 import type { Purchase } from '@/lib/types'
 
 export default function SearchResults() {
@@ -30,7 +31,7 @@ export default function SearchResults() {
         supabase
           .from('purchases')
           .select('*, store:stores(*), item:items(*)')
-          .ilike('raw_name', `%${query}%`)
+          .ilike('legacy_name', `%${query}%`)
           .order('purchased_at', { ascending: false })
           .limit(50),
         // !inner forces an inner join so PostgREST filters on item.name work correctly
@@ -99,7 +100,7 @@ export default function SearchResults() {
           type="search"
           value={query}
           onChange={(e) => handleChange(e.target.value)}
-          placeholder="Search purchases by name, store, notes, or item category…"
+          placeholder="Search purchases by item name, item category, store, or notes…"
           className="w-full border border-gray-300 rounded-xl px-4 py-3 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white shadow-sm"
           autoComplete="off"
         />
@@ -110,6 +111,8 @@ export default function SearchResults() {
 
       {query && (
         <div className="mt-4 space-y-3">
+          <SectionHeader title="Purchases" count={results.length} />
+
           {results.length === 0 && !loading ? (
             <p className="text-sm text-gray-400 text-center py-4">
               No purchases found for &quot;{query}&quot;

@@ -1,10 +1,15 @@
 import { redirect } from 'next/navigation'
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import PageHeader from '@/components/PageHeader'
 import BottomNav from '@/components/BottomNav'
 import { Suspense } from 'react'
 import PurchasesSearchList from './PurchasesSearchList'
+
+export const metadata: Metadata = {
+  title: 'Purchase History',
+}
 
 export default async function PurchasesPage() {
   const supabase = await createClient()
@@ -19,13 +24,13 @@ export default async function PurchasesPage() {
   return (
     <div className="min-h-screen pb-24">
       <PageHeader
-        title="All Purchases"
+        title="Purchase History"
         action={
           <Link
             href="/purchases/new"
             className="text-sm text-indigo-600 font-medium hover:underline"
           >
-            + Add
+            Add purchase
           </Link>
         }
       />

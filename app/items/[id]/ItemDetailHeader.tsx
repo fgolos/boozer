@@ -1,8 +1,11 @@
 'use client'
 
+import { useRouter } from 'next/navigation'
 import { useState } from 'react'
-import { updateItem } from '@/lib/actions/items'
+import { deleteItem, updateItem } from '@/lib/actions/items'
+import ErrorAlert from '@/components/ErrorAlert'
 import InlineEditor from '@/components/InlineEditor'
+import ItemCategoryEditor from './ItemCategoryEditor'
 import type { Item } from '@/lib/types'
 
 type Props = {
@@ -10,7 +13,23 @@ type Props = {
 }
 
 export default function ItemDetailHeader({ item: initialItem }: Props) {
+  const router = useRouter()
   const [item, setItem] = useState(initialItem)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+
+  const handleDelete = async () => {
+    if (!window.confirm(`Delete item "${item.name}"? This cannot be undone.`)) return
+    setDeleteError(null)
+    setDeleting(true)
+    const result = await deleteItem(item.id)
+    setDeleting(false)
+    if (result.success) {
+      router.push('/items')
+      return
+    }
+    setDeleteError(result.error)
+  }
 
   return (
     <div className="bg-white rounded-xl border border-gray-200 p-4 shadow-sm space-y-3">
@@ -22,13 +41,12 @@ export default function ItemDetailHeader({ item: initialItem }: Props) {
           if (result.success) setItem(result.data)
         }}
       />
-      <InlineEditor
-        label="Category"
+      <ItemCategoryEditor
         initialValue={item.category ?? ''}
-        placeholder="e.g. Whiskey, Wine, Beer"
         onSave={async (category) => {
           const result = await updateItem(item.id, { category: category || null })
-          if (result.success) setItem(result.data)
+          if (!result.success) throw new Error(result.error)
+          setItem(result.data)
         }}
       />
       <InlineEditor
@@ -42,6 +60,20 @@ export default function ItemDetailHeader({ item: initialItem }: Props) {
           if (result.success) setItem(result.data)
         }}
       />
+
+      <div className="pt-4 border-t border-gray-200">
+        <button
+          type="button"
+          onClick={handleDelete}
+          disabled={deleting}
+          className="w-full px-4 py-2 bg-red-50 text-red-600 rounded-lg text-sm font-medium hover:bg-red-100 disabled:opacity-50 transition-colors"
+        >
+          {deleting ? 'Deleting…' : 'Delete item'}
+        </button>
+        {deleteError ? (
+          <ErrorAlert message={deleteError} compact={true} className="mt-2" />
+        ) : null}
+      </div>
     </div>
   )
 }
