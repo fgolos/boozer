@@ -1,10 +1,14 @@
 import { redirect } from 'next/navigation'
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import PageHeader from '@/components/PageHeader'
 import BottomNav from '@/components/BottomNav'
 import WishlistPanel from '@/components/WishlistPanel'
 import GeoLocator from '@/components/GeoLocator'
+import PurchaseCard from '@/components/PurchaseCard'
+import EmptyState from '@/components/EmptyState'
+import SectionHeader from '@/components/SectionHeader'
 import GeoStoreLink from './GeoStoreLink'
 import { Suspense } from 'react'
 import SearchResults from './SearchResults'
@@ -13,12 +17,18 @@ export const metadata: Metadata = {
   title: 'Dashboard',
 }
 
-export default async function DashboardPage() {
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string }>
+}) {
+  const params = await searchParams
+  const hasQuery = !!params.q?.trim()
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
 
-  const [{ data: wishlist }, { data: stores }] =
+  const [{ data: wishlist }, { data: stores }, { data: recentPurchases }] =
     await Promise.all([
       supabase
         .from('wishlist_entries')
@@ -26,7 +36,13 @@ export default async function DashboardPage() {
         .order('created_at', { ascending: false })
         .limit(10),
       supabase.from('stores').select('*'),
+      supabase
+        .from('purchases')
+        .select('*, store:stores(*), item:items(*)')
+        .order('purchased_at', { ascending: false })
+        .limit(20),
     ])
+  const purchases = recentPurchases ?? []
 
   return (
     <div className="min-h-screen pb-24">
@@ -37,11 +53,49 @@ export default async function DashboardPage() {
 
         <WishlistPanel entries={wishlist ?? []} />
 
-        <GeoStoreLink />
-
         <Suspense>
           <SearchResults />
         </Suspense>
+
+        {!hasQuery && (
+          <section className="space-y-3">
+            <SectionHeader
+              title="Recent purchases"
+              count={purchases.length}
+              action={
+                <Link
+                  href="/purchases"
+                  className="text-xs text-indigo-600 font-medium hover:underline"
+                >
+                  View all
+                </Link>
+              }
+            />
+
+            {purchases.length === 0 ? (
+              <EmptyState
+                title="No purchases yet"
+                description="Start tracking your purchases."
+                action={
+                  <Link
+                    href="/purchases/new"
+                    className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-sm"
+                  >
+                    Add purchase
+                  </Link>
+                }
+              />
+            ) : (
+              <div className="space-y-3">
+                {purchases.map((purchase) => (
+                  <PurchaseCard key={purchase.id} purchase={purchase} />
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        <GeoStoreLink />
       </main>
 
       <BottomNav />

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import PurchaseCard from '@/components/PurchaseCard'
 import SectionHeader from '@/components/SectionHeader'
@@ -111,7 +112,18 @@ export default function SearchResults() {
 
       {query && (
         <div className="mt-4 space-y-3">
-          <SectionHeader title="Purchases" count={results.length} />
+          <SectionHeader
+            title="Purchases"
+            count={results.length}
+            action={
+              <Link
+                href="/purchases"
+                className="text-xs text-indigo-600 font-medium hover:underline"
+              >
+                View all
+              </Link>
+            }
+          />
 
           {results.length === 0 && !loading ? (
             <p className="text-sm text-gray-400 text-center py-4">
