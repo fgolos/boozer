@@ -25,29 +25,14 @@ type Props = {
 }
 
 export default function StoreSelector({ value, onChange, onNewName, placeholder = 'Search or add store…' }: Props) {
-  const [query, setQuery] = useState(value?.name ?? '')
+  const [draftQuery, setDraftQuery] = useState('')
   const [results, setResults] = useState<RankedStore[]>([])
   const [open, setOpen] = useState(false)
   const [userCoords, setUserCoords] = useState<UserCoords | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
-  const preserveQueryOnNextNullValue = useRef(false)
   const supabase = createClient()
 
-  useEffect(() => {
-    if (value) {
-      setQuery(value.name)
-      return
-    }
-
-    // When user edits a selected store into a new name, we clear selection in parent
-    // but should keep the typed query in the input.
-    if (preserveQueryOnNextNullValue.current) {
-      preserveQueryOnNextNullValue.current = false
-      return
-    }
-
-    setQuery('')
-  }, [value])
+  const query = value?.name ?? draftQuery
 
   useEffect(() => {
     if (!('geolocation' in navigator)) {
@@ -165,7 +150,7 @@ export default function StoreSelector({ value, onChange, onNewName, placeholder 
 
   const handleSelect = (store: Store) => {
     onChange(store)
-    setQuery(store.name)
+    setDraftQuery('')
     onNewName?.(null)
     setOpen(false)
   }
@@ -204,13 +189,12 @@ export default function StoreSelector({ value, onChange, onNewName, placeholder 
         value={query}
         onChange={(e) => {
           const nextValue = e.target.value
-          setQuery(nextValue)
+          setDraftQuery(nextValue)
 
           const selectedName = value?.name.trim().toLowerCase()
           const typedName = nextValue.trim().toLowerCase()
           // If user edits away from the selected store name, switch back to "new/typing" mode.
           if (value && typedName !== selectedName) {
-            preserveQueryOnNextNullValue.current = true
             onChange(null)
           }
         }}

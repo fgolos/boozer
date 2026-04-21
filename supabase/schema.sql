@@ -75,6 +75,49 @@ begin
 end;
 $$ language plpgsql;
 
+create or replace function public.search_item_categories(
+  p_query text,
+  p_limit integer default 10
+)
+returns table(category text)
+language sql
+stable
+security invoker
+set search_path = public
+as $$
+  with normalized as (
+    select
+      btrim(i.category) as category_trimmed,
+      lower(btrim(i.category)) as norm_category,
+      position(lower(btrim(p_query)) in lower(btrim(i.category))) as match_pos
+    from public.items i
+    where i.user_id = auth.uid()
+      and btrim(i.category) <> ''
+      and btrim(p_query) <> ''
+      and lower(btrim(i.category)) like '%' || lower(btrim(p_query)) || '%'
+  ),
+  dedup as (
+    select
+      min(category_trimmed) as category,
+      norm_category,
+      min(match_pos) as best_match_pos,
+      min(
+        case
+          when norm_category like lower(btrim(p_query)) || '%' then 0
+          else 1
+        end
+      ) as prefix_rank
+    from normalized
+    group by norm_category
+  )
+  select d.category
+  from dedup d
+  order by d.prefix_rank, d.best_match_pos, lower(d.category)
+  limit greatest(coalesce(p_limit, 1), 1);
+$$;
+
+grant execute on function public.search_item_categories(text, integer) to authenticated;
+
 create index purchases_item_id_idx on public.purchases(item_id);
 create index purchases_store_id_idx on public.purchases(store_id);
 create index purchases_user_purchased_at_idx on public.purchases(user_id, purchased_at desc);

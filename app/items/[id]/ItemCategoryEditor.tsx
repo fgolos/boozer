@@ -12,16 +12,14 @@ type Props = {
 export default function ItemCategoryEditor({ initialValue, onSave }: Props) {
   const supabase = createClient()
   const [editing, setEditing] = useState(false)
-  const [value, setValue] = useState(initialValue)
+  const [draftValue, setDraftValue] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [loadingSuggestions, setLoadingSuggestions] = useState(false)
   const [suggestions, setSuggestions] = useState<string[]>([])
   const [saveError, setSaveError] = useState<string | null>(null)
   const [fetchError, setFetchError] = useState<string | null>(null)
 
-  useEffect(() => {
-    setValue(initialValue)
-  }, [initialValue])
+  const value = draftValue ?? initialValue
 
   const normalizedValue = value.trim().toLowerCase()
   const hasExactSuggestion = useMemo(
@@ -67,9 +65,10 @@ export default function ItemCategoryEditor({ initialValue, onSave }: Props) {
   }, [editing, supabase, value])
 
   const cancelEditing = () => {
-    setValue(initialValue)
+    setDraftValue(null)
     setSaveError(null)
     setFetchError(null)
+    setSuggestions([])
     setEditing(false)
   }
 
@@ -88,7 +87,11 @@ export default function ItemCategoryEditor({ initialValue, onSave }: Props) {
     setSaving(true)
     setSaveError(null)
     await onSave(trimmed)
-      .then(() => setEditing(false))
+      .then(() => {
+        setDraftValue(null)
+        setSuggestions([])
+        setEditing(false)
+      })
       .catch((err) => {
         const message = err instanceof Error ? err.message : 'Failed to save category'
         setSaveError(message)
@@ -118,7 +121,12 @@ export default function ItemCategoryEditor({ initialValue, onSave }: Props) {
         </div>
         <button
           type="button"
-          onClick={() => setEditing(true)}
+          onClick={() => {
+            setDraftValue(initialValue)
+            setSaveError(null)
+            setFetchError(null)
+            setEditing(true)
+          }}
           className="text-xs text-indigo-500 opacity-0 group-hover:opacity-100 transition-opacity shrink-0 mt-0.5"
         >
           Edit
@@ -134,7 +142,7 @@ export default function ItemCategoryEditor({ initialValue, onSave }: Props) {
         type="text"
         value={value}
         onChange={(e) => {
-          setValue(e.target.value)
+          setDraftValue(e.target.value)
           setSaveError(null)
         }}
         onKeyDown={handleKeyDown}
@@ -153,7 +161,7 @@ export default function ItemCategoryEditor({ initialValue, onSave }: Props) {
             <button
               key={category}
               type="button"
-              onClick={() => setValue(category)}
+              onClick={() => setDraftValue(category)}
               className="text-xs px-2 py-1 rounded-full border border-gray-200 bg-gray-50 text-gray-700 hover:bg-indigo-50 hover:border-indigo-200"
             >
               {category}

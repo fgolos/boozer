@@ -27,25 +27,16 @@ export default function CategoryTypeaheadInput({
         return
       }
 
-      const { data } = await supabase
-        .from('items')
-        .select('category')
-        .ilike('category', `%${query}%`)
-        .order('category')
-        .limit(10)
+      const { data } = await supabase.rpc('search_item_categories', {
+        p_query: query,
+        p_limit: 10,
+      })
 
-      const unique: string[] = []
-      const seen = new Set<string>()
+      const categories = ((data ?? []) as Array<{ category: string | null }>)
+        .map((row) => row.category?.trim() ?? '')
+        .filter((category) => category.length > 0)
 
-      for (const row of (data ?? []) as Array<{ category: string | null }>) {
-        if (!row.category) continue
-        const normalized = row.category.trim().toLowerCase()
-        if (!normalized || seen.has(normalized)) continue
-        seen.add(normalized)
-        unique.push(row.category)
-      }
-
-      setResults(unique)
+      setResults(categories)
     },
     [supabase]
   )

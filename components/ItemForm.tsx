@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import ErrorAlert from '@/components/ErrorAlert'
+import CategoryTypeaheadInput from '@/components/CategoryTypeaheadInput'
 import type { ActionResult, Item } from '@/lib/types'
 
 type ItemFormValues = {
@@ -99,12 +100,10 @@ export default function ItemForm({
 
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">Category *</label>
-        <input
-          type="text"
+        <CategoryTypeaheadInput
           value={category}
-          onChange={(e) => setCategory(e.target.value)}
+          onChange={setCategory}
           placeholder="e.g. Whiskey, Wine, Beer"
-          className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
         />
       </div>
 

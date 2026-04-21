@@ -18,11 +18,12 @@ export default function StoresList({ stores: initialStores }: Props) {
   const stores = initialStores
   const [filterQuery, setFilterQuery] = useState('')
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null)
-  const [locationState, setLocationState] = useState<'idle' | 'ready' | 'unavailable'>('idle')
+  const [locationState, setLocationState] = useState<'idle' | 'ready' | 'unavailable'>(
+    () => (typeof navigator !== 'undefined' && 'geolocation' in navigator ? 'idle' : 'unavailable')
+  )
 
   useEffect(() => {
     if (!('geolocation' in navigator)) {
-      setLocationState('unavailable')
       return
     }
 

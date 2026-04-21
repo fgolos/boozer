@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useDeferredValue, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
@@ -18,7 +18,7 @@ export default function PurchasesSearchList({ initialPurchases }: Props) {
   const searchParams = useSearchParams()
   const router = useRouter()
   const q = searchParams.get('q') ?? ''
-  const [query, setQuery] = useState(q)
+  const deferredQuery = useDeferredValue(q)
   const [results, setResults] = useState<Purchase[]>(
     q ? [] : initialPurchases
   )
@@ -26,26 +26,20 @@ export default function PurchasesSearchList({ initialPurchases }: Props) {
   const supabase = createClient()
 
   useEffect(() => {
-    setQuery(q)
-    if (!q.trim()) {
-      setResults(initialPurchases)
-    }
-  }, [q, initialPurchases])
-
-  useEffect(() => {
     const timer = setTimeout(async () => {
-      if (!query.trim()) {
+      if (!deferredQuery.trim()) {
         setResults(initialPurchases)
         setLoading(false)
         return
       }
 
+      const searchQuery = deferredQuery.trim()
       setLoading(true)
       const [{ data: byName }, { data: byItem }, { data: byStore }, { data: byNotes }, { data: byItemCategory }] = await Promise.all([
         supabase
           .from('purchases')
           .select('*, store:stores(*), item:items(*)')
-          .ilike('legacy_name', `%${query}%`)
+          .ilike('legacy_name', `%${searchQuery}%`)
           .order('purchased_at', { ascending: false })
           .order('created_at', { ascending: false })
           .limit(50),
@@ -53,7 +47,7 @@ export default function PurchasesSearchList({ initialPurchases }: Props) {
         supabase
           .from('purchases')
           .select('*, store:stores(*), item:items!inner(*)')
-          .ilike('item.name', `%${query}%`)
+          .ilike('item.name', `%${searchQuery}%`)
           .order('purchased_at', { ascending: false })
           .order('created_at', { ascending: false })
           .limit(50),
@@ -61,14 +55,14 @@ export default function PurchasesSearchList({ initialPurchases }: Props) {
         supabase
           .from('purchases')
           .select('*, store:stores!inner(*), item:items(*)')
-          .ilike('store.name', `%${query}%`)
+          .ilike('store.name', `%${searchQuery}%`)
           .order('purchased_at', { ascending: false })
           .order('created_at', { ascending: false })
           .limit(50),
         supabase
           .from('purchases')
           .select('*, store:stores(*), item:items(*)')
-          .ilike('notes', `%${query}%`)
+          .ilike('notes', `%${searchQuery}%`)
           .order('purchased_at', { ascending: false })
           .order('created_at', { ascending: false })
           .limit(50),
@@ -76,7 +70,7 @@ export default function PurchasesSearchList({ initialPurchases }: Props) {
         supabase
           .from('purchases')
           .select('*, store:stores(*), item:items!inner(*)')
-          .ilike('item.category', `%${query}%`)
+          .ilike('item.category', `%${searchQuery}%`)
           .order('purchased_at', { ascending: false })
           .order('created_at', { ascending: false })
           .limit(50),
@@ -104,10 +98,9 @@ export default function PurchasesSearchList({ initialPurchases }: Props) {
 
     return () => clearTimeout(timer)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, initialPurchases])
+  }, [deferredQuery, initialPurchases])
 
   const handleChange = (val: string) => {
-    setQuery(val)
     if (val) {
       router.replace(`/purchases?q=${encodeURIComponent(val)}`, { scroll: false })
     } else {
@@ -115,7 +108,7 @@ export default function PurchasesSearchList({ initialPurchases }: Props) {
     }
   }
 
-  const hasQuery = query.trim().length > 0
+  const hasQuery = q.trim().length > 0
   const sectionTitle = hasQuery ? 'Search Results' : 'Purchases'
 
   return (
@@ -123,7 +116,7 @@ export default function PurchasesSearchList({ initialPurchases }: Props) {
       <div className="relative">
         <input
           type="search"
-          value={query}
+          value={q}
           onChange={(e) => handleChange(e.target.value)}
           placeholder="Search purchases by item name, item category, store, or notes…"
           className="w-full border border-gray-300 rounded-xl px-4 py-3 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white shadow-sm"
@@ -140,9 +133,9 @@ export default function PurchasesSearchList({ initialPurchases }: Props) {
 
       <div className="space-y-3">
         {results.length === 0 && !loading ? (
-          query ? (
+          q ? (
             <p className="text-sm text-gray-400 text-center py-4">
-              No purchases found for &quot;{query}&quot;
+              No purchases found for &quot;{q}&quot;
             </p>
           ) : (
             <EmptyState
