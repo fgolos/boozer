@@ -16,7 +16,7 @@ export default async function NewStorePage() {
 
   return (
     <div className="min-h-screen pb-24">
-      <PageHeader title="Add Store" backHref="/stores" backLabel="Stores" hideSignOut={true} />
+      <PageHeader title="Add Store" />
 
       <NewStoreForm />
 

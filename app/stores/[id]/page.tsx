@@ -35,7 +35,7 @@ export default async function StoreDetailPage({
 
   return (
     <div className="min-h-screen pb-24">
-      <PageHeader title="Store Details" backHref="/stores" backLabel="Stores" hideSignOut={true} />
+      <PageHeader title="Store Details" />
 
       <main className="max-w-lg mx-auto px-4 pt-4 space-y-4">
         <StoreDetailHeader store={store} />

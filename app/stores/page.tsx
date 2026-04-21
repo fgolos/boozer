@@ -1,5 +1,4 @@
 import { redirect } from 'next/navigation'
-import Link from 'next/link'
 import type { Metadata } from 'next'
 import { createClient } from '@/lib/supabase/server'
 import PageHeader from '@/components/PageHeader'
@@ -40,17 +39,7 @@ export default async function StoresPage() {
 
   return (
     <div className="min-h-screen pb-24">
-      <PageHeader
-        title="Store Directory"
-        action={(
-          <Link
-            href="/stores/new"
-            className="text-sm text-indigo-600 font-medium hover:underline"
-          >
-            Add store
-          </Link>
-        )}
-      />
+      <PageHeader title="Store Directory" />
 
       <StoresList stores={storesWithCounts} />
 

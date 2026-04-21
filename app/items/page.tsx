@@ -1,5 +1,4 @@
 import { redirect } from 'next/navigation'
-import Link from 'next/link'
 import type { Metadata } from 'next'
 import { createClient } from '@/lib/supabase/server'
 import PageHeader from '@/components/PageHeader'
@@ -54,17 +53,7 @@ export default async function ItemsPage() {
 
   return (
     <div className="min-h-screen pb-24">
-      <PageHeader
-        title="Item Catalog"
-        action={(
-          <Link
-            href="/items/new"
-            className="text-sm text-indigo-600 font-medium hover:underline"
-          >
-            Add item
-          </Link>
-        )}
-      />
+      <PageHeader title="Item Catalog" />
 
       <ItemsList items={itemsWithCounts} />
 

@@ -17,7 +17,7 @@ export default async function NewPurchasePage() {
 
   return (
     <div className="min-h-screen pb-24">
-      <PageHeader title="Add Purchase" backHref="/purchases" backLabel="Purchases" />
+      <PageHeader title="Add Purchase" />
 
       <Suspense>
         <NewPurchaseForm />

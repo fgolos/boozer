@@ -16,7 +16,7 @@ export default async function NewItemPage() {
 
   return (
     <div className="min-h-screen pb-24">
-      <PageHeader title="Add Item" backHref="/items" backLabel="Items" hideSignOut={true} />
+      <PageHeader title="Add Item" />
 
       <NewItemForm />
 

@@ -35,7 +35,7 @@ export default async function ItemDetailPage({
 
   return (
     <div className="min-h-screen pb-24">
-      <PageHeader title="Item Details" backHref="/items" backLabel="Items" hideSignOut={true} />
+      <PageHeader title="Item Details" />
 
       <main className="max-w-lg mx-auto px-4 pt-4 space-y-4">
         <ItemDetailHeader item={item} />

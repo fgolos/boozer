@@ -1,6 +1,5 @@
 import { redirect } from 'next/navigation'
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import PageHeader from '@/components/PageHeader'
 import BottomNav from '@/components/BottomNav'
@@ -24,17 +23,7 @@ export default async function PurchasesPage() {
 
   return (
     <div className="min-h-screen pb-24">
-      <PageHeader
-        title="Purchase History"
-        action={
-          <Link
-            href="/purchases/new"
-            className="text-sm text-indigo-600 font-medium hover:underline"
-          >
-            Add purchase
-          </Link>
-        }
-      />
+      <PageHeader title="Purchase History" />
 
       <main className="max-w-lg mx-auto px-4 pt-4">
         <Suspense>

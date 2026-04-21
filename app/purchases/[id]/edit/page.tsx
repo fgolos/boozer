@@ -29,7 +29,7 @@ export default async function EditPurchasePage({
 
   return (
     <div className="min-h-screen pb-24">
-      <PageHeader title="Edit Purchase Details" backHref="/purchases" backLabel="Purchases" />
+      <PageHeader title="Edit Purchase Details" />
 
       <EditPurchaseForm purchase={purchase} />
 

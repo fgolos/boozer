@@ -13,7 +13,11 @@ export default function BottomNav() {
   const storeMatch = pathname.match(/^\/stores\/([^/]+)$/)
   const itemMatch = pathname.match(/^\/items\/([^/]+)$/)
 
-  if (storeMatch) {
+  if (pathname === '/stores') {
+    addHref = '/stores/new'
+  } else if (pathname === '/items') {
+    addHref = '/items/new'
+  } else if (storeMatch) {
     addHref = `/purchases/new?store_id=${storeMatch[1]}`
   } else if (itemMatch) {
     addHref = `/purchases/new?item_id=${itemMatch[1]}`
