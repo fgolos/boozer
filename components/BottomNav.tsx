@@ -2,31 +2,32 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { ROUTES, route } from '@/lib/routes'
 
 export default function BottomNav() {
   const pathname = usePathname()
 
   // Determine [+] href based on current route
-  let addHref = '/purchases/new'
+  let addHref: string = ROUTES.purchasesNew
   const storeMatch = pathname.match(/^\/stores\/([^/]+)$/)
   const itemMatch = pathname.match(/^\/items\/([^/]+)$/)
 
-  if (pathname === '/stores') {
-    addHref = '/stores/new'
-  } else if (pathname === '/items') {
-    addHref = '/items/new'
+  if (pathname === ROUTES.stores) {
+    addHref = ROUTES.storesNew
+  } else if (pathname === ROUTES.items) {
+    addHref = ROUTES.itemsNew
   } else if (storeMatch) {
-    addHref = `/purchases/new?store_id=${storeMatch[1]}`
+    addHref = route.purchaseNewWithStore(storeMatch[1])
   } else if (itemMatch) {
-    addHref = `/purchases/new?item_id=${itemMatch[1]}`
+    addHref = route.purchaseNewWithItem(itemMatch[1])
   }
 
   const navItems = [
-    { href: '/', label: '🏠', title: 'Home' },
-    { href: '/purchases', label: '📋', title: 'Purchases' },
+    { href: ROUTES.home, label: '🏠', title: 'Home' },
+    { href: ROUTES.purchases, label: '📋', title: 'Purchases' },
     { href: addHref, label: '+', title: 'Add', isAdd: true },
-    { href: '/stores', label: '🏪', title: 'Stores' },
-    { href: '/items', label: '🍾', title: 'Items' },
+    { href: ROUTES.stores, label: '🏪', title: 'Stores' },
+    { href: ROUTES.items, label: '🍾', title: 'Items' },
   ]
 
   return (
@@ -35,8 +36,8 @@ export default function BottomNav() {
         {navItems.map((item) => {
           const isActive =
             !item.isAdd &&
-            (item.href === '/'
-              ? pathname === '/'
+            (item.href === ROUTES.home
+              ? pathname === ROUTES.home
               : pathname.startsWith(item.href))
 
           return (

@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import PageHeader from '@/components/PageHeader'
 import BottomNav from '@/components/BottomNav'
 import EditPurchaseForm from './EditPurchaseForm'
+import { ROUTES } from '@/lib/routes'
 
 export const metadata: Metadata = {
   title: 'Edit Purchase Details',
@@ -17,7 +18,7 @@ export default async function EditPurchasePage({
   const { id } = await params
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect('/login')
+  if (!user) redirect(ROUTES.login)
 
   const { data: purchase } = await supabase
     .from('purchases')

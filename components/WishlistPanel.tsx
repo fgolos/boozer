@@ -5,6 +5,7 @@ import Link from 'next/link'
 import SectionHeader from '@/components/SectionHeader'
 import { createWishlistEntry, deleteWishlistEntry, updateWishlistEntry } from '@/lib/actions/wishlist'
 import type { WishlistEntry } from '@/lib/types'
+import { route } from '@/lib/routes'
 
 type Props = {
   entries: WishlistEntry[]
@@ -153,7 +154,7 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
             ) : (
               <div className="flex items-center justify-between gap-2">
                 <Link
-                  href={`/purchases/new?name=${encodeURIComponent(entry.text)}&from_wishlist=${entry.id}`}
+                  href={route.purchaseNewFromWishlist(entry.text, entry.id)}
                   className="flex-1 min-w-0 hover:opacity-70"
                 >
                   <p className="text-sm text-amber-900 truncate hover:underline">{entry.text}</p>

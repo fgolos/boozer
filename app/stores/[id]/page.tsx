@@ -6,6 +6,7 @@ import BottomNav from '@/components/BottomNav'
 import StoreDetailHeader from './StoreDetailHeader'
 import { Suspense } from 'react'
 import StorePurchasesSearchList from './StorePurchasesSearchList'
+import { ROUTES, route } from '@/lib/routes'
 
 export const metadata: Metadata = {
   title: 'Store Details',
@@ -19,7 +20,7 @@ export default async function StoreDetailPage({
   const { id } = await params
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect('/login')
+  if (!user) redirect(ROUTES.login)
 
   const [{ data: store }, { data: purchases }] = await Promise.all([
     supabase.from('stores').select('*').eq('id', id).single(),
@@ -44,7 +45,7 @@ export default async function StoreDetailPage({
           <StorePurchasesSearchList
             storeId={id}
             initialPurchases={purchases ?? []}
-            addPurchaseHref={`/purchases/new?store_id=${id}`}
+            addPurchaseHref={route.purchaseNewWithStore(id)}
           />
         </Suspense>
       </main>

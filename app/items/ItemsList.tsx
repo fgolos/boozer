@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import SectionHeader from '@/components/SectionHeader'
 import type { Item } from '@/lib/types'
+import { route } from '@/lib/routes'
 
 type ItemWithCount = Item & {
   purchase_count: number
@@ -52,7 +53,7 @@ export default function ItemsList({ items: initialItems }: Props) {
             {filteredItems.map((item) => (
               <li key={item.id} className="bg-white rounded-xl border border-gray-200 px-4 py-3 shadow-sm">
                 <Link
-                  href={`/items/${item.id}`}
+                  href={route.itemDetail(item.id)}
                   className="flex-1 min-w-0"
                 >
                   <div className="flex items-center justify-between gap-2 min-w-0">

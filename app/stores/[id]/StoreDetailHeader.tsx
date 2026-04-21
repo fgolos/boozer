@@ -6,6 +6,7 @@ import { updateStore, deleteStore } from '@/lib/actions/stores'
 import ErrorAlert from '@/components/ErrorAlert'
 import StoreForm from '@/components/StoreForm'
 import type { Store } from '@/lib/types'
+import { ROUTES } from '@/lib/routes'
 
 type Props = {
   store: Store
@@ -24,7 +25,7 @@ export default function StoreDetailHeader({ store: initialStore }: Props) {
     const result = await deleteStore(store.id)
     setDeleting(false)
     if (result.success) {
-      router.push('/stores')
+      router.push(ROUTES.stores)
       return
     }
     setDeleteError(result.error)

@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { ROUTES } from '@/lib/routes'
 
 type Props = {
   title?: string
@@ -13,7 +14,7 @@ export default function PageHeader({
     <header className="sticky top-0 z-40 bg-white border-b border-gray-200 px-4 py-3 shadow-sm">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <Link href="/" className="font-bold text-lg text-indigo-600 hover:text-indigo-700 shrink-0">
+          <Link href={ROUTES.home} className="font-bold text-lg text-indigo-600 hover:text-indigo-700 shrink-0">
             🍾 Boozer
           </Link>
         </div>
@@ -26,7 +27,7 @@ export default function PageHeader({
 
         <div className="flex items-center gap-3">
           {action}
-          <form action="/auth/signout" method="POST">
+          <form action={ROUTES.authSignout} method="POST">
             <button
               type="submit"
               className="text-xs text-gray-400 hover:text-gray-600"

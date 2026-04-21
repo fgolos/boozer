@@ -9,6 +9,7 @@ import EmptyState from '@/components/EmptyState'
 import SectionHeader from '@/components/SectionHeader'
 import { comparePurchasesByRecency } from '@/lib/types'
 import type { Purchase } from '@/lib/types'
+import { ROUTES, route } from '@/lib/routes'
 
 type Props = {
   initialPurchases: Purchase[]
@@ -102,9 +103,9 @@ export default function PurchasesSearchList({ initialPurchases }: Props) {
 
   const handleChange = (val: string) => {
     if (val) {
-      router.replace(`/purchases?q=${encodeURIComponent(val)}`, { scroll: false })
+      router.replace(route.purchasesWithQuery(val), { scroll: false })
     } else {
-      router.replace('/purchases', { scroll: false })
+      router.replace(ROUTES.purchases, { scroll: false })
     }
   }
 
@@ -143,7 +144,7 @@ export default function PurchasesSearchList({ initialPurchases }: Props) {
               description="Start tracking your purchases."
               action={
                 <Link
-                  href="/purchases/new"
+                  href={ROUTES.purchasesNew}
                   className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-sm"
                 >
                   Add purchase

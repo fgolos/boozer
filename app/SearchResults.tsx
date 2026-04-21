@@ -8,6 +8,7 @@ import PurchaseCard from '@/components/PurchaseCard'
 import SectionHeader from '@/components/SectionHeader'
 import { comparePurchasesByRecency } from '@/lib/types'
 import type { Purchase } from '@/lib/types'
+import { ROUTES, route } from '@/lib/routes'
 
 export default function SearchResults() {
   const searchParams = useSearchParams()
@@ -92,9 +93,9 @@ export default function SearchResults() {
 
   const handleChange = (val: string) => {
     if (val) {
-      router.replace(`/?q=${encodeURIComponent(val)}`, { scroll: false })
+      router.replace(route.homeWithQuery(val), { scroll: false })
     } else {
-      router.replace('/', { scroll: false })
+      router.replace(ROUTES.home, { scroll: false })
     }
   }
 
@@ -121,7 +122,7 @@ export default function SearchResults() {
             count={results.length}
             action={
               <Link
-                href="/purchases"
+                href={ROUTES.purchases}
                 className="text-xs text-indigo-600 font-medium hover:underline"
               >
                 View all

@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import type { ActionResult, Purchase } from '@/lib/types'
+import { ROUTES, route } from '@/lib/routes'
 
 type CreatePurchaseInput = {
   store_id?: string | null
@@ -50,7 +51,7 @@ export async function createPurchase(
 
     if (storeError) return { success: false, error: storeError.message }
     store_id = newStore.id
-    revalidatePath('/stores')
+    revalidatePath(ROUTES.stores)
   }
 
   if (!store_id) return { success: false, error: 'Store is required.' }
@@ -99,10 +100,10 @@ export async function createPurchase(
     .single()
 
   if (error) return { success: false, error: error.message }
-  revalidatePath('/')
-  revalidatePath('/purchases')
-  if (store_id) revalidatePath(`/stores/${store_id}`)
-  if (item_id) revalidatePath(`/items/${item_id}`)
+  revalidatePath(ROUTES.home)
+  revalidatePath(ROUTES.purchases)
+  if (store_id) revalidatePath(route.storeDetail(store_id))
+  if (item_id) revalidatePath(route.itemDetail(item_id))
   return { success: true, data }
 }
 
@@ -156,7 +157,7 @@ export async function updatePurchase(
 
     if (storeError) return { success: false, error: storeError.message }
     store_id = newStore.id
-    revalidatePath('/stores')
+    revalidatePath(ROUTES.stores)
   }
 
   delete payload.new_store_name
@@ -202,10 +203,10 @@ export async function updatePurchase(
     .single()
 
   if (error) return { success: false, error: error.message }
-  revalidatePath('/')
-  revalidatePath('/purchases')
-  if (data.store_id) revalidatePath(`/stores/${data.store_id}`)
-  if (data.item_id) revalidatePath(`/items/${data.item_id}`)
+  revalidatePath(ROUTES.home)
+  revalidatePath(ROUTES.purchases)
+  if (data.store_id) revalidatePath(route.storeDetail(data.store_id))
+  if (data.item_id) revalidatePath(route.itemDetail(data.item_id))
   return { success: true, data }
 }
 
@@ -227,9 +228,9 @@ export async function deletePurchase(id: string): Promise<ActionResult> {
     .eq('user_id', user.id)
 
   if (error) return { success: false, error: error.message }
-  revalidatePath('/')
-  revalidatePath('/purchases')
-  if (existing?.store_id) revalidatePath(`/stores/${existing.store_id}`)
-  if (existing?.item_id) revalidatePath(`/items/${existing.item_id}`)
+  revalidatePath(ROUTES.home)
+  revalidatePath(ROUTES.purchases)
+  if (existing?.store_id) revalidatePath(route.storeDetail(existing.store_id))
+  if (existing?.item_id) revalidatePath(route.itemDetail(existing.item_id))
   return { success: true, data: undefined }
 }

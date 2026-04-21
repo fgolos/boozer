@@ -8,6 +8,7 @@ import PurchaseCard from '@/components/PurchaseCard'
 import SectionHeader from '@/components/SectionHeader'
 import { comparePurchasesByRecency } from '@/lib/types'
 import type { Purchase } from '@/lib/types'
+import { route } from '@/lib/routes'
 
 type Props = {
   itemId: string
@@ -74,9 +75,9 @@ export default function ItemPurchasesSearchList({
   }, [deferredQuery, initialPurchases, itemId])
 
   const handleChange = (val: string) => {
-    const base = `/items/${itemId}`
+    const base = route.itemDetail(itemId)
     if (val) {
-      router.replace(`${base}?q=${encodeURIComponent(val)}`, { scroll: false })
+      router.replace(route.itemDetailWithQuery(itemId, val), { scroll: false })
     } else {
       router.replace(base, { scroll: false })
     }
@@ -91,7 +92,7 @@ export default function ItemPurchasesSearchList({
           countVariant="badge"
           action={(
             <Link
-              href={`/purchases/new?item_id=${itemId}`}
+              href={route.purchaseNewWithItem(itemId)}
               className="text-xs text-indigo-600 hover:underline"
             >
               Add purchase

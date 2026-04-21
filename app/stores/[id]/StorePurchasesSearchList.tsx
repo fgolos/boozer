@@ -8,6 +8,7 @@ import PurchaseCard from '@/components/PurchaseCard'
 import SectionHeader from '@/components/SectionHeader'
 import { comparePurchasesByRecency } from '@/lib/types'
 import type { Purchase } from '@/lib/types'
+import { route } from '@/lib/routes'
 
 type Props = {
   storeId: string
@@ -99,9 +100,9 @@ export default function StorePurchasesSearchList({
   }, [deferredQuery, initialPurchases, storeId])
 
   const handleChange = (val: string) => {
-    const base = `/stores/${storeId}`
+    const base = route.storeDetail(storeId)
     if (val) {
-      router.replace(`${base}?q=${encodeURIComponent(val)}`, { scroll: false })
+      router.replace(route.storeDetailWithQuery(storeId, val), { scroll: false })
     } else {
       router.replace(base, { scroll: false })
     }

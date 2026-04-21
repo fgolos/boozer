@@ -5,6 +5,7 @@ import PageHeader from '@/components/PageHeader'
 import BottomNav from '@/components/BottomNav'
 import ItemsList from './ItemsList'
 import type { Item } from '@/lib/types'
+import { ROUTES } from '@/lib/routes'
 
 export const metadata: Metadata = {
   title: 'Item Catalog',
@@ -13,7 +14,7 @@ export const metadata: Metadata = {
 export default async function ItemsPage() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect('/login')
+  if (!user) redirect(ROUTES.login)
 
   const [{ data: items }, { data: purchases }] = await Promise.all([
     supabase

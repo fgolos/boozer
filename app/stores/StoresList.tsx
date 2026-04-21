@@ -5,6 +5,7 @@ import Link from 'next/link'
 import SectionHeader from '@/components/SectionHeader'
 import type { Store } from '@/lib/types'
 import { haversineDistance, GEO_THRESHOLD_METRES } from '@/lib/geo'
+import { route } from '@/lib/routes'
 
 type StoreWithCount = Store & {
   purchase_count: number
@@ -108,7 +109,7 @@ export default function StoresList({ stores: initialStores }: Props) {
                 {sortedWithDistance.map(({ store, distance }) => (
                   <li key={store.id} className="flex items-center justify-between bg-white rounded-xl border border-gray-200 px-4 py-3 shadow-sm">
                     <Link
-                      href={`/stores/${store.id}`}
+                      href={route.storeDetail(store.id)}
                       className="flex-1 min-w-0"
                     >
                       <p className="text-sm text-gray-900 truncate flex items-center gap-2">
@@ -165,7 +166,7 @@ export default function StoresList({ stores: initialStores }: Props) {
                 {storesWithoutGeo.map((store) => (
                   <li key={store.id} className="flex items-center justify-between bg-white rounded-xl border border-gray-200 px-4 py-3 shadow-sm">
                     <Link
-                      href={`/stores/${store.id}`}
+                      href={route.storeDetail(store.id)}
                       className="flex-1 min-w-0 text-sm text-gray-900 hover:text-indigo-600"
                     >
                       <p className="flex items-center gap-2">

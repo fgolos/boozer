@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import SectionHeader from '@/components/SectionHeader'
 import { useGeo } from '@/lib/context/GeoContext'
+import { route } from '@/lib/routes'
 
 function formatDistance(distanceMetres: number): string {
   if (distanceMetres < 1000) return `${Math.round(distanceMetres)} m`
@@ -37,7 +38,7 @@ export default function GeoStoreLink() {
         {nearbyStores.map(({ store, distanceMetres }) => (
           <li key={store.id}>
             <Link
-              href={`/stores/${store.id}`}
+              href={route.storeDetail(store.id)}
               className="flex items-center justify-between gap-2 text-sm text-indigo-800 hover:text-indigo-900"
             >
               <span className="truncate">{store.name}</span>

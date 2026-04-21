@@ -1,5 +1,6 @@
 import type { Item } from '@/lib/types'
 import Link from 'next/link'
+import { route } from '@/lib/routes'
 
 type Props = {
   item: Item
@@ -20,7 +21,7 @@ export default function ItemBadge({ item, linkable = true }: Props) {
   )
 
   if (linkable) {
-    return <Link href={`/items/${item.id}`}>{content}</Link>
+    return <Link href={route.itemDetail(item.id)}>{content}</Link>
   }
   return content
 }

@@ -6,6 +6,7 @@ import { deleteItem, updateItem } from '@/lib/actions/items'
 import ErrorAlert from '@/components/ErrorAlert'
 import ItemForm from '@/components/ItemForm'
 import type { Item } from '@/lib/types'
+import { ROUTES } from '@/lib/routes'
 
 type Props = {
   item: Item
@@ -24,7 +25,7 @@ export default function ItemDetailHeader({ item: initialItem }: Props) {
     const result = await deleteItem(item.id)
     setDeleting(false)
     if (result.success) {
-      router.push('/items')
+      router.push(ROUTES.items)
       return
     }
     setDeleteError(result.error)

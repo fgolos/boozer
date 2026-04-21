@@ -12,6 +12,7 @@ import SectionHeader from '@/components/SectionHeader'
 import GeoStoreLink from './GeoStoreLink'
 import { Suspense } from 'react'
 import SearchResults from './SearchResults'
+import { ROUTES } from '@/lib/routes'
 
 export const metadata: Metadata = {
   title: 'Dashboard',
@@ -26,7 +27,7 @@ export default async function DashboardPage({
   const hasQuery = !!params.q?.trim()
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect('/login')
+  if (!user) redirect(ROUTES.login)
 
   const [{ data: wishlist }, { data: stores }, { data: recentPurchases }] =
     await Promise.all([
@@ -65,7 +66,7 @@ export default async function DashboardPage({
               count={purchases.length}
               action={
                 <Link
-                  href="/purchases"
+                  href={ROUTES.purchases}
                   className="text-xs text-indigo-600 font-medium hover:underline"
                 >
                   View all
@@ -79,7 +80,7 @@ export default async function DashboardPage({
                 description="Start tracking your purchases."
                 action={
                   <Link
-                    href="/purchases/new"
+                    href={ROUTES.purchasesNew}
                     className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-sm"
                   >
                     Add purchase

@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import type { ActionResult, Item } from '@/lib/types'
+import { ROUTES, route } from '@/lib/routes'
 
 export async function createItem(
   name: string,
@@ -30,8 +31,8 @@ export async function createItem(
     .single()
 
   if (error) return { success: false, error: error.message }
-  revalidatePath('/items')
-  revalidatePath('/')
+  revalidatePath(ROUTES.items)
+  revalidatePath(ROUTES.home)
   return { success: true, data }
 }
 
@@ -60,9 +61,9 @@ export async function updateItem(
     .single()
 
   if (error) return { success: false, error: error.message }
-  revalidatePath('/items')
-  revalidatePath(`/items/${id}`)
-  revalidatePath('/')
+  revalidatePath(ROUTES.items)
+  revalidatePath(route.itemDetail(id))
+  revalidatePath(ROUTES.home)
   return { success: true, data }
 }
 
@@ -103,7 +104,7 @@ export async function deleteItem(id: string): Promise<ActionResult> {
     }
     return { success: false, error: error.message }
   }
-  revalidatePath('/items')
-  revalidatePath('/')
+  revalidatePath(ROUTES.items)
+  revalidatePath(ROUTES.home)
   return { success: true, data: undefined }
 }

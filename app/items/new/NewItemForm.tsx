@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import ItemForm from '@/components/ItemForm'
 import { createItem } from '@/lib/actions/items'
+import { ROUTES } from '@/lib/routes'
 
 export default function NewItemForm() {
   const router = useRouter()
@@ -13,7 +14,7 @@ export default function NewItemForm() {
       submittingLabel="Creating…"
       onSubmit={(values) => createItem(values.name, values.category, values.default_volume_ml)}
       onSuccess={() => {
-        router.push('/items')
+        router.push(ROUTES.items)
       }}
     />
   )

@@ -6,6 +6,7 @@ import BottomNav from '@/components/BottomNav'
 import ItemDetailHeader from './ItemDetailHeader'
 import { Suspense } from 'react'
 import ItemPurchasesSearchList from './ItemPurchasesSearchList'
+import { ROUTES } from '@/lib/routes'
 
 export const metadata: Metadata = {
   title: 'Item Details',
@@ -19,7 +20,7 @@ export default async function ItemDetailPage({
   const { id } = await params
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect('/login')
+  if (!user) redirect(ROUTES.login)
 
   const [{ data: item }, { data: purchases }] = await Promise.all([
     supabase.from('items').select('*').eq('id', id).single(),

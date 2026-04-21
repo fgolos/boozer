@@ -12,6 +12,7 @@ import WishlistRemovePrompt from '@/components/WishlistRemovePrompt'
 import type { Store, Item } from '@/lib/types'
 import { useGeo } from '@/lib/context/GeoContext'
 import { GEO_THRESHOLD_METRES, haversineDistance } from '@/lib/geo'
+import { ROUTES } from '@/lib/routes'
 
 export default function NewPurchaseForm() {
   const router = useRouter()
@@ -239,7 +240,7 @@ export default function NewPurchaseForm() {
       setSavedWishlistId(fromWishlist)
       setSavedWishlistText(preName || selectedItem?.name || itemName || '')
     } else {
-      router.push('/purchases')
+      router.push(ROUTES.purchases)
     }
   }
 
@@ -255,7 +256,7 @@ export default function NewPurchaseForm() {
         />
         <button
           className="mt-20 w-full py-3 bg-indigo-600 text-white rounded-xl font-semibold text-sm"
-          onClick={() => router.push('/purchases')}
+          onClick={() => router.push(ROUTES.purchases)}
         >
           Back to purchases
         </button>

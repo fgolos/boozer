@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import type { ActionResult, Store } from '@/lib/types'
+import { ROUTES, route } from '@/lib/routes'
 
 type ParsedCoordinates = {
   geo_lat: number
@@ -145,8 +146,8 @@ export async function createStore(
     .single()
 
   if (error) return { success: false, error: error.message }
-  revalidatePath('/stores')
-  revalidatePath('/')
+  revalidatePath(ROUTES.stores)
+  revalidatePath(ROUTES.home)
   return { success: true, data }
 }
 
@@ -167,9 +168,9 @@ export async function updateStore(
     .single()
 
   if (error) return { success: false, error: error.message }
-  revalidatePath('/stores')
-  revalidatePath(`/stores/${id}`)
-  revalidatePath('/')
+  revalidatePath(ROUTES.stores)
+  revalidatePath(route.storeDetail(id))
+  revalidatePath(ROUTES.home)
   return { success: true, data }
 }
 
@@ -211,7 +212,7 @@ export async function deleteStore(id: string): Promise<ActionResult> {
     }
     return { success: false, error: error.message }
   }
-  revalidatePath('/stores')
-  revalidatePath('/')
+  revalidatePath(ROUTES.stores)
+  revalidatePath(ROUTES.home)
   return { success: true, data: undefined }
 }

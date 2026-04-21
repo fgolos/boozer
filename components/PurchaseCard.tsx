@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import type { Purchase } from '@/lib/types'
 import { computePricePerLiter, formatPricePerLiter, formatPrice, formatDate, getPurchaseDisplayName } from '@/lib/types'
+import { route } from '@/lib/routes'
 
 type Props = {
   purchase: Purchase
@@ -18,7 +19,7 @@ export default function PurchaseCard({ purchase, context = 'default' }: Props) {
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 text-sm leading-snug">
           <Link
-            href={`/purchases/${purchase.id}/edit`}
+            href={route.purchaseEdit(purchase.id)}
             className="font-semibold text-gray-900 hover:underline"
           >
             {getPurchaseDisplayName(purchase)}
@@ -36,7 +37,7 @@ export default function PurchaseCard({ purchase, context = 'default' }: Props) {
         {showStore ? (
           purchase.store ? (
             <Link
-              href={`/stores/${purchase.store.id}`}
+              href={route.storeDetail(purchase.store.id)}
               className="text-indigo-500 hover:underline"
             >
               {purchase.store.name}

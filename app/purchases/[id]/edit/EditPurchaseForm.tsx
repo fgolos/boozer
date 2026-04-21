@@ -8,6 +8,7 @@ import PurchaseNameInput from '@/components/PurchaseNameInput'
 import CategoryTypeaheadInput from '@/components/CategoryTypeaheadInput'
 import StoreSelector from '@/components/StoreSelector'
 import type { Item, Purchase, Store } from '@/lib/types'
+import { ROUTES } from '@/lib/routes'
 
 type Props = {
   purchase: Purchase
@@ -137,14 +138,14 @@ export default function EditPurchaseForm({ purchase }: Props) {
     })
     setSaving(false)
     if (!result.success) { setError(result.error); return }
-    router.push('/purchases')
+    router.push(ROUTES.purchases)
   }
 
   const handleDelete = async () => {
     if (!confirm('Delete this purchase?')) return
     setDeleting(true)
     await deletePurchase(purchase.id)
-    router.push('/purchases')
+    router.push(ROUTES.purchases)
   }
 
   return (

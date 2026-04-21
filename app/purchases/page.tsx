@@ -5,6 +5,7 @@ import PageHeader from '@/components/PageHeader'
 import BottomNav from '@/components/BottomNav'
 import { Suspense } from 'react'
 import PurchasesSearchList from './PurchasesSearchList'
+import { ROUTES } from '@/lib/routes'
 
 export const metadata: Metadata = {
   title: 'Purchase History',
@@ -13,7 +14,7 @@ export const metadata: Metadata = {
 export default async function PurchasesPage() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect('/login')
+  if (!user) redirect(ROUTES.login)
 
   const { data: purchases } = await supabase
     .from('purchases')
