@@ -42,9 +42,9 @@ export default function ItemDetailHeader({ item: initialItem }: Props) {
         }}
       />
       <ItemCategoryEditor
-        initialValue={item.category ?? ''}
+        initialValue={item.category}
         onSave={async (category) => {
-          const result = await updateItem(item.id, { category: category || null })
+          const result = await updateItem(item.id, { category })
           if (!result.success) throw new Error(result.error)
           setItem(result.data)
         }}

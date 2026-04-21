@@ -75,6 +75,11 @@ export default function ItemCategoryEditor({ initialValue, onSave }: Props) {
 
   const handleSave = async () => {
     const trimmed = value.trim()
+    if (!trimmed) {
+      setSaveError('Category is required.')
+      return
+    }
+
     if (trimmed === initialValue.trim()) {
       setEditing(false)
       return

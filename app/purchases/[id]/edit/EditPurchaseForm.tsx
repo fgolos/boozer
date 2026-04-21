@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { updatePurchase, deletePurchase } from '@/lib/actions/purchases'
 import ErrorAlert from '@/components/ErrorAlert'
 import PurchaseNameInput from '@/components/PurchaseNameInput'
+import CategoryTypeaheadInput from '@/components/CategoryTypeaheadInput'
 import StoreSelector from '@/components/StoreSelector'
 import type { Item, Purchase, Store } from '@/lib/types'
 
@@ -17,6 +18,7 @@ export default function EditPurchaseForm({ purchase }: Props) {
   const [store, setStore] = useState<Store | null>(purchase.store ?? null)
   const [itemName, setItemName] = useState(purchase.item?.name ?? purchase.legacy_name ?? '')
   const [selectedItem, setSelectedItem] = useState<Item | null>(purchase.item ?? null)
+  const [newItemCategory, setNewItemCategory] = useState(purchase.item?.category ?? '')
   const [price, setPrice] = useState(String(purchase.unit_price_eur))
   const [volume, setVolume] = useState(String(purchase.unit_volume_ml ?? ''))
   const [quantity, setQuantity] = useState(String(purchase.quantity))
@@ -33,6 +35,7 @@ export default function EditPurchaseForm({ purchase }: Props) {
   const handleItemSelect = (item: Item) => {
     setSelectedItem(item)
     setItemName(item.name)
+    setNewItemCategory(item.category)
     if (item.default_volume_ml) {
       setVolume(String(item.default_volume_ml))
     }
@@ -42,6 +45,7 @@ export default function EditPurchaseForm({ purchase }: Props) {
     setItemName(value)
     if (selectedItem && value.trim().toLowerCase() !== selectedItem.name.toLowerCase()) {
       setSelectedItem(null)
+      setNewItemCategory('')
     }
   }
 
@@ -49,6 +53,10 @@ export default function EditPurchaseForm({ purchase }: Props) {
     e.preventDefault()
     if (!store) { setError('Please select a store.'); return }
     if (!itemName.trim()) { setError('Please select or enter an item.'); return }
+    if (!selectedItem && !newItemCategory.trim()) {
+      setError('Please enter category for the new item.');
+      return
+    }
     setSaving(true)
     setError(null)
     const result = await updatePurchase(purchase.id, {
@@ -66,6 +74,7 @@ export default function EditPurchaseForm({ purchase }: Props) {
       ...(!selectedItem
         ? {
             new_item_name: itemName.trim(),
+            new_item_category: newItemCategory.trim(),
             new_item_default_volume_ml: volume ? parseInt(volume) : null,
           }
         : {}),
@@ -98,6 +107,17 @@ export default function EditPurchaseForm({ purchase }: Props) {
           placeholder="Search or create item…"
         />
       </div>
+
+      {!selectedItem ? (
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Category *</label>
+          <CategoryTypeaheadInput
+            value={newItemCategory}
+            onChange={setNewItemCategory}
+            placeholder="e.g. Whiskey, Wine, Beer"
+          />
+        </div>
+      ) : null}
 
       <div className="grid grid-cols-2 gap-3">
         <div>

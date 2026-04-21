@@ -6,19 +6,24 @@ import type { ActionResult, Item } from '@/lib/types'
 
 export async function createItem(
   name: string,
-  category?: string | null,
+  category: string,
   default_volume_ml?: number | null
 ): Promise<ActionResult<Item>> {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { success: false, error: 'Not authenticated' }
 
+  const normalizedCategory = category.trim()
+  if (!normalizedCategory) {
+    return { success: false, error: 'Category is required.' }
+  }
+
   const { data, error } = await supabase
     .from('items')
     .insert({
       user_id: user.id,
       name,
-      category: category ?? null,
+      category: normalizedCategory,
       default_volume_ml: default_volume_ml ?? null,
     })
     .select()
@@ -37,6 +42,14 @@ export async function updateItem(
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { success: false, error: 'Not authenticated' }
+
+  if (typeof updates.category === 'string') {
+    const normalizedCategory = updates.category.trim()
+    if (!normalizedCategory) {
+      return { success: false, error: 'Category is required.' }
+    }
+    updates = { ...updates, category: normalizedCategory }
+  }
 
   const { data, error } = await supabase
     .from('items')

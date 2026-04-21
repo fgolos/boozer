@@ -29,17 +29,21 @@ export default function ItemsList({ items: initialItems }: Props) {
     ? items.filter(
         (item) =>
           item.name.toLowerCase().includes(normalizedFilter) ||
-          (item.category?.toLowerCase().includes(normalizedFilter) ?? false)
+          item.category.toLowerCase().includes(normalizedFilter)
       )
     : items
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!newName.trim()) return
+    if (!newCategory.trim()) {
+      setError('Category is required.')
+      return
+    }
     setAdding(true)
     setError(null)
     const volumeParsed = newVolume.trim() ? parseInt(newVolume.trim(), 10) : null
-    const result = await createItem(newName.trim(), newCategory || null, Number.isFinite(volumeParsed) ? volumeParsed : null)
+    const result = await createItem(newName.trim(), newCategory.trim(), Number.isFinite(volumeParsed) ? volumeParsed : null)
     setAdding(false)
     if (result.success) {
       setItems((prev) => [...prev, { ...result.data, purchase_count: 0 }])
@@ -65,7 +69,7 @@ export default function ItemsList({ items: initialItems }: Props) {
             />
             <button
               type="submit"
-              disabled={adding || !newName.trim()}
+              disabled={adding || !newName.trim() || !newCategory.trim()}
               className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-sm font-medium disabled:opacity-50"
             >
               {adding ? '…' : 'Add'}
@@ -75,7 +79,7 @@ export default function ItemsList({ items: initialItems }: Props) {
             type="text"
             value={newCategory}
             onChange={(e) => setNewCategory(e.target.value)}
-            placeholder="Category (optional)"
+            placeholder="Category *"
             className="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
           <input
@@ -128,9 +132,7 @@ export default function ItemsList({ items: initialItems }: Props) {
                         {item.purchase_count}
                       </span>
                     </div>
-                    {item.category ? (
-                      <span className="text-xs text-gray-500 shrink-0 text-right">{item.category}</span>
-                    ) : null}
+                    <span className="text-xs text-gray-500 shrink-0 text-right">{item.category}</span>
                   </div>
                   {item.default_volume_ml != null ? (
                     <p className="text-xs text-gray-400">{item.default_volume_ml} mL</p>

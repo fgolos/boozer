@@ -34,7 +34,7 @@ create table public.items (
   user_id           uuid not null references public.profiles(id) on delete cascade,
   name              text not null,
   default_volume_ml integer,
-  category          text,
+  category          text not null check (btrim(category) <> ''),
   created_at        timestamptz not null default now(),
   updated_at        timestamptz not null default now()
 );

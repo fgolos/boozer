@@ -13,7 +13,7 @@ export type Item = {
   user_id: string
   name: string
   default_volume_ml: number | null
-  category: string | null
+  category: string
   created_at: string
   updated_at: string
 }

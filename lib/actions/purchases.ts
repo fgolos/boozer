@@ -18,7 +18,7 @@ type CreatePurchaseInput = {
   item_id?: string | null
   // Inline item creation
   new_item_name?: string | null
-  new_item_category?: string | null
+  new_item_category?: string
   new_item_default_volume_ml?: number | null
 }
 
@@ -33,12 +33,17 @@ export async function createPurchase(
 
   // Inline item creation
   if (input.new_item_name && !item_id) {
+    const normalizedCategory = input.new_item_category?.trim() ?? ''
+    if (!normalizedCategory) {
+      return { success: false, error: 'Category is required for new items.' }
+    }
+
     const { data: newItem, error: itemError } = await supabase
       .from('items')
       .insert({
         user_id: user.id,
         name: input.new_item_name,
-        category: input.new_item_category ?? null,
+        category: normalizedCategory,
         default_volume_ml: input.new_item_default_volume_ml ?? null,
       })
       .select()
@@ -92,7 +97,7 @@ type UpdatePurchaseInput = Partial<
   >
 > & {
   new_item_name?: string | null
-  new_item_category?: string | null
+  new_item_category?: string
   new_item_default_volume_ml?: number | null
 }
 
@@ -108,12 +113,17 @@ export async function updatePurchase(
   let item_id = payload.item_id
 
   if (!item_id && payload.new_item_name) {
+    const normalizedCategory = payload.new_item_category?.trim() ?? ''
+    if (!normalizedCategory) {
+      return { success: false, error: 'Category is required for new items.' }
+    }
+
     const { data: newItem, error: itemError } = await supabase
       .from('items')
       .insert({
         user_id: user.id,
         name: payload.new_item_name,
-        category: payload.new_item_category ?? null,
+        category: normalizedCategory,
         default_volume_ml: payload.new_item_default_volume_ml ?? null,
       })
       .select()
