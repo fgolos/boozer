@@ -1,6 +1,7 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
+import Link from 'next/link'
 import { parseGoogleMapsUrl } from '@/lib/actions/stores'
 import ErrorAlert from '@/components/ErrorAlert'
 import type { ActionResult, Store } from '@/lib/types'
@@ -38,38 +39,34 @@ export default function StoreForm({
   secondaryAction,
 }: Props) {
   const [name, setName] = useState(initialValues?.name ?? '')
+  const [coordInput, setCoordInput] = useState(
+    initialValues?.geo_lat != null && initialValues?.geo_lng != null
+      ? `${initialValues.geo_lat},${initialValues.geo_lng}`
+      : ''
+  )
   const [mapsUrl, setMapsUrl] = useState('')
-  const [latValue, setLatValue] = useState(
-    initialValues?.geo_lat != null ? String(initialValues.geo_lat) : ''
-  )
-  const [lngValue, setLngValue] = useState(
-    initialValues?.geo_lng != null ? String(initialValues.geo_lng) : ''
-  )
   const [extracting, setExtracting] = useState(false)
+  const [resolvingCurrentLocation, setResolvingCurrentLocation] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [locationError, setLocationError] = useState<string | null>(null)
+  const [currentLocationError, setCurrentLocationError] = useState<string | null>(null)
 
-  const hasCoordinates = useMemo(
-    () => latValue.trim().length > 0 && lngValue.trim().length > 0,
-    [latValue, lngValue]
-  )
-
-  const parseCoordinateInput = (value: string, kind: 'latitude' | 'longitude') => {
-    if (!value.trim()) return null
-    const parsed = Number(value)
-    if (!Number.isFinite(parsed)) return { error: `${kind} must be a valid number.` }
-    if (kind === 'latitude' && (parsed < -90 || parsed > 90)) {
-      return { error: 'Latitude must be between -90 and 90.' }
-    }
-    if (kind === 'longitude' && (parsed < -180 || parsed > 180)) {
-      return { error: 'Longitude must be between -180 and 180.' }
-    }
-    return parsed
+  const parseCoordinates = (value: string): { geo_lat: number; geo_lng: number } | null => {
+    const trimmed = value.trim()
+    if (!trimmed) return null
+    const [latRaw, lngRaw] = trimmed.split(',').map((x) => x.trim())
+    const geo_lat = Number(latRaw)
+    const geo_lng = Number(lngRaw)
+    if (!Number.isFinite(geo_lat) || !Number.isFinite(geo_lng)) return null
+    if (geo_lat < -90 || geo_lat > 90) return null
+    if (geo_lng < -180 || geo_lng > 180) return null
+    return { geo_lat, geo_lng }
   }
 
   const handleExtractFromUrl = async () => {
     setLocationError(null)
+    setCurrentLocationError(null)
     setError(null)
 
     if (!mapsUrl.trim()) {
@@ -86,9 +83,33 @@ export default function StoreForm({
       return
     }
 
-    setLatValue(String(result.data.geo_lat))
-    setLngValue(String(result.data.geo_lng))
+    setCoordInput(`${result.data.geo_lat},${result.data.geo_lng}`)
     setMapsUrl(result.data.resolved_url)
+  }
+
+  const handleUseCurrentLocation = () => {
+    setCurrentLocationError(null)
+    setLocationError(null)
+
+    if (!('geolocation' in navigator)) {
+      setCurrentLocationError('Geolocation is not available in this browser.')
+      return
+    }
+
+    setResolvingCurrentLocation(true)
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const lat = position.coords.latitude.toFixed(6)
+        const lng = position.coords.longitude.toFixed(6)
+        setCoordInput(`${lat},${lng}`)
+        setResolvingCurrentLocation(false)
+      },
+      () => {
+        setResolvingCurrentLocation(false)
+        setCurrentLocationError('Unable to get current location. You can still enter coordinates manually.')
+      },
+      { timeout: 10000, maximumAge: 60000, enableHighAccuracy: true }
+    )
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -99,21 +120,17 @@ export default function StoreForm({
       return
     }
 
-    const latParsed = parseCoordinateInput(latValue, 'latitude')
-    if (latParsed && typeof latParsed === 'object' && 'error' in latParsed) {
-      setLocationError(latParsed.error)
-      return
-    }
+    let geo_lat: number | null = null
+    let geo_lng: number | null = null
 
-    const lngParsed = parseCoordinateInput(lngValue, 'longitude')
-    if (lngParsed && typeof lngParsed === 'object' && 'error' in lngParsed) {
-      setLocationError(lngParsed.error)
-      return
-    }
-
-    if ((latParsed === null) !== (lngParsed === null)) {
-      setLocationError('Provide both latitude and longitude, or leave both empty.')
-      return
+    if (coordInput.trim()) {
+      const parsed = parseCoordinates(coordInput)
+      if (!parsed) {
+        setLocationError('Invalid coordinates. Use format: lat,lng (e.g. 48.8566,2.3522)')
+        return
+      }
+      geo_lat = parsed.geo_lat
+      geo_lng = parsed.geo_lng
     }
 
     setSaving(true)
@@ -122,8 +139,8 @@ export default function StoreForm({
 
     const result = await onSubmit({
       name: name.trim(),
-      geo_lat: latParsed,
-      geo_lng: lngParsed,
+      geo_lat,
+      geo_lng,
     })
 
     setSaving(false)
@@ -149,58 +166,69 @@ export default function StoreForm({
         />
       </div>
 
-      <div className="rounded-xl border border-gray-200 bg-white p-3 space-y-2">
-        <p className="text-sm font-medium text-gray-700">Location <span className="font-normal text-gray-500">(optional)</span></p>
-
-        <div>
-          <label className="block text-xs text-gray-500 mb-1">Google Maps URL</label>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={mapsUrl}
-              onChange={(e) => setMapsUrl(e.target.value)}
-              placeholder="Paste maps link and click Extract"
-              className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-            <button
-              type="button"
-              onClick={handleExtractFromUrl}
-              disabled={extracting || !mapsUrl.trim()}
-              className="px-3 py-2 bg-gray-200 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-300 disabled:opacity-50 shrink-0"
-            >
-              {extracting ? 'Extracting…' : 'Extract'}
-            </button>
-          </div>
+      <div>
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <label className="block text-sm font-medium text-gray-700">Coordinates <span className="font-normal">(optional)</span></label>
+          <button
+            type="button"
+            onClick={handleUseCurrentLocation}
+            disabled={resolvingCurrentLocation}
+            className="shrink-0 text-xs text-indigo-600 hover:text-indigo-700 disabled:opacity-50"
+          >
+            {resolvingCurrentLocation ? 'Detecting…' : 'Use current location'}
+          </button>
         </div>
-
-        <div className="grid grid-cols-2 gap-2">
-          <div>
-            <label className="block text-xs text-gray-500 mb-1">Latitude</label>
-            <input
-              type="text"
-              value={latValue}
-              onChange={(e) => setLatValue(e.target.value)}
-              placeholder="e.g. 53.3498"
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-          </div>
-          <div>
-            <label className="block text-xs text-gray-500 mb-1">Longitude</label>
-            <input
-              type="text"
-              value={lngValue}
-              onChange={(e) => setLngValue(e.target.value)}
-              placeholder="e.g. -6.2603"
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-          </div>
+        <div className="relative">
+          <input
+            type="text"
+            value={coordInput}
+            onChange={(e) => {
+              setCoordInput(e.target.value)
+              setLocationError(null)
+              setCurrentLocationError(null)
+            }}
+            placeholder="e.g. 48.8566,2.3522"
+            className="w-full border border-gray-300 rounded-lg px-3 py-2 pr-20 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            autoComplete="off"
+          />
+          {(() => {
+            const parsed = parseCoordinates(coordInput)
+            return parsed ? (
+              <Link
+                href={`https://www.google.com/maps?q=${parsed.geo_lat},${parsed.geo_lng}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-indigo-600 hover:underline"
+              >
+                Map
+              </Link>
+            ) : null
+          })()}
         </div>
-
-        {hasCoordinates ? (
-          <p className="text-xs text-gray-500">
-            Current coordinates: {latValue.trim()}, {lngValue.trim()}
-          </p>
+        {currentLocationError ? (
+          <p className="text-xs text-amber-700 mt-1">{currentLocationError}</p>
         ) : null}
+      </div>
+
+      <div className="rounded-lg border border-gray-200 bg-gray-50 p-3">
+        <label className="block text-xs font-medium text-gray-500 mb-2">Extract coordinates from Google Maps</label>
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={mapsUrl}
+            onChange={(e) => setMapsUrl(e.target.value)}
+            placeholder="Paste maps link"
+            className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+          <button
+            type="button"
+            onClick={handleExtractFromUrl}
+            disabled={extracting || !mapsUrl.trim()}
+            className="px-3 py-2 bg-gray-200 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-300 disabled:opacity-50 shrink-0"
+          >
+            {extracting ? 'Extracting…' : 'Extract'}
+          </button>
+        </div>
       </div>
 
       {locationError ? <ErrorAlert message={locationError} compact={true} /> : null}

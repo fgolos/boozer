@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/server'
 import type { ActionResult, Purchase } from '@/lib/types'
 
 type CreatePurchaseInput = {
-  store_id: string
+  store_id?: string | null
   legacy_name?: string | null
   purchased_at: string
   quantity: number
@@ -16,6 +16,10 @@ type CreatePurchaseInput = {
   product_url?: string | null
   notes?: string | null
   item_id?: string | null
+  // Inline store creation
+  new_store_name?: string | null
+  new_store_geo_lat?: number | null
+  new_store_geo_lng?: number | null
   // Inline item creation
   new_item_name?: string | null
   new_item_category?: string
@@ -28,6 +32,28 @@ export async function createPurchase(
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { success: false, error: 'Not authenticated' }
+
+  let store_id = input.store_id ?? null
+
+  // Inline store creation
+  if (input.new_store_name && !store_id) {
+    const { data: newStore, error: storeError } = await supabase
+      .from('stores')
+      .insert({
+        user_id: user.id,
+        name: input.new_store_name,
+        geo_lat: input.new_store_geo_lat ?? null,
+        geo_lng: input.new_store_geo_lng ?? null,
+      })
+      .select()
+      .single()
+
+    if (storeError) return { success: false, error: storeError.message }
+    store_id = newStore.id
+    revalidatePath('/stores')
+  }
+
+  if (!store_id) return { success: false, error: 'Store is required.' }
 
   let item_id = input.item_id ?? null
 
@@ -57,7 +83,7 @@ export async function createPurchase(
     .from('purchases')
     .insert({
       user_id: user.id,
-      store_id: input.store_id,
+      store_id,
       legacy_name: input.legacy_name ?? null,
       purchased_at: input.purchased_at,
       quantity: input.quantity,
@@ -75,7 +101,7 @@ export async function createPurchase(
   if (error) return { success: false, error: error.message }
   revalidatePath('/')
   revalidatePath('/purchases')
-  revalidatePath(`/stores/${input.store_id}`)
+  if (store_id) revalidatePath(`/stores/${store_id}`)
   if (item_id) revalidatePath(`/items/${item_id}`)
   return { success: true, data }
 }
@@ -96,6 +122,9 @@ type UpdatePurchaseInput = Partial<
     | 'item_id'
   >
 > & {
+  new_store_name?: string | null
+  new_store_geo_lat?: number | null
+  new_store_geo_lng?: number | null
   new_item_name?: string | null
   new_item_category?: string
   new_item_default_volume_ml?: number | null
@@ -110,6 +139,31 @@ export async function updatePurchase(
   if (!user) return { success: false, error: 'Not authenticated' }
 
   const payload = { ...updates }
+  let store_id = payload.store_id
+
+  // Inline store creation
+  if (payload.new_store_name && !store_id) {
+    const { data: newStore, error: storeError } = await supabase
+      .from('stores')
+      .insert({
+        user_id: user.id,
+        name: payload.new_store_name,
+        geo_lat: payload.new_store_geo_lat ?? null,
+        geo_lng: payload.new_store_geo_lng ?? null,
+      })
+      .select()
+      .single()
+
+    if (storeError) return { success: false, error: storeError.message }
+    store_id = newStore.id
+    revalidatePath('/stores')
+  }
+
+  delete payload.new_store_name
+  delete payload.new_store_geo_lat
+  delete payload.new_store_geo_lng
+  payload.store_id = store_id
+
   let item_id = payload.item_id
 
   if (!item_id && payload.new_item_name) {

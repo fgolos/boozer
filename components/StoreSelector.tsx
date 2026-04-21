@@ -2,8 +2,6 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { createStore } from '@/lib/actions/stores'
-import ErrorAlert from '@/components/ErrorAlert'
 import type { Store } from '@/lib/types'
 import { haversineDistance } from '@/lib/geo'
 
@@ -22,21 +20,33 @@ const MAX_DROPDOWN_RESULTS = 10
 type Props = {
   value: Store | null
   onChange: (store: Store | null) => void
+  onNewName?: (name: string | null) => void
   placeholder?: string
 }
 
-export default function StoreSelector({ value, onChange, placeholder = 'Search or create store…' }: Props) {
+export default function StoreSelector({ value, onChange, onNewName, placeholder = 'Search or add store…' }: Props) {
   const [query, setQuery] = useState(value?.name ?? '')
   const [results, setResults] = useState<RankedStore[]>([])
   const [open, setOpen] = useState(false)
-  const [creating, setCreating] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   const [userCoords, setUserCoords] = useState<UserCoords | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
+  const preserveQueryOnNextNullValue = useRef(false)
   const supabase = createClient()
 
   useEffect(() => {
-    setQuery(value?.name ?? '')
+    if (value) {
+      setQuery(value.name)
+      return
+    }
+
+    // When user edits a selected store into a new name, we clear selection in parent
+    // but should keep the typed query in the input.
+    if (preserveQueryOnNextNullValue.current) {
+      preserveQueryOnNextNullValue.current = false
+      return
+    }
+
+    setQuery('')
   }, [value])
 
   useEffect(() => {
@@ -141,29 +151,50 @@ export default function StoreSelector({ value, onChange, placeholder = 'Search o
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [handleClickOutside])
 
+  // Notify parent of pending new-store name whenever query doesn't match an existing store
+  useEffect(() => {
+    if (!onNewName) return
+    const trimmed = query.trim()
+    const isExact = results.some(({ store }) => store.name.toLowerCase() === trimmed.toLowerCase())
+    if (trimmed && !isExact) {
+      onNewName(trimmed)
+    } else {
+      onNewName(null)
+    }
+  }, [query, results, onNewName])
+
   const handleSelect = (store: Store) => {
     onChange(store)
     setQuery(store.name)
+    onNewName?.(null)
     setOpen(false)
   }
 
-  const handleCreate = async () => {
-    if (!query.trim()) return
-    setCreating(true)
-    setError(null)
-    const result = await createStore(query.trim())
-    setCreating(false)
-    if (result.success) {
-      onChange(result.data)
-      setOpen(false)
-    } else {
-      setError(result.error)
-    }
-  }
+  const storeStatus = (() => {
+    const trimmed = query.trim()
+    if (!trimmed) return null
 
-  const exactMatch = results.some(
-    ({ store }) => store.name.toLowerCase() === query.trim().toLowerCase()
-  )
+    const isSelectedStore =
+      !!value && value.name.trim().toLowerCase() === trimmed.toLowerCase()
+
+    if (!isSelectedStore) {
+      return { text: 'New', tone: 'new' as const }
+    }
+
+    if (value?.geo_lat != null && value.geo_lng != null && userCoords) {
+      const distance = haversineDistance(userCoords, {
+        lat: value.geo_lat,
+        lng: value.geo_lng,
+      })
+      const label = formatDistance(distance)
+      if (label) {
+        return { text: label, tone: 'muted' as const }
+      }
+    }
+
+    return { text: 'Existing', tone: 'muted' as const }
+  })()
+
   const visibleResults = results.slice(0, MAX_DROPDOWN_RESULTS)
 
   return (
@@ -172,14 +203,31 @@ export default function StoreSelector({ value, onChange, placeholder = 'Search o
         type="text"
         value={query}
         onChange={(e) => {
-          setQuery(e.target.value)
-          if (!e.target.value) onChange(null)
+          const nextValue = e.target.value
+          setQuery(nextValue)
+
+          const selectedName = value?.name.trim().toLowerCase()
+          const typedName = nextValue.trim().toLowerCase()
+          // If user edits away from the selected store name, switch back to "new/typing" mode.
+          if (value && typedName !== selectedName) {
+            preserveQueryOnNextNullValue.current = true
+            onChange(null)
+          }
         }}
         onFocus={handleFocus}
         placeholder={placeholder}
-        className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        className="w-full border border-gray-300 rounded-lg px-3 py-2 pr-24 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
         autoComplete="off"
       />
+      {storeStatus ? (
+        <span
+          className={`pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs truncate max-w-[45%] ${
+            storeStatus.tone === 'new' ? 'text-amber-600' : 'text-gray-400'
+          }`}
+        >
+          {storeStatus.text}
+        </span>
+      ) : null}
       {open && (
         <div className="absolute z-50 mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-lg max-h-52 overflow-y-auto">
           {visibleResults.length === 0 && !query.trim() && (
@@ -200,21 +248,7 @@ export default function StoreSelector({ value, onChange, placeholder = 'Search o
               </span>
             </button>
           ))}
-          {query.trim() && !exactMatch && (
-            <button
-              type="button"
-              onMouseDown={(e) => { e.preventDefault(); handleCreate() }}
-              disabled={creating}
-              className="w-full text-left px-3 py-2 text-sm text-indigo-600 hover:bg-indigo-50 border-t border-gray-100 transition-colors"
-            >
-              {creating ? 'Creating…' : `+ Create "${query.trim()}"`}
-            </button>
-          )}
-          {error && (
-            <div className="px-2 py-2 border-t border-gray-100">
-              <ErrorAlert message={error} compact={true} />
-            </div>
-          )}
+
         </div>
       )}
     </div>

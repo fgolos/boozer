@@ -16,6 +16,10 @@ type Props = {
 export default function EditPurchaseForm({ purchase }: Props) {
   const router = useRouter()
   const [store, setStore] = useState<Store | null>(purchase.store ?? null)
+  const [pendingStoreName, setPendingStoreName] = useState<string | null>(null)
+  const [newStoreCoords, setNewStoreCoords] = useState('')
+  const [storeResolvingLocation, setStoreResolvingLocation] = useState(false)
+  const [storeLocationError, setStoreLocationError] = useState<string | null>(null)
   const [itemName, setItemName] = useState(purchase.item?.name ?? purchase.legacy_name ?? '')
   const [selectedItem, setSelectedItem] = useState<Item | null>(purchase.item ?? null)
   const [newItemCategory, setNewItemCategory] = useState(purchase.item?.category ?? '')
@@ -31,6 +35,38 @@ export default function EditPurchaseForm({ purchase }: Props) {
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  const parseCoords = (value: string): { geo_lat: number; geo_lng: number } | null => {
+    const trimmed = value.trim()
+    if (!trimmed) return null
+    const [latRaw, lngRaw] = trimmed.split(',').map((x) => x.trim())
+    const geo_lat = Number(latRaw)
+    const geo_lng = Number(lngRaw)
+    if (!Number.isFinite(geo_lat) || !Number.isFinite(geo_lng)) return null
+    if (geo_lat < -90 || geo_lat > 90) return null
+    if (geo_lng < -180 || geo_lng > 180) return null
+    return { geo_lat, geo_lng }
+  }
+
+  const handleStoreUseCurrentLocation = () => {
+    setStoreLocationError(null)
+    if (!('geolocation' in navigator)) {
+      setStoreLocationError('Geolocation is not available in this browser.')
+      return
+    }
+    setStoreResolvingLocation(true)
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setNewStoreCoords(`${position.coords.latitude.toFixed(6)},${position.coords.longitude.toFixed(6)}`)
+        setStoreResolvingLocation(false)
+      },
+      () => {
+        setStoreResolvingLocation(false)
+        setStoreLocationError('Unable to get current location. You can still enter coordinates manually.')
+      },
+      { timeout: 10000, maximumAge: 60000, enableHighAccuracy: true }
+    )
+  }
 
   const handleItemSelect = (item: Item) => {
     setSelectedItem(item)
@@ -49,9 +85,14 @@ export default function EditPurchaseForm({ purchase }: Props) {
     }
   }
 
+  const itemStatusText = itemName.trim()
+    ? (selectedItem ? (selectedItem.category || 'Existing') : 'New')
+    : null
+  const itemStatusTone = selectedItem ? 'muted' as const : 'new' as const
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!store) { setError('Store is required.'); return }
+    if (!store && !pendingStoreName?.trim()) { setError('Store is required.'); return }
     if (!itemName.trim()) { setError('Item is required.'); return }
     if (!quantity.trim()) { setError('Quantity is required.'); return }
     if (!date.trim()) { setError('Date is required.'); return }
@@ -61,10 +102,21 @@ export default function EditPurchaseForm({ purchase }: Props) {
       setError('Category is required for new items.');
       return
     }
+
+    let newStoreGeo: { geo_lat: number; geo_lng: number } | null = null
+    if (!store && newStoreCoords.trim()) {
+      newStoreGeo = parseCoords(newStoreCoords)
+      if (!newStoreGeo) { setError('Invalid store coordinates. Use format: lat,lng (e.g. 48.8566,2.3522)'); return }
+    }
+
     setSaving(true)
     setError(null)
     const result = await updatePurchase(purchase.id, {
-      store_id: store.id,
+      ...(store ? { store_id: store.id } : {
+        new_store_name: pendingStoreName!.trim(),
+        new_store_geo_lat: newStoreGeo?.geo_lat ?? null,
+        new_store_geo_lng: newStoreGeo?.geo_lng ?? null,
+      }),
       legacy_name: legacyName.trim() || null,
       purchased_at: date,
       quantity: parseInt(quantity) || 1,
@@ -99,8 +151,53 @@ export default function EditPurchaseForm({ purchase }: Props) {
     <form onSubmit={handleSave} noValidate className="max-w-lg mx-auto px-4 pt-4 pb-8 space-y-5">
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">Store *</label>
-        <StoreSelector value={store} onChange={setStore} />
+        <StoreSelector
+          value={store}
+          onChange={(s) => { setStore(s); if (s) setPendingStoreName(null) }}
+          onNewName={(name) => { setPendingStoreName(name); if (!name) setNewStoreCoords('') }}
+        />
       </div>
+
+      {!store && pendingStoreName ? (
+        <div>
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <label className="block text-sm font-medium text-gray-700">Coordinates <span className="font-normal">(optional)</span></label>
+            <button
+              type="button"
+              onClick={handleStoreUseCurrentLocation}
+              disabled={storeResolvingLocation}
+              className="shrink-0 text-xs text-indigo-600 hover:underline disabled:opacity-50"
+            >
+              {storeResolvingLocation ? 'Locating…' : 'Use current location'}
+            </button>
+          </div>
+          <div className="relative">
+            <input
+              type="text"
+              value={newStoreCoords}
+              onChange={(e) => { setNewStoreCoords(e.target.value); setStoreLocationError(null) }}
+              placeholder="e.g. 48.8566,2.3522"
+              className="w-full border border-gray-300 rounded-lg px-3 py-2 pr-20 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+            {(() => {
+              const parsed = parseCoords(newStoreCoords)
+              return parsed ? (
+                <a
+                  href={`https://www.google.com/maps?q=${parsed.geo_lat},${parsed.geo_lng}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-indigo-600 underline"
+                >
+                  Map
+                </a>
+              ) : null
+            })()}
+          </div>
+          {storeLocationError ? (
+            <p className="mt-1 text-xs text-red-600">{storeLocationError}</p>
+          ) : null}
+        </div>
+      ) : null}
 
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">Item *</label>
@@ -109,10 +206,12 @@ export default function EditPurchaseForm({ purchase }: Props) {
           onChange={handleItemNameChange}
           onItemSelect={handleItemSelect}
           placeholder="Search or create item…"
+          statusText={itemStatusText}
+          statusTone={itemStatusTone}
         />
       </div>
 
-      {!selectedItem ? (
+      {!selectedItem && itemName.trim() ? (
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Category *</label>
           <CategoryTypeaheadInput
