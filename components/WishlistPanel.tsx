@@ -35,6 +35,12 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
   }
 
   const handleDelete = (id: string) => {
+    const entry = entries.find((item) => item.id === id)
+    const label = entry?.text?.trim() || 'this wishlist item'
+    if (!window.confirm(`Delete wishlist item "${label}"?`)) {
+      return
+    }
+
     startTransition(async () => {
       const result = await deleteWishlistEntry(id)
       if (result.success) {
@@ -166,18 +172,19 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
                   <button
                     type="button"
                     onClick={() => handleEditStart(entry)}
-                    className="text-lg text-amber-700 hover:text-amber-900"
+                    className="-mx-1 rounded px-1 py-0.5 text-xs font-medium text-amber-700 hover:text-amber-900 hover:bg-amber-100 active:bg-amber-200 focus:outline-none focus:ring-2 focus:ring-amber-300"
                     aria-label="Edit"
                   >
-                    ✎
+                    Edit
                   </button>
+                  <span className="text-xs text-amber-400" aria-hidden="true">·</span>
                   <button
                     type="button"
                     onClick={() => handleDelete(entry.id)}
-                    className="text-lg text-red-400 hover:text-red-600"
+                    className="-mx-1 rounded px-1 py-0.5 text-xs font-medium text-red-500 hover:text-red-700 hover:bg-red-50 active:bg-red-100 focus:outline-none focus:ring-2 focus:ring-red-200"
                     aria-label="Delete"
                   >
-                    ×
+                    Delete
                   </button>
                 </div>
               </div>

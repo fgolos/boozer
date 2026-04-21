@@ -55,6 +55,8 @@ export default async function DashboardPage({
 
         <WishlistPanel entries={wishlist ?? []} />
 
+        <GeoStoreLink />
+
         <Suspense>
           <SearchResults />
         </Suspense>
@@ -97,7 +99,6 @@ export default async function DashboardPage({
           </section>
         )}
 
-        <GeoStoreLink />
       </main>
 
       <BottomNav />
