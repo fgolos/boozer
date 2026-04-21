@@ -53,6 +53,8 @@ export default function EditPurchaseForm({ purchase }: Props) {
     e.preventDefault()
     if (!store) { setError('Store is required.'); return }
     if (!itemName.trim()) { setError('Item is required.'); return }
+    if (!quantity.trim()) { setError('Quantity is required.'); return }
+    if (!date.trim()) { setError('Date is required.'); return }
     if (!price.trim()) { setError('Price is required.'); return }
     if (isNaN(Number(price))) { setError('Price must be a valid number.'); return }
     if (!selectedItem && !newItemCategory.trim()) {
@@ -96,7 +98,7 @@ export default function EditPurchaseForm({ purchase }: Props) {
   return (
     <form onSubmit={handleSave} noValidate className="max-w-lg mx-auto px-4 pt-4 pb-8 space-y-5">
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">Store</label>
+        <label className="block text-sm font-medium text-gray-700 mb-1">Store *</label>
         <StoreSelector value={store} onChange={setStore} />
       </div>
 
@@ -123,7 +125,7 @@ export default function EditPurchaseForm({ purchase }: Props) {
 
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Price (€)</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Price (€) *</label>
           <input
             type="number"
             value={price}
@@ -144,7 +146,7 @@ export default function EditPurchaseForm({ purchase }: Props) {
           />
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Quantity</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Quantity *</label>
           <input
             type="number"
             value={quantity}
@@ -154,7 +156,7 @@ export default function EditPurchaseForm({ purchase }: Props) {
           />
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Date <span className="font-normal">(optional)</span></label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Date *</label>
           <input
             type="date"
             value={date}
@@ -168,7 +170,7 @@ export default function EditPurchaseForm({ purchase }: Props) {
             type="text"
             value={fxCurrency}
             onChange={(e) => setFxCurrency(e.target.value.toUpperCase())}
-            placeholder="e.g. USD (optional)"
+            placeholder="e.g. USD"
             maxLength={10}
             className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
@@ -179,7 +181,7 @@ export default function EditPurchaseForm({ purchase }: Props) {
             type="number"
             value={fxPrice}
             onChange={(e) => setFxPrice(e.target.value)}
-            placeholder="Price in FX currency (optional)"
+            placeholder="0.00"
             step="0.01"
             min="0"
             className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -213,7 +215,7 @@ export default function EditPurchaseForm({ purchase }: Props) {
           type="text"
           value={legacyName}
           onChange={(e) => setLegacyName(e.target.value)}
-          placeholder="Optional legacy display name"
+          placeholder="Legacy display name"
           className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
         />
       </div>

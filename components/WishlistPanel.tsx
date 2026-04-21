@@ -92,7 +92,7 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
               type="text"
               value={newNotes}
               onChange={(e) => setNewNotes(e.target.value)}
-              placeholder="Notes (optional)"
+              placeholder="Add notes"
               className="flex-1 border border-amber-200 bg-white rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
             />
             <button
@@ -129,7 +129,7 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
                   type="text"
                   value={editNotes}
                   onChange={(e) => setEditNotes(e.target.value)}
-                  placeholder="Notes (optional)"
+                  placeholder="Add notes"
                   className="w-full text-xs border border-amber-200 rounded px-2 py-1 focus:outline-none focus:ring-2 focus:ring-amber-400 text-gray-600"
                 />
                 <div className="flex gap-2">
@@ -201,7 +201,7 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
             type="text"
             value={newNotes}
             onChange={(e) => setNewNotes(e.target.value)}
-            placeholder="Notes (optional)"
+            placeholder="Add notes"
             className="flex-1 border border-amber-200 bg-white rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
           />
           <button

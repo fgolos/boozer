@@ -88,6 +88,8 @@ export default function NewPurchaseForm() {
     e.preventDefault()
     if (!store) { setError('Store is required.'); return }
     if (!itemName.trim()) { setError('Item is required.'); return }
+    if (!quantity.trim()) { setError('Quantity is required.'); return }
+    if (!date.trim()) { setError('Date is required.'); return }
     if (!price.trim()) { setError('Price is required.'); return }
     if (isNaN(Number(price))) { setError('Price must be a valid number.'); return }
     if (!selectedItem && !newItemCategory.trim()) {
@@ -131,7 +133,7 @@ export default function NewPurchaseForm() {
       setSavedWishlistId(fromWishlist)
       setSavedWishlistText(preName || selectedItem?.name || itemName || '')
     } else {
-      router.push('/')
+      router.push('/purchases')
     }
   }
 
@@ -147,9 +149,9 @@ export default function NewPurchaseForm() {
         />
         <button
           className="mt-20 w-full py-3 bg-indigo-600 text-white rounded-xl font-semibold text-sm"
-          onClick={() => router.push('/')}
+          onClick={() => router.push('/purchases')}
         >
-          Back to home
+          Back to purchases
         </button>
       </div>
     )
@@ -208,7 +210,7 @@ export default function NewPurchaseForm() {
           />
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Quantity</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Quantity *</label>
           <input
             type="number"
             value={quantity}
@@ -218,34 +220,11 @@ export default function NewPurchaseForm() {
           />
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Date <span className="font-normal">(optional)</span></label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Date *</label>
           <input
             type="date"
             value={date}
             onChange={(e) => setDate(e.target.value)}
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-          />
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">FX Currency <span className="font-normal">(optional)</span></label>
-          <input
-            type="text"
-            value={fxCurrency}
-            onChange={(e) => setFxCurrency(e.target.value.toUpperCase())}
-            placeholder="e.g. USD (optional)"
-            maxLength={10}
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-          />
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">FX Price <span className="font-normal">(optional)</span></label>
-          <input
-            type="number"
-            value={fxPrice}
-            onChange={(e) => setFxPrice(e.target.value)}
-            placeholder="Price in FX currency (optional)"
-            step="0.01"
-            min="0"
             className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
         </div>
@@ -257,7 +236,7 @@ export default function NewPurchaseForm() {
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           rows={2}
-          placeholder="Notes (optional)"
+          placeholder="Add notes"
           className="block w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
         />
       </div>
@@ -268,9 +247,35 @@ export default function NewPurchaseForm() {
           type="url"
           value={productUrl}
           onChange={(e) => setProductUrl(e.target.value)}
-          placeholder="https://…"
+          placeholder="https://example.com"
           className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
         />
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">FX Currency <span className="font-normal">(optional)</span></label>
+          <input
+            type="text"
+            value={fxCurrency}
+            onChange={(e) => setFxCurrency(e.target.value.toUpperCase())}
+            placeholder="e.g. USD"
+            maxLength={10}
+            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">FX Price <span className="font-normal">(optional)</span></label>
+          <input
+            type="number"
+            value={fxPrice}
+            onChange={(e) => setFxPrice(e.target.value)}
+            placeholder="0.00"
+            step="0.01"
+            min="0"
+            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+        </div>
       </div>
 
       {error && (
