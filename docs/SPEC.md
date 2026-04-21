@@ -1,4 +1,4 @@
-# Boozer - Product and Technical Specification (v1.2)
+# Boozer - Product and Technical Specification (v1.3)
 
 ## 1. Overview
 
@@ -18,10 +18,12 @@ This spec reflects the current app behavior and schema in production code.
 Major characteristics:
 - Purchases are item-centric: `item_id` is mandatory in DB.
 - `legacy_name` exists as an optional compatibility/display field.
+- Item category is required in the database and enforced as non-empty.
+- Category suggestions are served by a dedicated DB function: `search_item_categories(text, integer)`.
 - Purchase cards are context-aware (`default`, `store`, `item`).
 - Error display is standardized via a shared red alert component.
 - Page titles are standardized via route metadata and a root title template.
-- Selector placeholders are standardized as "Search or create ...".
+- Route construction is centralized in `lib/routes.ts`.
 
 ## 3. Architecture
 
@@ -66,7 +68,7 @@ create table public.items (
   user_id           uuid not null references public.profiles(id) on delete cascade,
   name              text not null,
   default_volume_ml integer,
-  category          text,
+  category          text not null check (btrim(category) <> ''),
   created_at        timestamptz not null default now(),
   updated_at        timestamptz not null default now()
 );
@@ -107,10 +109,16 @@ Indexes in use:
 - `stores_user_name_idx`
 - `items_user_name_idx`
 
+Functions in use:
+- `handle_new_user()` trigger helper for profile bootstrap
+- `set_updated_at()` trigger helper
+- `search_item_categories(p_query text, p_limit integer default 10)` for category type-ahead
+
 Implications:
 - A purchase cannot exist without an item.
 - Deleting a referenced item/store is blocked by FK restrictions.
 - `legacy_name` is optional and primarily backward-compatibility metadata.
+- Categories are not nullable at the database layer.
 
 ## 5. Routes and Page Titles
 
@@ -119,13 +127,15 @@ Root metadata title template:
 
 Route metadata currently implemented:
 - `/` -> Dashboard
-- `/login` -> Sign In
+- `/login` -> Sign In to Boozer (UI heading; route has no explicit metadata export)
 - `/purchases` -> Purchase History
 - `/purchases/new` -> Add Purchase
 - `/purchases/[id]/edit` -> Edit Purchase Details
 - `/stores` -> Store Directory
+- `/stores/new` -> Add Store
 - `/stores/[id]` -> Store Details
 - `/items` -> Item Catalog
+- `/items/new` -> Add Item
 - `/items/[id]` -> Item Details
 
 ## 6. Core UX Patterns
@@ -161,8 +171,15 @@ Display-name resolution:
 ### 6.4 Input copy consistency
 
 Type-ahead/select inputs use aligned action-language placeholders:
-- Store selector: "Search or create store..."
+- Store selector: "Search or add store..."
 - Item selector: "Search or create item..."
+
+### 6.5 Header and navigation behavior
+
+- `PageHeader` always shows brand, centered title, and sign-out action on authenticated pages.
+- Custom back links are not rendered; mobile/desktop browser back behavior is used instead.
+- The bottom navigation FAB is route-aware but not geo-aware.
+- Default FAB destination is `/purchases/new`; field prefill is resolved by the destination form.
 
 ## 7. Purchase Flows
 
@@ -178,6 +195,9 @@ Form fields:
 - Product URL
 
 Behavior:
+- If `store_id` is present in the URL, that store is loaded and selected.
+- If `item_id` is present in the URL, that item is loaded and selected.
+- If no `store_id` is present, the form can auto-select the nearest nearby store via geolocation, including on direct deep links.
 - Selecting an existing item sets `item_id` and may prefill default volume.
 - If no existing item is selected, submit auto-creates item using entered name.
 - New item auto-creation uses `new_item_name` (+ default volume, optional category in action contract).
@@ -207,6 +227,7 @@ Results:
 - Deduplicated merge of query branches.
 - Sorted by `purchased_at` descending.
 - Section includes count badge.
+- Dashboard section order is: Wishlist -> Nearby Stores -> Search purchases -> Recent purchases.
 
 ### 8.2 Store detail search (`/stores/[id]`)
 
@@ -230,10 +251,16 @@ Cards render in `item` context.
 
 ### 9.1 Item detail enhancements
 
-- Category editor on item detail supports type-ahead suggestions from existing categories.
-- Users can pick suggested category or save a new free-form category.
+- Item detail editing is inline on `/items/[id]` via shared `ItemForm`.
+- Category entry supports type-ahead suggestions from existing categories via `CategoryTypeaheadInput`.
+- Users can pick a suggested category or enter a new free-form category.
 
-### 9.2 Safe deletion behavior
+### 9.2 Store detail enhancements
+
+- Store detail editing is inline on `/stores/[id]` via shared `StoreForm`.
+- Store selector/search UI ranks stores by distance when browser location is available.
+
+### 9.3 Safe deletion behavior
 
 Store deletion:
 - Server action checks purchase count before delete.
@@ -244,6 +271,7 @@ Item deletion:
 
 UI:
 - Delete errors shown via compact `ErrorAlert` in detail headers.
+- Store and item delete actions require explicit `window.confirm(...)` acknowledgement in the detail headers.
 
 ## 10. Geolocation and Add-button Context
 
@@ -251,18 +279,23 @@ Bottom navigation is persistent on authenticated pages.
 
 Add button context priority:
 1. Store page context (`/stores/[id]`) -> prefill that store.
-2. Item page context (`/items/[id]`) -> prefill that item and item name.
-3. Geo-detected nearby store (if available).
-4. No prefill.
+2. Item page context (`/items/[id]`) -> prefill that item.
+3. Store list context (`/stores`) -> go to `/stores/new`.
+4. Item list context (`/items`) -> go to `/items/new`.
+5. Any other page -> go to `/purchases/new` with no URL prefill.
 
 Geolocation:
 - Optional convenience only.
 - App remains fully usable without location match.
+- Nearby-store prefill is resolved in `NewPurchaseForm`, not in `BottomNav`.
 
 ## 11. Wishlist
 
 - Wishlist is surfaced on dashboard via `WishlistPanel`.
-- Entry tap can feed search/query flow.
+- Entry tap deep-links into purchase creation using `name` + `from_wishlist` query params.
+- Dashboard rows support inline edit mode for wishlist text/notes.
+- Dashboard rows expose secondary text actions: `Edit · Delete`.
+- Deleting a wishlist row from the dashboard requires confirmation.
 - Purchase creation supports `from_wishlist` parameter and post-save removal prompt.
 - Wishlist CRUD actions live in `lib/actions/wishlist.ts`.
 
@@ -350,6 +383,7 @@ components/
   ...
 
 lib/
+  routes.ts
   actions/
   context/GeoContext.tsx
   geo.ts
@@ -386,7 +420,16 @@ UI consistency:
 - [ ] Count badges are inline and circular by default.
 - [ ] Purchase cards follow context-aware layout behavior.
 - [ ] Error messages use shared `ErrorAlert`.
-- [ ] Selector placeholders use aligned "Search or create ..." phrasing.
+- [ ] Selector placeholders match implemented copy (`Search or add store...`, `Search or create item...`).
+
+Navigation and routing:
+- [ ] `lib/routes.ts` remains the primary source of truth for route strings and builders.
+- [ ] Dashboard order remains Wishlist -> Nearby Stores -> Search -> Recent purchases.
+- [ ] FAB route behavior matches current page context and defers nearby-store prefill to the purchase form.
+
+Wishlist:
+- [ ] Wishlist rows support inline edit and confirmed delete on the dashboard.
+- [ ] Wishlist deep links open purchase creation, not dashboard search.
 
 Deletion safeguards:
 - [ ] Store/item deletion blocked with clear count-based messaging when referenced.
