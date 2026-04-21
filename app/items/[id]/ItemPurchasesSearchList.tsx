@@ -11,13 +11,11 @@ import type { Purchase } from '@/lib/types'
 
 type Props = {
   itemId: string
-  itemName: string
   initialPurchases: Purchase[]
 }
 
 export default function ItemPurchasesSearchList({
   itemId,
-  itemName,
   initialPurchases,
 }: Props) {
   const searchParams = useSearchParams()
@@ -93,7 +91,7 @@ export default function ItemPurchasesSearchList({
           countVariant="badge"
           action={(
             <Link
-              href={`/purchases/new?item_id=${itemId}&name=${encodeURIComponent(itemName)}`}
+              href={`/purchases/new?item_id=${itemId}`}
               className="text-xs text-indigo-600 hover:underline"
             >
               Add purchase

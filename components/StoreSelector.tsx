@@ -139,6 +139,13 @@ export default function StoreSelector({ value, onChange, onNewName, placeholder 
   // Notify parent of pending new-store name whenever query doesn't match an existing store
   useEffect(() => {
     if (!onNewName) return
+
+    // A selected value is always an existing store; never report it as a new pending name.
+    if (value) {
+      onNewName(null)
+      return
+    }
+
     const trimmed = query.trim()
     const isExact = results.some(({ store }) => store.name.toLowerCase() === trimmed.toLowerCase())
     if (trimmed && !isExact) {
@@ -146,7 +153,7 @@ export default function StoreSelector({ value, onChange, onNewName, placeholder 
     } else {
       onNewName(null)
     }
-  }, [query, results, onNewName])
+  }, [query, results, onNewName, value])
 
   const handleSelect = (store: Store) => {
     onChange(store)

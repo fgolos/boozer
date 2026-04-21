@@ -10,11 +10,14 @@ import PurchaseNameInput from '@/components/PurchaseNameInput'
 import CategoryTypeaheadInput from '@/components/CategoryTypeaheadInput'
 import WishlistRemovePrompt from '@/components/WishlistRemovePrompt'
 import type { Store, Item } from '@/lib/types'
+import { useGeo } from '@/lib/context/GeoContext'
+import { GEO_THRESHOLD_METRES, haversineDistance } from '@/lib/geo'
 
 export default function NewPurchaseForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const supabase = createClient()
+  const { nearbyStore, setNearbyStore } = useGeo()
 
   const preStoreId = searchParams.get('store_id')
   const preItemId = searchParams.get('item_id')
@@ -22,6 +25,7 @@ export default function NewPurchaseForm() {
   const fromWishlist = searchParams.get('from_wishlist')
 
   const [store, setStore] = useState<Store | null>(null)
+  const [useNearbyStorePrefill, setUseNearbyStorePrefill] = useState(true)
   const [pendingStoreName, setPendingStoreName] = useState<string | null>(null)
   const [newStoreCoords, setNewStoreCoords] = useState('')
   const [storeResolvingLocation, setStoreResolvingLocation] = useState(false)
@@ -42,6 +46,13 @@ export default function NewPurchaseForm() {
   const [error, setError] = useState<string | null>(null)
   const [savedWishlistId, setSavedWishlistId] = useState<string | null>(null)
   const [savedWishlistText, setSavedWishlistText] = useState<string | null>(null)
+
+  const effectiveNearbyStore =
+    useNearbyStorePrefill && !preStoreId && !store && !pendingStoreName?.trim()
+      ? nearbyStore
+      : null
+
+  const selectedStore = store ?? effectiveNearbyStore
 
   // Load pre-filled store
   useEffect(() => {
@@ -72,6 +83,50 @@ export default function NewPurchaseForm() {
       })
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preItemId])
+
+  // Direct deep links skip Dashboard's GeoLocator; resolve nearby store locally for prefill.
+  useEffect(() => {
+    if (preStoreId) return
+    if (!useNearbyStorePrefill) return
+    if (nearbyStore) return
+    if (store) return
+    if (pendingStoreName?.trim()) return
+    if (!('geolocation' in navigator)) return
+
+    let cancelled = false
+
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        const { data } = await supabase
+          .from('stores')
+          .select('*')
+          .not('geo_lat', 'is', null)
+          .not('geo_lng', 'is', null)
+
+        if (cancelled || !data?.length) return
+
+        const nearest = data
+          .map((candidate) => ({
+            store: candidate,
+            distanceMetres: haversineDistance(
+              { lat: position.coords.latitude, lng: position.coords.longitude },
+              { lat: candidate.geo_lat as number, lng: candidate.geo_lng as number }
+            ),
+          }))
+          .filter(({ distanceMetres }) => distanceMetres <= GEO_THRESHOLD_METRES)
+          .sort((a, b) => a.distanceMetres - b.distanceMetres)[0]
+
+        if (!nearest) return
+        setNearbyStore(nearest.store)
+      },
+      () => {},
+      { timeout: 5000, maximumAge: 60000 }
+    )
+
+    return () => {
+      cancelled = true
+    }
+  }, [nearbyStore, pendingStoreName, preStoreId, setNearbyStore, store, supabase, useNearbyStorePrefill])
 
   const parseCoords = (value: string): { geo_lat: number; geo_lng: number } | null => {
     const trimmed = value.trim()
@@ -127,7 +182,7 @@ export default function NewPurchaseForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!store && !pendingStoreName?.trim()) { setError('Store is required.'); return }
+    if (!selectedStore && !pendingStoreName?.trim()) { setError('Store is required.'); return }
     if (!itemName.trim()) { setError('Item is required.'); return }
     if (!quantity.trim()) { setError('Quantity is required.'); return }
     if (!date.trim()) { setError('Date is required.'); return }
@@ -139,7 +194,7 @@ export default function NewPurchaseForm() {
     }
 
     let newStoreGeo: { geo_lat: number; geo_lng: number } | null = null
-    if (!store && newStoreCoords.trim()) {
+    if (!selectedStore && newStoreCoords.trim()) {
       newStoreGeo = parseCoords(newStoreCoords)
       if (!newStoreGeo) { setError('Invalid store coordinates. Use format: lat,lng (e.g. 48.8566,2.3522)'); return }
     }
@@ -150,7 +205,7 @@ export default function NewPurchaseForm() {
     setError(null)
 
     const result = await createPurchase({
-      ...(store ? { store_id: store.id } : {
+      ...(selectedStore ? { store_id: selectedStore.id } : {
         new_store_name: pendingStoreName!.trim(),
         new_store_geo_lat: newStoreGeo?.geo_lat ?? null,
         new_store_geo_lng: newStoreGeo?.geo_lng ?? null,
@@ -213,13 +268,21 @@ export default function NewPurchaseForm() {
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">Store *</label>
         <StoreSelector
-          value={store}
-          onChange={(s) => { setStore(s); if (s) setPendingStoreName(null) }}
-          onNewName={(name) => { setPendingStoreName(name); if (!name) setNewStoreCoords('') }}
+          value={selectedStore}
+          onChange={(s) => {
+            setStore(s)
+            setUseNearbyStorePrefill(false)
+            if (s) setPendingStoreName(null)
+          }}
+          onNewName={(name) => {
+            setPendingStoreName(name)
+            if (name) setUseNearbyStorePrefill(false)
+            if (!name) setNewStoreCoords('')
+          }}
         />
       </div>
 
-      {!store && pendingStoreName ? (
+      {!selectedStore && pendingStoreName ? (
         <div>
           <div className="mb-1 flex items-center justify-between gap-2">
             <label className="block text-sm font-medium text-gray-700">Coordinates <span className="font-normal">(optional)</span></label>

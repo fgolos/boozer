@@ -43,7 +43,6 @@ export default async function ItemDetailPage({
         <Suspense>
           <ItemPurchasesSearchList
             itemId={id}
-            itemName={item.name}
             initialPurchases={purchases ?? []}
           />
         </Suspense>

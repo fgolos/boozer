@@ -2,11 +2,9 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useGeo } from '@/lib/context/GeoContext'
 
 export default function BottomNav() {
   const pathname = usePathname()
-  const { nearbyStore } = useGeo()
 
   // Determine [+] href based on current route
   let addHref = '/purchases/new'
@@ -21,8 +19,6 @@ export default function BottomNav() {
     addHref = `/purchases/new?store_id=${storeMatch[1]}`
   } else if (itemMatch) {
     addHref = `/purchases/new?item_id=${itemMatch[1]}`
-  } else if (nearbyStore) {
-    addHref = `/purchases/new?store_id=${nearbyStore.id}`
   }
 
   const navItems = [
