@@ -20,6 +20,7 @@ export default async function PurchasesPage() {
     .from('purchases')
     .select('*, store:stores(*), item:items(*)')
     .order('purchased_at', { ascending: false })
+    .order('created_at', { ascending: false })
 
   return (
     <div className="min-h-screen pb-24">

@@ -27,7 +27,8 @@ export default async function StoreDetailPage({
       .from('purchases')
       .select('*, store:stores(*), item:items(*)')
       .eq('store_id', id)
-      .order('purchased_at', { ascending: false }),
+      .order('purchased_at', { ascending: false })
+      .order('created_at', { ascending: false }),
   ])
 
   if (!store) notFound()

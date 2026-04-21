@@ -40,6 +40,7 @@ export default async function DashboardPage({
         .from('purchases')
         .select('*, store:stores(*), item:items(*)')
         .order('purchased_at', { ascending: false })
+        .order('created_at', { ascending: false })
         .limit(20),
     ])
   const purchases = recentPurchases ?? []

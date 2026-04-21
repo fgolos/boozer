@@ -91,3 +91,11 @@ export function getPurchaseDisplayName(purchase: Purchase): string {
   // Fallback if item not populated (shouldn't happen post-backfill)
   return purchase.legacy_name || '(unnamed)'
 }
+
+/** Sort by purchased_at descending, with created_at as a same-day tiebreaker. */
+export function comparePurchasesByRecency(a: Purchase, b: Purchase): number {
+  if (a.purchased_at !== b.purchased_at) {
+    return b.purchased_at.localeCompare(a.purchased_at)
+  }
+  return b.created_at.localeCompare(a.created_at)
+}

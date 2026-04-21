@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import PurchaseCard from '@/components/PurchaseCard'
 import SectionHeader from '@/components/SectionHeader'
+import { comparePurchasesByRecency } from '@/lib/types'
 import type { Purchase } from '@/lib/types'
 
 export default function SearchResults() {
@@ -34,6 +35,7 @@ export default function SearchResults() {
           .select('*, store:stores(*), item:items(*)')
           .ilike('legacy_name', `%${query}%`)
           .order('purchased_at', { ascending: false })
+          .order('created_at', { ascending: false })
           .limit(50),
         // !inner forces an inner join so PostgREST filters on item.name work correctly
         supabase
@@ -41,6 +43,7 @@ export default function SearchResults() {
           .select('*, store:stores(*), item:items!inner(*)')
           .ilike('item.name', `%${query}%`)
           .order('purchased_at', { ascending: false })
+          .order('created_at', { ascending: false })
           .limit(50),
         // !inner forces an inner join so PostgREST filters on store.name work correctly
         supabase
@@ -48,12 +51,14 @@ export default function SearchResults() {
           .select('*, store:stores!inner(*), item:items(*)')
           .ilike('store.name', `%${query}%`)
           .order('purchased_at', { ascending: false })
+          .order('created_at', { ascending: false })
           .limit(50),
         supabase
           .from('purchases')
           .select('*, store:stores(*), item:items(*)')
           .ilike('notes', `%${query}%`)
           .order('purchased_at', { ascending: false })
+          .order('created_at', { ascending: false })
           .limit(50),
         // !inner forces an inner join so PostgREST filters on item.category work correctly
         supabase
@@ -61,6 +66,7 @@ export default function SearchResults() {
           .select('*, store:stores(*), item:items!inner(*)')
           .ilike('item.category', `%${query}%`)
           .order('purchased_at', { ascending: false })
+          .order('created_at', { ascending: false })
           .limit(50),
       ])
       const seen = new Set<string>()
@@ -77,7 +83,7 @@ export default function SearchResults() {
           merged.push(p)
         }
       }
-      merged.sort((a, b) => b.purchased_at.localeCompare(a.purchased_at))
+      merged.sort(comparePurchasesByRecency)
       setResults(merged.slice(0, 50))
       setLoading(false)
     }, 300)

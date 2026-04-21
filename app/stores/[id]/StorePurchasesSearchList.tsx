@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import PurchaseCard from '@/components/PurchaseCard'
 import SectionHeader from '@/components/SectionHeader'
+import { comparePurchasesByRecency } from '@/lib/types'
 import type { Purchase } from '@/lib/types'
 
 type Props = {
@@ -50,6 +51,7 @@ export default function StorePurchasesSearchList({
           .eq('store_id', storeId)
           .ilike('legacy_name', `%${query}%`)
           .order('purchased_at', { ascending: false })
+          .order('created_at', { ascending: false })
           .limit(50),
         // !inner forces an inner join so PostgREST filters on item.name work correctly
         supabase
@@ -58,6 +60,7 @@ export default function StorePurchasesSearchList({
           .eq('store_id', storeId)
           .ilike('item.name', `%${query}%`)
           .order('purchased_at', { ascending: false })
+          .order('created_at', { ascending: false })
           .limit(50),
         supabase
           .from('purchases')
@@ -65,6 +68,7 @@ export default function StorePurchasesSearchList({
           .eq('store_id', storeId)
           .ilike('notes', `%${query}%`)
           .order('purchased_at', { ascending: false })
+          .order('created_at', { ascending: false })
           .limit(50),
         // !inner forces an inner join so PostgREST filters on item.category work correctly
         supabase
@@ -73,6 +77,7 @@ export default function StorePurchasesSearchList({
           .eq('store_id', storeId)
           .ilike('item.category', `%${query}%`)
           .order('purchased_at', { ascending: false })
+          .order('created_at', { ascending: false })
           .limit(50),
       ])
 
@@ -90,7 +95,7 @@ export default function StorePurchasesSearchList({
         }
       }
 
-      merged.sort((a, b) => b.purchased_at.localeCompare(a.purchased_at))
+      merged.sort(comparePurchasesByRecency)
       setResults(merged.slice(0, 50))
       setLoading(false)
     }, 300)

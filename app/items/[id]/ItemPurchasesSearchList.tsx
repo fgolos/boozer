@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import PurchaseCard from '@/components/PurchaseCard'
 import SectionHeader from '@/components/SectionHeader'
+import { comparePurchasesByRecency } from '@/lib/types'
 import type { Purchase } from '@/lib/types'
 
 type Props = {
@@ -50,6 +51,7 @@ export default function ItemPurchasesSearchList({
           .eq('item_id', itemId)
           .ilike('store.name', `%${query}%`)
           .order('purchased_at', { ascending: false })
+          .order('created_at', { ascending: false })
           .limit(50),
         supabase
           .from('purchases')
@@ -57,6 +59,7 @@ export default function ItemPurchasesSearchList({
           .eq('item_id', itemId)
           .ilike('notes', `%${query}%`)
           .order('purchased_at', { ascending: false })
+          .order('created_at', { ascending: false })
           .limit(50),
       ])
 
@@ -69,7 +72,7 @@ export default function ItemPurchasesSearchList({
         }
       }
 
-      merged.sort((a, b) => b.purchased_at.localeCompare(a.purchased_at))
+      merged.sort(comparePurchasesByRecency)
       setResults(merged.slice(0, 50))
       setLoading(false)
     }, 300)
