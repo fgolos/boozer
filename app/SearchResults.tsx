@@ -15,9 +15,28 @@ export default function SearchResults() {
   const router = useRouter()
   const q = searchParams.get('q') ?? ''
   const deferredQuery = useDeferredValue(q)
+  const [inputValue, setInputValue] = useState('')
   const [results, setResults] = useState<Purchase[]>([])
   const [loading, setLoading] = useState(false)
   const supabase = createClient()
+
+  // Sync URL param to local state (for browser back/forward and external changes)
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setInputValue(q)
+  }, [q])
+
+  // Debounce URL updates based on input value (don't update URL on every keystroke)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (inputValue) {
+        router.replace(route.homeWithQuery(inputValue), { scroll: false })
+      } else {
+        router.replace(ROUTES.home, { scroll: false })
+      }
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [inputValue, router])
 
   useEffect(() => {
     const timer = setTimeout(async () => {
@@ -92,11 +111,7 @@ export default function SearchResults() {
   }, [deferredQuery])
 
   const handleChange = (val: string) => {
-    if (val) {
-      router.replace(route.homeWithQuery(val), { scroll: false })
-    } else {
-      router.replace(ROUTES.home, { scroll: false })
-    }
+    setInputValue(val)
   }
 
   return (
@@ -104,7 +119,7 @@ export default function SearchResults() {
       <div className="relative">
         <input
           type="search"
-          value={q}
+          value={inputValue}
           onChange={(e) => handleChange(e.target.value)}
           placeholder="Search purchases by item name, item category, store, or notes…"
           className="w-full border border-gray-300 rounded-xl px-4 py-3 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white shadow-sm"
