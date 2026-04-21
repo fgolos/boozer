@@ -51,10 +51,12 @@ export default function EditPurchaseForm({ purchase }: Props) {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!store) { setError('Please select a store.'); return }
-    if (!itemName.trim()) { setError('Please select or enter an item.'); return }
+    if (!store) { setError('Store is required.'); return }
+    if (!itemName.trim()) { setError('Item is required.'); return }
+    if (!price.trim()) { setError('Price is required.'); return }
+    if (isNaN(Number(price))) { setError('Price must be a valid number.'); return }
     if (!selectedItem && !newItemCategory.trim()) {
-      setError('Please enter category for the new item.');
+      setError('Category is required for new items.');
       return
     }
     setSaving(true)
@@ -92,7 +94,7 @@ export default function EditPurchaseForm({ purchase }: Props) {
   }
 
   return (
-    <form onSubmit={handleSave} className="max-w-lg mx-auto px-4 pt-4 pb-8 space-y-5">
+    <form onSubmit={handleSave} noValidate className="max-w-lg mx-auto px-4 pt-4 pb-8 space-y-5">
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">Store</label>
         <StoreSelector value={store} onChange={setStore} />
@@ -128,7 +130,6 @@ export default function EditPurchaseForm({ purchase }: Props) {
             onChange={(e) => setPrice(e.target.value)}
             step="0.01"
             min="0"
-            required
             className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
         </div>

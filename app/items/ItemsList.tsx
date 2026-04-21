@@ -35,7 +35,10 @@ export default function ItemsList({ items: initialItems }: Props) {
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!newName.trim()) return
+    if (!newName.trim()) {
+      setError('Item name is required.')
+      return
+    }
     if (!newCategory.trim()) {
       setError('Category is required.')
       return
@@ -58,7 +61,7 @@ export default function ItemsList({ items: initialItems }: Props) {
   return (
     <div className="max-w-lg mx-auto px-4 pt-4 pb-8">
       <div className="mb-5 rounded-2xl border border-indigo-100 bg-indigo-50/70 p-3">
-        <form onSubmit={handleAdd} className="space-y-2">
+        <form onSubmit={handleAdd} noValidate className="space-y-2">
           <div className="flex gap-2">
             <input
               type="text"
