@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import type { Purchase } from '@/lib/types'
-import { computePricePerLiter, formatPricePerLiter, formatPrice, formatDate, getPurchaseDisplayName } from '@/lib/types'
+import { computePricePerLiter, formatPricePerLiter, formatPrice, formatDate, getPurchaseDisplayName, getHostname } from '@/lib/types'
 import { route } from '@/lib/routes'
 
 type Props = {
@@ -10,6 +10,7 @@ type Props = {
 
 export default function PurchaseCard({ purchase, context = 'default' }: Props) {
   const ppl = computePricePerLiter(purchase.unit_price_eur, purchase.unit_volume_ml)
+  const hostname = getHostname(purchase.product_url)
   const itemCategory = purchase.item?.category ?? null
   const showCategory = context !== 'item' && !!itemCategory
   const showStore = context !== 'store'
@@ -50,6 +51,19 @@ export default function PurchaseCard({ purchase, context = 'default' }: Props) {
         )}
         <span>·</span>
         <span>{formatDate(purchase.purchased_at)}</span>
+        {hostname ? (
+          <>
+            <span>·</span>
+            <a
+              href={purchase.product_url!}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-indigo-500 hover:underline"
+            >
+              {hostname}
+            </a>
+          </>
+        ) : null}
       </div>
 
       <div className="text-xs text-gray-500 mt-1 flex items-center gap-1.5 flex-wrap">

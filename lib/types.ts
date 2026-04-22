@@ -71,6 +71,15 @@ export function formatPrice(price: string | number): string {
   return `€${Number(price).toFixed(2)}`
 }
 
+export function getHostname(url: string | null): string | null {
+  if (!url) return null
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return null
+  }
+}
+
 export function formatDate(date: string): string {
   return new Date(date + 'T00:00:00').toLocaleDateString('en-IE', {
     day: 'numeric',
