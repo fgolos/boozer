@@ -8,14 +8,12 @@ import type { ActionResult, Item } from '@/lib/types'
 type ItemFormValues = {
   name: string
   category: string
-  default_volume_ml: number | null
 }
 
 type Props = {
   initialValues?: {
     name?: string
     category?: string
-    default_volume_ml?: number | null
   }
   submitLabel: string
   submittingLabel: string
@@ -39,9 +37,6 @@ export default function ItemForm({
 }: Props) {
   const [name, setName] = useState(initialValues?.name ?? '')
   const [category, setCategory] = useState(initialValues?.category ?? '')
-  const [defaultVolume, setDefaultVolume] = useState(
-    initialValues?.default_volume_ml != null ? String(initialValues.default_volume_ml) : ''
-  )
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -58,22 +53,11 @@ export default function ItemForm({
       return
     }
 
-    let parsedVolume: number | null = null
-    if (defaultVolume.trim()) {
-      const parsed = Number(defaultVolume)
-      if (!Number.isFinite(parsed) || parsed <= 0 || !Number.isInteger(parsed)) {
-        setError('Default volume must be a whole number greater than 0.')
-        return
-      }
-      parsedVolume = parsed
-    }
-
     setSaving(true)
     setError(null)
     const result = await onSubmit({
       name: name.trim(),
       category: category.trim(),
-      default_volume_ml: parsedVolume,
     })
     setSaving(false)
 
@@ -104,19 +88,6 @@ export default function ItemForm({
           value={category}
           onChange={setCategory}
           placeholder="e.g. Whiskey, Wine, Beer"
-        />
-      </div>
-
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">Default volume (mL) <span className="font-normal">(optional)</span></label>
-        <input
-          type="number"
-          min="1"
-          step="1"
-          value={defaultVolume}
-          onChange={(e) => setDefaultVolume(e.target.value)}
-          placeholder="e.g. 700"
-          className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
         />
       </div>
 

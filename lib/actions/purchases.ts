@@ -24,7 +24,6 @@ type CreatePurchaseInput = {
   // Inline item creation
   new_item_name?: string | null
   new_item_category?: string
-  new_item_default_volume_ml?: number | null
 }
 
 export async function createPurchase(
@@ -71,7 +70,6 @@ export async function createPurchase(
         user_id: user.id,
         name: input.new_item_name,
         category: normalizedCategory,
-        default_volume_ml: input.new_item_default_volume_ml ?? null,
       })
       .select()
       .single()
@@ -128,7 +126,6 @@ type UpdatePurchaseInput = Partial<
   new_store_geo_lng?: number | null
   new_item_name?: string | null
   new_item_category?: string
-  new_item_default_volume_ml?: number | null
 }
 
 export async function updatePurchase(
@@ -179,7 +176,6 @@ export async function updatePurchase(
         user_id: user.id,
         name: payload.new_item_name,
         category: normalizedCategory,
-        default_volume_ml: payload.new_item_default_volume_ml ?? null,
       })
       .select()
       .single()
@@ -190,7 +186,6 @@ export async function updatePurchase(
 
   delete payload.new_item_name
   delete payload.new_item_category
-  delete payload.new_item_default_volume_ml
 
   payload.item_id = item_id
 

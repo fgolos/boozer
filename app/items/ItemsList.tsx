@@ -72,9 +72,6 @@ export default function ItemsList({ items: initialItems }: Props) {
                     </div>
                     <span className="text-xs text-gray-500 shrink-0 text-right">{item.category}</span>
                   </div>
-                  {item.default_volume_ml != null ? (
-                    <p className="text-xs text-gray-400">{item.default_volume_ml} mL</p>
-                  ) : null}
                 </Link>
               </li>
             ))}

@@ -12,7 +12,7 @@ export default function NewItemForm() {
     <ItemForm
       submitLabel="Create"
       submittingLabel="Creating…"
-      onSubmit={(values) => createItem(values.name, values.category, values.default_volume_ml)}
+      onSubmit={(values) => createItem(values.name, values.category)}
       onSuccess={() => {
         router.push(ROUTES.items)
       }}

@@ -5,10 +5,14 @@ import { createClient } from '@/lib/supabase/server'
 import type { ActionResult, Item } from '@/lib/types'
 import { ROUTES, route } from '@/lib/routes'
 
+type ItemVolumeHistory = {
+  recommendedVolume: number | null
+  previousVolumes: number[]
+}
+
 export async function createItem(
   name: string,
-  category: string,
-  default_volume_ml?: number | null
+  category: string
 ): Promise<ActionResult<Item>> {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -25,7 +29,6 @@ export async function createItem(
       user_id: user.id,
       name,
       category: normalizedCategory,
-      default_volume_ml: default_volume_ml ?? null,
     })
     .select()
     .single()
@@ -38,7 +41,7 @@ export async function createItem(
 
 export async function updateItem(
   id: string,
-  updates: Partial<Pick<Item, 'name' | 'category' | 'default_volume_ml'>>
+  updates: Partial<Pick<Item, 'name' | 'category'>>
 ): Promise<ActionResult<Item>> {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -65,6 +68,39 @@ export async function updateItem(
   revalidatePath(route.itemDetail(id))
   revalidatePath(ROUTES.home)
   return { success: true, data }
+}
+
+export async function getItemVolumeHistory(
+  itemId: string
+): Promise<ActionResult<ItemVolumeHistory>> {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { success: false, error: 'Not authenticated' }
+
+  const { data, error } = await supabase
+    .from('purchases')
+    .select('unit_volume_ml')
+    .eq('user_id', user.id)
+    .eq('item_id', itemId)
+    .not('unit_volume_ml', 'is', null)
+
+  if (error) return { success: false, error: error.message }
+
+  const previousVolumes = Array.from(
+    new Set(
+      (data ?? [])
+        .map((row) => row.unit_volume_ml)
+        .filter((value): value is number => value != null && Number.isInteger(value) && value > 0)
+    )
+  ).sort((a, b) => a - b)
+
+  return {
+    success: true,
+    data: {
+      recommendedVolume: previousVolumes.length === 1 ? previousVolumes[0] : null,
+      previousVolumes,
+    },
+  }
 }
 
 export async function deleteItem(id: string): Promise<ActionResult> {

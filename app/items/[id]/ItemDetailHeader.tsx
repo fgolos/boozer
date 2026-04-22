@@ -37,7 +37,6 @@ export default function ItemDetailHeader({ item: initialItem }: Props) {
         initialValues={{
           name: item.name,
           category: item.category,
-          default_volume_ml: item.default_volume_ml,
         }}
         submitLabel="Save changes"
         submittingLabel="Saving…"
@@ -45,7 +44,6 @@ export default function ItemDetailHeader({ item: initialItem }: Props) {
           const result = await updateItem(item.id, {
             name: values.name,
             category: values.category,
-            default_volume_ml: values.default_volume_ml,
           })
           if (result.success) setItem(result.data)
           return result

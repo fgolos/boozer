@@ -73,9 +73,6 @@ export default function EditPurchaseForm({ purchase }: Props) {
     setSelectedItem(item)
     setItemName(item.name)
     setNewItemCategory(item.category)
-    if (item.default_volume_ml) {
-      setVolume(String(item.default_volume_ml))
-    }
   }
 
   const handleItemNameChange = (value: string) => {
@@ -132,7 +129,6 @@ export default function EditPurchaseForm({ purchase }: Props) {
         ? {
             new_item_name: itemName.trim(),
             new_item_category: newItemCategory.trim(),
-            new_item_default_volume_ml: volume ? parseInt(volume) : null,
           }
         : {}),
     })

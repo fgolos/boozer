@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { createPurchase } from '@/lib/actions/purchases'
+import { getItemVolumeHistory } from '@/lib/actions/items'
 import ErrorAlert from '@/components/ErrorAlert'
 import StoreSelector from '@/components/StoreSelector'
 import PurchaseNameInput from '@/components/PurchaseNameInput'
@@ -36,6 +37,9 @@ export default function NewPurchaseForm() {
   const [newItemCategory, setNewItemCategory] = useState('')
   const [price, setPrice] = useState('')
   const [volume, setVolume] = useState('')
+  const [volumeOptions, setVolumeOptions] = useState<number[]>([])
+  const [volumeOptionsLoading, setVolumeOptionsLoading] = useState(false)
+  const [showVolumeSuggestions, setShowVolumeSuggestions] = useState(false)
   const [quantity, setQuantity] = useState('1')
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10))
   const [notes, setNotes] = useState('')
@@ -79,7 +83,6 @@ export default function NewPurchaseForm() {
         if (data) {
           setSelectedItem(data)
           setItemName(data.name)
-          if (data.default_volume_ml) setVolume(String(data.default_volume_ml))
         }
       })
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -165,7 +168,6 @@ export default function NewPurchaseForm() {
     setSelectedItem(item)
     setItemName(item.name)
     setNewItemCategory(item.category)
-    if (item.default_volume_ml) setVolume(String(item.default_volume_ml))
   }
 
   const handleItemNameChange = (value: string) => {
@@ -173,13 +175,66 @@ export default function NewPurchaseForm() {
     if (selectedItem && value.trim().toLowerCase() !== selectedItem.name.toLowerCase()) {
       setSelectedItem(null)
       setNewItemCategory('')
+      setVolumeOptions([])
+      setVolume('')
+      setShowVolumeSuggestions(false)
     }
   }
+
+  useEffect(() => {
+    let cancelled = false
+
+    const loadVolumeHistory = async () => {
+      if (!selectedItem?.id) {
+        setVolumeOptions([])
+        setShowVolumeSuggestions(false)
+        return
+      }
+
+      setVolumeOptionsLoading(true)
+      const result = await getItemVolumeHistory(selectedItem.id)
+      if (cancelled) return
+
+      setVolumeOptionsLoading(false)
+      if (!result.success) {
+        setVolumeOptions([])
+        setShowVolumeSuggestions(false)
+        return
+      }
+
+      const { recommendedVolume, previousVolumes } = result.data
+      if (recommendedVolume != null) {
+        setVolume(String(recommendedVolume))
+        setVolumeOptions([])
+        setShowVolumeSuggestions(false)
+        return
+      }
+
+      if (previousVolumes.length > 1) {
+        setVolume('')
+        setVolumeOptions(previousVolumes)
+        return
+      }
+
+      setVolume('')
+      setVolumeOptions([])
+      setShowVolumeSuggestions(false)
+    }
+
+    void loadVolumeHistory()
+
+    return () => {
+      cancelled = true
+    }
+  }, [selectedItem?.id])
 
   const itemStatusText = itemName.trim()
     ? (selectedItem ? (selectedItem.category || 'Existing') : 'New')
     : null
   const itemStatusTone = selectedItem ? 'muted' as const : 'new' as const
+  const filteredVolumeOptions = volumeOptions.filter((option) =>
+    String(option).includes(volume.trim())
+  )
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -224,7 +279,6 @@ export default function NewPurchaseForm() {
         ? {
             new_item_name: itemName.trim(),
             new_item_category: newItemCategory.trim(),
-            new_item_default_volume_ml: volume ? parseInt(volume) : null,
           }
         : {}),
     })
@@ -362,14 +416,57 @@ export default function NewPurchaseForm() {
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Volume (mL) <span className="font-normal">(optional)</span></label>
-          <input
-            type="number"
-            value={volume}
-            onChange={(e) => setVolume(e.target.value)}
-            placeholder="750"
-            min="0"
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-          />
+          <div className="relative">
+            <input
+              type="number"
+              value={volume}
+              onFocus={() => {
+                if (selectedItem && volumeOptions.length > 1) {
+                  setShowVolumeSuggestions(true)
+                }
+              }}
+              onBlur={() => {
+                setTimeout(() => setShowVolumeSuggestions(false), 120)
+              }}
+              onChange={(e) => {
+                setVolume(e.target.value)
+                if (selectedItem && volumeOptions.length > 1) {
+                  setShowVolumeSuggestions(true)
+                }
+              }}
+              placeholder="750"
+              min="0"
+              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+            {selectedItem && volumeOptions.length > 1 && showVolumeSuggestions ? (
+              <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg">
+                <ul className="max-h-44 overflow-y-auto py-1">
+                  {filteredVolumeOptions.length > 0 ? (
+                    filteredVolumeOptions.map((option) => (
+                      <li key={option}>
+                        <button
+                          type="button"
+                          onMouseDown={(e) => {
+                            e.preventDefault()
+                            setVolume(String(option))
+                            setShowVolumeSuggestions(false)
+                          }}
+                          className="w-full px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
+                        >
+                          {option} mL
+                        </button>
+                      </li>
+                    ))
+                  ) : (
+                    <li className="px-3 py-2 text-sm text-gray-500">No matching previous volumes</li>
+                  )}
+                </ul>
+              </div>
+            ) : null}
+          </div>
+          {volumeOptionsLoading && selectedItem ? (
+            <p className="mt-1 text-xs text-gray-500">Checking previous volumes…</p>
+          ) : null}
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Quantity *</label>

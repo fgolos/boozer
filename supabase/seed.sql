@@ -8,7 +8,7 @@
 --   ('<your-user-id>', 'SuperValu', 53.3400, -6.2700);
 
 -- Example items
--- insert into public.items (user_id, name, category, default_volume_ml) values
---   ('<your-user-id>', 'Jameson Irish Whiskey', 'Whiskey', 700),
---   ('<your-user-id>', 'Talisker 10', 'Whiskey', 700),
---   ('<your-user-id>', 'Sauvignon Blanc', 'Wine', 750);
+-- insert into public.items (user_id, name, category) values
+--   ('<your-user-id>', 'Jameson Irish Whiskey', 'Whiskey'),
+--   ('<your-user-id>', 'Talisker 10', 'Whiskey'),
+--   ('<your-user-id>', 'Sauvignon Blanc', 'Wine');
