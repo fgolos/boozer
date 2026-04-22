@@ -26,9 +26,28 @@ export default function StorePurchasesSearchList({
   const q = searchParams.get('q') ?? ''
   const hasQuery = q.trim().length > 0
   const deferredQuery = useDeferredValue(q)
+  const [inputValue, setInputValue] = useState('')
   const [results, setResults] = useState<Purchase[]>(hasQuery ? [] : initialPurchases)
   const [loading, setLoading] = useState(() => hasQuery)
   const supabase = createClient()
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setInputValue(q)
+  }, [q])
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const base = route.storeDetail(storeId)
+      if (inputValue) {
+        router.replace(route.storeDetailWithQuery(storeId, inputValue), { scroll: false })
+      } else {
+        router.replace(base, { scroll: false })
+      }
+    }, 300)
+
+    return () => clearTimeout(timer)
+  }, [inputValue, router, storeId])
 
   useEffect(() => {
     const timer = setTimeout(async () => {
@@ -101,12 +120,7 @@ export default function StorePurchasesSearchList({
   }, [deferredQuery, initialPurchases, storeId])
 
   const handleChange = (val: string) => {
-    const base = route.storeDetail(storeId)
-    if (val) {
-      router.replace(route.storeDetailWithQuery(storeId, val), { scroll: false })
-    } else {
-      router.replace(base, { scroll: false })
-    }
+    setInputValue(val)
   }
 
   const showSearch = hasQuery || initialPurchases.length > 0
@@ -117,7 +131,7 @@ export default function StorePurchasesSearchList({
         <div className="relative">
           <input
             type="search"
-            value={q}
+            value={inputValue}
             onChange={(e) => handleChange(e.target.value)}
             placeholder="Search purchases by item name, item category, or notes…"
             className="w-full border border-gray-300 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white shadow-sm"
