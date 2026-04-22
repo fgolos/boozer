@@ -14,10 +14,11 @@ export default function SearchResults() {
   const searchParams = useSearchParams()
   const router = useRouter()
   const q = searchParams.get('q') ?? ''
+  const hasQuery = q.trim().length > 0
   const deferredQuery = useDeferredValue(q)
   const [inputValue, setInputValue] = useState('')
   const [results, setResults] = useState<Purchase[]>([])
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(() => hasQuery)
   const supabase = createClient()
 
   // Sync URL param to local state (for browser back/forward and external changes)

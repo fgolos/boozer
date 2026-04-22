@@ -24,9 +24,10 @@ export default function StorePurchasesSearchList({
   const searchParams = useSearchParams()
   const router = useRouter()
   const q = searchParams.get('q') ?? ''
+  const hasQuery = q.trim().length > 0
   const deferredQuery = useDeferredValue(q)
-  const [results, setResults] = useState<Purchase[]>(q ? [] : initialPurchases)
-  const [loading, setLoading] = useState(false)
+  const [results, setResults] = useState<Purchase[]>(hasQuery ? [] : initialPurchases)
+  const [loading, setLoading] = useState(() => hasQuery)
   const supabase = createClient()
 
   useEffect(() => {

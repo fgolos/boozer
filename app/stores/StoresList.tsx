@@ -15,35 +15,72 @@ type Props = {
   stores: StoreWithCount[]
 }
 
-export default function StoresList({ stores: initialStores }: Props) {
-  const stores = initialStores
-  const [filterQuery, setFilterQuery] = useState('')
-  const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null)
-  const [locationState, setLocationState] = useState<'idle' | 'ready' | 'unavailable'>(
-    () => (typeof navigator !== 'undefined' && 'geolocation' in navigator ? 'idle' : 'unavailable')
-  )
+type GeoResolution =
+  | { state: 'ready'; coords: { lat: number; lng: number } }
+  | { state: 'unavailable' }
 
-  useEffect(() => {
-    if (!('geolocation' in navigator)) {
-      return
-    }
+let geoResolutionCache: GeoResolution | null = null
+let geoResolutionInFlight: Promise<GeoResolution> | null = null
 
+function resolveGeolocationOnce(): Promise<GeoResolution> {
+  if (geoResolutionCache) return Promise.resolve(geoResolutionCache)
+  if (geoResolutionInFlight) return geoResolutionInFlight
+
+  if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
+    geoResolutionCache = { state: 'unavailable' }
+    return Promise.resolve(geoResolutionCache)
+  }
+
+  geoResolutionInFlight = new Promise<GeoResolution>((resolve) => {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        setUserCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude })
-        setLocationState('ready')
+        const result: GeoResolution = {
+          state: 'ready',
+          coords: { lat: pos.coords.latitude, lng: pos.coords.longitude },
+        }
+        geoResolutionCache = result
+        geoResolutionInFlight = null
+        resolve(result)
       },
       () => {
-        setLocationState('unavailable')
+        const result: GeoResolution = { state: 'unavailable' }
+        geoResolutionCache = result
+        geoResolutionInFlight = null
+        resolve(result)
       },
       { timeout: 5000, maximumAge: 60000 }
     )
+  })
+
+  return geoResolutionInFlight
+}
+
+export default function StoresList({ stores: initialStores }: Props) {
+  const stores = initialStores
+  const [filterQuery, setFilterQuery] = useState('')
+  const [geoResolution, setGeoResolution] = useState<GeoResolution | null>(() => geoResolutionCache)
+
+  useEffect(() => {
+    let cancelled = false
+    resolveGeolocationOnce().then((result) => {
+      if (!cancelled) {
+        setGeoResolution((prev) => prev ?? result)
+      }
+    })
+
+    return () => {
+      cancelled = true
+    }
   }, [])
+
+  const userCoords = geoResolution?.state === 'ready' ? geoResolution.coords : null
+  const locationState: 'idle' | 'ready' | 'unavailable' = geoResolution?.state ?? 'idle'
 
   const normalizedQuery = filterQuery.trim().toLowerCase()
   const filteredStores = normalizedQuery
     ? stores.filter((store) => store.name.toLowerCase().includes(normalizedQuery))
     : stores
+  const geolocationResolved = locationState !== 'idle'
 
   const storesWithGeo = filteredStores.filter(
     (store) => store.geo_lat != null && store.geo_lng != null
@@ -88,7 +125,7 @@ export default function StoresList({ stores: initialStores }: Props) {
 
       {stores.length === 0 ? (
         <p className="text-sm text-gray-400 text-center py-8">No stores yet.</p>
-      ) : filteredStores.length === 0 ? (
+      ) : !geolocationResolved ? null : filteredStores.length === 0 ? (
         <p className="text-sm text-gray-400 text-center py-8">No stores match your filter.</p>
       ) : (
         <div className="space-y-5">
@@ -101,13 +138,13 @@ export default function StoresList({ stores: initialStores }: Props) {
             </div>
 
             {sortedWithDistance.length === 0 ? (
-              <p className="text-sm text-gray-400 bg-white border border-gray-200 rounded-xl px-4 py-3">
+              <p className="text-sm text-gray-400 bg-white border border-gray-200 rounded-xl px-3 py-2">
                 No stores with geolocation.
               </p>
             ) : (
               <ul className="space-y-2">
                 {sortedWithDistance.map(({ store, distance }) => (
-                  <li key={store.id} className="flex items-center justify-between bg-white rounded-xl border border-gray-200 px-4 py-3 shadow-sm">
+                  <li key={store.id} className="flex items-center justify-between bg-white rounded-xl border border-gray-200 px-3 py-2 shadow-sm">
                     <Link
                       href={route.storeDetail(store.id)}
                       className="flex-1 min-w-0"
@@ -158,13 +195,13 @@ export default function StoresList({ stores: initialStores }: Props) {
             </div>
 
             {storesWithoutGeo.length === 0 ? (
-              <p className="text-sm text-gray-400 bg-white border border-gray-200 rounded-xl px-4 py-3">
+              <p className="text-sm text-gray-400 bg-white border border-gray-200 rounded-xl px-3 py-2">
                 All filtered stores have geolocation.
               </p>
             ) : (
               <ul className="space-y-2">
                 {storesWithoutGeo.map((store) => (
-                  <li key={store.id} className="flex items-center justify-between bg-white rounded-xl border border-gray-200 px-4 py-3 shadow-sm">
+                  <li key={store.id} className="flex items-center justify-between bg-white rounded-xl border border-gray-200 px-3 py-2 shadow-sm">
                     <Link
                       href={route.storeDetail(store.id)}
                       className="flex-1 min-w-0 text-sm text-gray-900 hover:text-indigo-600"

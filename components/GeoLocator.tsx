@@ -10,15 +10,28 @@ type Props = {
 }
 
 export default function GeoLocator({ stores }: Props) {
-  const { setNearbyStore, setNearbyStores, setLoading } = useGeo()
+  const {
+    nearbyStores,
+    lastUpdatedAt,
+    setNearbyStore,
+    setNearbyStores,
+    setLoading,
+    setLastUpdatedAt,
+    setKeepNearbyWhileRefreshing,
+  } = useGeo()
 
   useEffect(() => {
     if (!('geolocation' in navigator) || !stores.length) {
       setNearbyStore(null)
       setNearbyStores([])
+      setLastUpdatedAt(Date.now())
+      setKeepNearbyWhileRefreshing(false)
       return
     }
 
+    const hasNearbyStores = nearbyStores.length > 0
+    const isFreshSnapshot = lastUpdatedAt > 0 && Date.now() - lastUpdatedAt <= 60_000
+    setKeepNearbyWhileRefreshing(hasNearbyStores && isFreshSnapshot)
     setLoading(true)
     navigator.geolocation.getCurrentPosition(
       (pos) => {
@@ -37,11 +50,15 @@ export default function GeoLocator({ stores }: Props) {
 
         setNearbyStores(nearby)
         setNearbyStore(nearby[0]?.store ?? null)
+        setLastUpdatedAt(Date.now())
+        setKeepNearbyWhileRefreshing(false)
         setLoading(false)
       },
       () => {
         setNearbyStore(null)
         setNearbyStores([])
+        setLastUpdatedAt(Date.now())
+        setKeepNearbyWhileRefreshing(false)
         setLoading(false)
       },
       { timeout: 5000, maximumAge: 60000 }

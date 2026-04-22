@@ -19,10 +19,11 @@ export default function PurchasesSearchList({ initialPurchases }: Props) {
   const searchParams = useSearchParams()
   const router = useRouter()
   const q = searchParams.get('q') ?? ''
+  const hasQuery = q.trim().length > 0
   const deferredQuery = useDeferredValue(q)
   const [inputValue, setInputValue] = useState('')
-  const [results, setResults] = useState<Purchase[]>([])
-  const [loading, setLoading] = useState(false)
+  const [results, setResults] = useState<Purchase[]>(() => (hasQuery ? [] : initialPurchases))
+  const [loading, setLoading] = useState(() => hasQuery)
   const supabase = createClient()
 
   // Sync URL param to local state (for browser back/forward and external changes)
@@ -122,7 +123,6 @@ export default function PurchasesSearchList({ initialPurchases }: Props) {
     setInputValue(val)
   }
 
-  const hasQuery = q.trim().length > 0
   const sectionTitle = hasQuery ? 'Search Results' : 'Purchases'
 
   return (

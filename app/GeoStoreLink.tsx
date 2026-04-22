@@ -12,23 +12,17 @@ function formatDistance(distanceMetres: number): string {
 }
 
 export default function GeoStoreLink() {
-  const { nearbyStores, loading } = useGeo()
+  const { nearbyStores, loading, keepNearbyWhileRefreshing } = useGeo()
+  const hasNearbyStores = nearbyStores.length > 0
+  const shouldShowNearbyStores = hasNearbyStores && (!loading || keepNearbyWhileRefreshing)
 
-  if (loading) {
-    return (
-      <p className="text-xs text-gray-400 flex items-center gap-1">
-        <span className="animate-pulse">📍</span> Detecting location…
-      </p>
-    )
-  }
-
-  if (nearbyStores.length === 0) return null
+  if (!shouldShowNearbyStores) return null
 
   return (
     <section className="bg-indigo-50 border border-indigo-100 rounded-xl px-3 py-2">
       <div className="mb-1.5">
         <SectionHeader
-          title="📍 Nearby Stores"
+          title="Nearby Stores"
           count={nearbyStores.length}
           variant="secondary"
           tone="indigo"

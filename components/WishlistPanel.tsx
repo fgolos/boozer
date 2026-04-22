@@ -79,9 +79,9 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
 
   if (entries.length === 0 && !adding) {
     return (
-      <div className="bg-amber-50 rounded-xl border border-amber-200 p-4">
-        <div className="mb-2">
-          <SectionHeader title="🛒 Wishlist" count={0} tone="amber" />
+      <div className="bg-amber-50 rounded-xl border border-amber-200 px-3 py-2">
+        <div className="mb-1.5">
+          <SectionHeader title="Wishlist" count={0} tone="amber" />
         </div>
         <form
           onSubmit={(e) => { e.preventDefault(); handleAdd() }}
@@ -116,12 +116,12 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
   }
 
   return (
-    <div className="bg-amber-50 rounded-xl border border-amber-200 p-4">
-      <div className="mb-3">
-        <SectionHeader title="🛒 Wishlist" count={entries.length} tone="amber" />
+    <div className="bg-amber-50 rounded-xl border border-amber-200 px-3 py-2">
+      <div className="mb-1.5">
+        <SectionHeader title="Wishlist" count={entries.length} tone="amber" />
       </div>
 
-      <ul className="space-y-2">
+      <ul className="space-y-1">
         {entries.map((entry) => (
           <li key={entry.id}>
             {editingId === entry.id ? (

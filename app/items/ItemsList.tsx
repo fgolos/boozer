@@ -51,7 +51,7 @@ export default function ItemsList({ items: initialItems }: Props) {
 
           <ul className="space-y-2">
             {filteredItems.map((item) => (
-              <li key={item.id} className="bg-white rounded-xl border border-gray-200 px-4 py-3 shadow-sm">
+              <li key={item.id} className="bg-white rounded-xl border border-gray-200 px-3 py-2 shadow-sm">
                 <Link
                   href={route.itemDetail(item.id)}
                   className="flex-1 min-w-0"
