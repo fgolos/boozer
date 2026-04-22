@@ -63,6 +63,10 @@ export default function PurchaseCard({ purchase, context = 'default' }: Props) {
         <span>·</span>
         <span>qty {purchase.quantity}</span>
       </div>
+
+      {purchase.notes ? (
+        <div className="text-xs italic text-gray-400 mt-1">{purchase.notes}</div>
+      ) : null}
     </div>
   )
 }
