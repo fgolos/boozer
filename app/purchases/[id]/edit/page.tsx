@@ -29,7 +29,7 @@ export default async function EditPurchasePage({
   if (!purchase) notFound()
 
   return (
-    <div className="min-h-screen pb-24">
+    <div className="min-h-screen pb-bottom-nav">
       <PageHeader title="Edit Purchase Details" />
 
       <EditPurchaseForm purchase={purchase} />

@@ -39,7 +39,7 @@ export default async function StoresPage() {
   }))
 
   return (
-    <div className="min-h-screen pb-24">
+    <div className="min-h-screen pb-bottom-nav">
       <PageHeader title="Store Directory" />
 
       <StoresList stores={storesWithCounts} />

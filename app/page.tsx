@@ -47,7 +47,7 @@ export default async function DashboardPage({
   const purchases = recentPurchases ?? []
 
   return (
-    <div className="min-h-screen pb-24">
+    <div className="min-h-screen pb-bottom-nav">
       <PageHeader title="Dashboard" />
 
       <main className="max-w-lg mx-auto px-4 pt-4 space-y-5">

@@ -16,7 +16,7 @@ export default async function NewItemPage() {
   if (!user) redirect(ROUTES.login)
 
   return (
-    <div className="min-h-screen pb-24">
+    <div className="min-h-screen pb-bottom-nav">
       <PageHeader title="Add Item" />
 
       <NewItemForm />

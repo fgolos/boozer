@@ -23,7 +23,7 @@ export default async function PurchasesPage() {
     .order('created_at', { ascending: false })
 
   return (
-    <div className="min-h-screen pb-24">
+    <div className="min-h-screen pb-bottom-nav">
       <PageHeader title="Purchase History" />
 
       <main className="max-w-lg mx-auto px-4 pt-4">

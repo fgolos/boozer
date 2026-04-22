@@ -35,7 +35,7 @@ export default async function StoreDetailPage({
   if (!store) notFound()
 
   return (
-    <div className="min-h-screen pb-24">
+    <div className="min-h-screen pb-bottom-nav">
       <PageHeader title="Store Details" />
 
       <main className="max-w-lg mx-auto px-4 pt-4 space-y-4">

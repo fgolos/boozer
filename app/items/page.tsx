@@ -53,7 +53,7 @@ export default async function ItemsPage() {
     })
 
   return (
-    <div className="min-h-screen pb-24">
+    <div className="min-h-screen pb-bottom-nav">
       <PageHeader title="Item Catalog" />
 
       <ItemsList items={itemsWithCounts} />
