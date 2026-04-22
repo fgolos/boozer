@@ -25,7 +25,7 @@ export default function WishlistRemovePrompt({ wishlistId, wishlistText }: Props
 
   return (
     <div className="fixed inset-x-0 bottom-20 mx-auto max-w-lg px-4 z-50">
-      <div className="bg-white border border-amber-300 rounded-xl shadow-lg p-4">
+      <div className="bg-white border border-gray-200 rounded-xl shadow-lg p-4">
         <p className="text-sm text-gray-800 mb-3">
           Purchase saved! Remove{' '}
           <strong className="font-semibold">&quot;{wishlistText}&quot;</strong> from your
@@ -36,7 +36,7 @@ export default function WishlistRemovePrompt({ wishlistId, wishlistText }: Props
             type="button"
             onClick={handleYes}
             disabled={removing}
-            className="flex-1 py-2 bg-amber-500 text-white text-sm rounded-lg disabled:opacity-50 hover:bg-amber-600"
+            className="flex-1 py-2 bg-gray-800 text-white text-sm rounded-lg disabled:opacity-50 hover:bg-gray-900"
           >
             {removing ? 'Removing…' : 'Yes, remove'}
           </button>

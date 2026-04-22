@@ -172,11 +172,10 @@ export default function StoresList({ stores: initialStores }: Props) {
                       href={`https://www.google.com/maps/search/?api=1&query=${store.geo_lat},${store.geo_lng}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="ml-2 inline-flex items-center gap-1 text-xs text-gray-500 hover:text-indigo-600 transition-colors shrink-0"
+                      className="ml-2 inline-flex items-center gap-1 text-xs text-gray-400 hover:text-gray-600 hover:underline shrink-0"
                       aria-label={`Open ${store.name} in maps`}
                     >
                       <span>{formatDistance(distance)}</span>
-                      <span className="text-lg leading-none">📍</span>
                     </a>
                   </li>
                 ))}

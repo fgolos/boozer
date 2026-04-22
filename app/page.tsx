@@ -65,7 +65,7 @@ export default async function DashboardPage({
           {!hasQuery && (
             <section className="space-y-3">
               <SectionHeader
-                title="Recent purchases"
+                title="Recent Purchases"
                 count={purchases.length}
                 action={
                   <Link

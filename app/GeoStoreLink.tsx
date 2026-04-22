@@ -19,25 +19,34 @@ export default function GeoStoreLink() {
   if (!shouldShowNearbyStores) return null
 
   return (
-    <section className="bg-indigo-50 border border-indigo-100 rounded-xl px-3 py-2">
+    <section className="bg-white border border-gray-200 rounded-xl px-3 py-2 shadow-sm">
       <div className="mb-1.5">
         <SectionHeader
           title="Nearby Stores"
           count={nearbyStores.length}
-          variant="secondary"
-          tone="indigo"
         />
       </div>
       <ul className="space-y-1">
         {nearbyStores.map(({ store, distanceMetres }) => (
-          <li key={store.id}>
+          <li key={store.id} className="flex items-center justify-between gap-2">
             <Link
               href={route.storeDetail(store.id)}
-              className="flex items-center justify-between gap-2 text-sm text-indigo-800 hover:text-indigo-900"
+              className="text-sm text-gray-700 truncate hover:underline"
             >
-              <span className="truncate">{store.name}</span>
-              <span className="text-xs text-indigo-600 whitespace-nowrap">{formatDistance(distanceMetres)}</span>
+              {store.name}
             </Link>
+            {store.geo_lat != null && store.geo_lng != null ? (
+              <a
+                href={`https://www.google.com/maps/dir/?api=1&destination=${store.geo_lat},${store.geo_lng}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs text-gray-400 whitespace-nowrap hover:underline hover:text-gray-600 shrink-0"
+              >
+                {formatDistance(distanceMetres)}
+              </a>
+            ) : (
+              <span className="text-xs text-gray-400 whitespace-nowrap shrink-0">{formatDistance(distanceMetres)}</span>
+            )}
           </li>
         ))}
       </ul>
