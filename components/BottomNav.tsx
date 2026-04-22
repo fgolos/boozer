@@ -32,7 +32,7 @@ export default function BottomNav() {
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 z-50 pb-[env(safe-area-inset-bottom)]">
-      <div className="max-w-lg mx-auto flex items-center justify-around h-12 px-2">
+      <div className="max-w-lg mx-auto flex items-center justify-around h-14 px-2">
         {navItems.map((item) => {
           const isActive =
             !item.isAdd &&
@@ -47,15 +47,15 @@ export default function BottomNav() {
               title={item.title}
               className={
                 item.isAdd
-                  ? 'flex items-center justify-center w-11 h-11 rounded-full bg-indigo-600 text-white text-2xl font-bold shadow-lg active:bg-indigo-700'
-                  : `flex flex-col items-center justify-center text-[10px] gap-0 px-3 py-0.5 rounded-lg transition-colors ${
+                  ? 'flex items-center justify-center w-12 h-12 rounded-full bg-indigo-600 text-white text-2xl font-bold shadow-lg active:bg-indigo-700'
+                  : `flex flex-col items-center justify-center text-xs gap-0.5 px-3 py-1 rounded-lg transition-colors ${
                       isActive
                         ? 'text-indigo-600'
                         : 'text-gray-500 active:text-indigo-600'
                     }`
               }
             >
-              <span className={item.isAdd ? '' : 'text-lg leading-none'}>
+              <span className={item.isAdd ? '' : 'text-xl leading-none'}>
                 {item.label}
               </span>
               {!item.isAdd && (
