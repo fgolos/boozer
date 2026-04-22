@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import Link from 'next/link'
+import LinkifiedText from '@/components/LinkifiedText'
 import SectionHeader from '@/components/SectionHeader'
 import { createWishlistEntry, deleteWishlistEntry, updateWishlistEntry } from '@/lib/actions/wishlist'
 import type { WishlistEntry } from '@/lib/types'
@@ -166,35 +167,11 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
                   >
                     {entry.text}
                   </Link>
-                  {entry.notes && (() => {
-                    const urlRegex = /https?:\/\/[^\s]+/g
-                    const parts: { text: string; isUrl: boolean }[] = []
-                    let lastIndex = 0
-                    let match
-                    while ((match = urlRegex.exec(entry.notes)) !== null) {
-                      if (match.index > lastIndex) {
-                        parts.push({ text: entry.notes.slice(lastIndex, match.index), isUrl: false })
-                      }
-                      parts.push({ text: match[0], isUrl: true })
-                      lastIndex = match.index + match[0].length
-                    }
-                    if (lastIndex < entry.notes.length) {
-                      parts.push({ text: entry.notes.slice(lastIndex), isUrl: false })
-                    }
-                    return (
-                      <p className="text-xs text-gray-400 truncate">
-                        {parts.map((part, i) =>
-                          part.isUrl ? (
-                            <a key={i} href={part.text} target="_blank" rel="noopener noreferrer" className="hover:underline hover:text-gray-600">
-                              {part.text}
-                            </a>
-                          ) : (
-                            <span key={i}>{part.text}</span>
-                          )
-                        )}
-                      </p>
-                    )
-                  })()}
+                  {entry.notes ? (
+                    <p className="text-xs text-gray-400 truncate">
+                      <LinkifiedText text={entry.notes} linkClassName="hover:underline" />
+                    </p>
+                  ) : null}
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
                   <button

@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import LinkifiedText from '@/components/LinkifiedText'
 import type { Purchase } from '@/lib/types'
 import { computePricePerLiter, formatPricePerLiter, formatPrice, formatDate, getPurchaseDisplayName, getHostname } from '@/lib/types'
 import { route } from '@/lib/routes'
@@ -79,7 +80,9 @@ export default function PurchaseCard({ purchase, context = 'default' }: Props) {
       </div>
 
       {purchase.notes ? (
-        <div className="text-xs italic text-gray-400 mt-1">{purchase.notes}</div>
+        <div className="text-xs italic text-gray-400 mt-1">
+          <LinkifiedText text={purchase.notes} linkClassName="hover:underline" />
+        </div>
       ) : null}
     </div>
   )
