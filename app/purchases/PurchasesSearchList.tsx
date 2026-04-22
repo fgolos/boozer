@@ -135,7 +135,7 @@ export default function PurchasesSearchList({ initialPurchases }: Props) {
             value={inputValue}
             onChange={(e) => handleChange(e.target.value)}
             placeholder="Search purchases by item name, item category, store, or notes…"
-            className="w-full border border-gray-300 rounded-xl px-4 py-3 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white shadow-sm"
+            className="w-full border border-gray-300 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white shadow-sm"
             autoComplete="off"
           />
           {loading && (

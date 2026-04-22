@@ -34,7 +34,7 @@ export default function ItemsList({ items: initialItems }: Props) {
       {showSearch && (
         <div className="relative mb-3">
           <input
-            type="text"
+            type="search"
             value={filterQuery}
             onChange={(e) => setFilterQuery(e.target.value)}
             placeholder="Search items by name or category…"
