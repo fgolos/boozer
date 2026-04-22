@@ -19,6 +19,8 @@ export default function ItemsList({ items: initialItems }: Props) {
   const items = initialItems
 
   const normalizedFilter = filterQuery.trim().toLowerCase()
+  const hasQuery = normalizedFilter.length > 0
+  const showSearch = hasQuery || items.length > 0
   const filteredItems = normalizedFilter
     ? items.filter(
         (item) =>
@@ -29,15 +31,17 @@ export default function ItemsList({ items: initialItems }: Props) {
 
   return (
     <div className="max-w-lg mx-auto px-4 pt-4 pb-8">
-      <div className="relative mb-5">
-        <input
-          type="text"
-          value={filterQuery}
-          onChange={(e) => setFilterQuery(e.target.value)}
-          placeholder="Search items by name or category…"
-          className="w-full border border-gray-300 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white shadow-sm"
-        />
-      </div>
+      {showSearch && (
+        <div className="relative mb-3">
+          <input
+            type="text"
+            value={filterQuery}
+            onChange={(e) => setFilterQuery(e.target.value)}
+            placeholder="Search items by name or category…"
+            className="w-full border border-gray-300 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white shadow-sm"
+          />
+        </div>
+      )}
 
       {items.length === 0 ? (
         <p className="text-sm text-gray-400 text-center py-8">No items yet.</p>

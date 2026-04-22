@@ -124,24 +124,27 @@ export default function PurchasesSearchList({ initialPurchases }: Props) {
   }
 
   const sectionTitle = hasQuery ? 'Search Results' : 'Purchases'
+  const showSearch = hasQuery || initialPurchases.length > 0
 
   return (
     <div>
-      <div className="relative">
-        <input
-          type="search"
-          value={inputValue}
-          onChange={(e) => handleChange(e.target.value)}
-          placeholder="Search purchases by item name, item category, store, or notes…"
-          className="w-full border border-gray-300 rounded-xl px-4 py-3 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white shadow-sm"
-          autoComplete="off"
-        />
-        {loading && (
-          <div className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin" />
-        )}
-      </div>
+      {showSearch && (
+        <div className="relative">
+          <input
+            type="search"
+            value={inputValue}
+            onChange={(e) => handleChange(e.target.value)}
+            placeholder="Search purchases by item name, item category, store, or notes…"
+            className="w-full border border-gray-300 rounded-xl px-4 py-3 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white shadow-sm"
+            autoComplete="off"
+          />
+          {loading && (
+            <div className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin" />
+          )}
+        </div>
+      )}
 
-      <div className="mt-4 mb-2">
+      <div className={`${showSearch ? 'mt-3' : 'mt-0'} mb-2`}>
         <SectionHeader title={sectionTitle} count={results.length} />
       </div>
 

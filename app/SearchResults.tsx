@@ -10,14 +10,20 @@ import { comparePurchasesByRecency } from '@/lib/types'
 import type { Purchase } from '@/lib/types'
 import { ROUTES, route } from '@/lib/routes'
 
-export default function SearchResults() {
+type Props = {
+  canSearch: boolean
+}
+
+export default function SearchResults({ canSearch }: Props) {
   const searchParams = useSearchParams()
   const router = useRouter()
   const q = searchParams.get('q') ?? ''
   const hasQuery = q.trim().length > 0
   const deferredQuery = useDeferredValue(q)
+  const normalizedQuery = q.trim()
   const [inputValue, setInputValue] = useState('')
   const [results, setResults] = useState<Purchase[]>([])
+  const [resolvedQuery, setResolvedQuery] = useState('')
   const [loading, setLoading] = useState(() => hasQuery)
   const supabase = createClient()
 
@@ -43,6 +49,7 @@ export default function SearchResults() {
     const timer = setTimeout(async () => {
       if (!deferredQuery.trim()) {
         setResults([])
+        setResolvedQuery('')
         setLoading(false)
         return
       }
@@ -105,6 +112,7 @@ export default function SearchResults() {
       }
       merged.sort(comparePurchasesByRecency)
       setResults(merged.slice(0, 50))
+      setResolvedQuery(searchQuery)
       setLoading(false)
     }, 300)
     return () => clearTimeout(timer)
@@ -115,24 +123,33 @@ export default function SearchResults() {
     setInputValue(val)
   }
 
+  const showSearch = hasQuery || canSearch
+  const showQuerySection = hasQuery && resolvedQuery === normalizedQuery
+
+  if (!showSearch && !hasQuery) {
+    return null
+  }
+
   return (
     <div>
-      <div className="relative">
-        <input
-          type="search"
-          value={inputValue}
-          onChange={(e) => handleChange(e.target.value)}
-          placeholder="Search purchases by item name, item category, store, or notes…"
-          className="w-full border border-gray-300 rounded-xl px-4 py-3 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white shadow-sm"
-          autoComplete="off"
-        />
-        {loading && (
-          <div className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin" />
-        )}
-      </div>
+      {showSearch && (
+        <div className="relative">
+          <input
+            type="search"
+            value={inputValue}
+            onChange={(e) => handleChange(e.target.value)}
+            placeholder="Search purchases by item name, item category, store, or notes…"
+            className="w-full border border-gray-300 rounded-xl px-4 py-3 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white shadow-sm"
+            autoComplete="off"
+          />
+          {loading && (
+            <div className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin" />
+          )}
+        </div>
+      )}
 
-      {q && (
-        <div className="mt-4 space-y-3">
+      {showQuerySection && (
+        <div className="mt-3 space-y-3">
           <SectionHeader
             title="Purchases"
             count={results.length}

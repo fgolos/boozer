@@ -57,47 +57,49 @@ export default async function DashboardPage({
 
         <GeoStoreLink />
 
-        <Suspense>
-          <SearchResults />
-        </Suspense>
+        <div className="space-y-3">
+          <Suspense>
+            <SearchResults canSearch={purchases.length > 0} />
+          </Suspense>
 
-        {!hasQuery && (
-          <section className="space-y-3">
-            <SectionHeader
-              title="Recent purchases"
-              count={purchases.length}
-              action={
-                <Link
-                  href={ROUTES.purchases}
-                  className="text-xs text-indigo-600 font-medium hover:underline"
-                >
-                  View all
-                </Link>
-              }
-            />
-
-            {purchases.length === 0 ? (
-              <EmptyState
-                title="No purchases yet"
-                description="Start tracking your purchases."
+          {!hasQuery && (
+            <section className="space-y-3">
+              <SectionHeader
+                title="Recent purchases"
+                count={purchases.length}
                 action={
                   <Link
-                    href={ROUTES.purchasesNew}
-                    className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-sm"
+                    href={ROUTES.purchases}
+                    className="text-xs text-indigo-600 font-medium hover:underline"
                   >
-                    Add purchase
+                    View all
                   </Link>
                 }
               />
-            ) : (
-              <div className="space-y-3">
-                {purchases.map((purchase) => (
-                  <PurchaseCard key={purchase.id} purchase={purchase} />
-                ))}
-              </div>
-            )}
-          </section>
-        )}
+
+              {purchases.length === 0 ? (
+                <EmptyState
+                  title="No purchases yet"
+                  description="Start tracking your purchases."
+                  action={
+                    <Link
+                      href={ROUTES.purchasesNew}
+                      className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-sm"
+                    >
+                      Add purchase
+                    </Link>
+                  }
+                />
+              ) : (
+                <div className="space-y-3">
+                  {purchases.map((purchase) => (
+                    <PurchaseCard key={purchase.id} purchase={purchase} />
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+        </div>
 
       </main>
 

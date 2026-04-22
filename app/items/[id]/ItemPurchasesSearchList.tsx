@@ -84,9 +84,27 @@ export default function ItemPurchasesSearchList({
     }
   }
 
+  const showSearch = hasQuery || initialPurchases.length > 0
+
   return (
     <div>
-      <div className="mb-2">
+      {showSearch && (
+        <div className="relative">
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => handleChange(e.target.value)}
+            placeholder="Search purchases by store, or notes…"
+            className="w-full border border-gray-300 rounded-xl px-4 py-3 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white shadow-sm"
+            autoComplete="off"
+          />
+          {loading && (
+            <div className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin" />
+          )}
+        </div>
+      )}
+
+      <div className={`${showSearch ? 'mt-3' : 'mt-0'} mb-2`}>
         <SectionHeader
           title="Purchases"
           count={results.length}
@@ -102,21 +120,7 @@ export default function ItemPurchasesSearchList({
         />
       </div>
 
-      <div className="relative">
-        <input
-          type="search"
-          value={q}
-          onChange={(e) => handleChange(e.target.value)}
-          placeholder="Search purchases by store, or notes…"
-          className="w-full border border-gray-300 rounded-xl px-4 py-3 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white shadow-sm"
-          autoComplete="off"
-        />
-        {loading && (
-          <div className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin" />
-        )}
-      </div>
-
-      <div className="mt-4 space-y-3">
+      <div className="space-y-3">
         {results.length === 0 && !loading ? (
           q ? (
             <p className="text-sm text-gray-400 text-center py-4">

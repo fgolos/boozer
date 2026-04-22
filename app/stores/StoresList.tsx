@@ -77,6 +77,8 @@ export default function StoresList({ stores: initialStores }: Props) {
   const locationState: 'idle' | 'ready' | 'unavailable' = geoResolution?.state ?? 'idle'
 
   const normalizedQuery = filterQuery.trim().toLowerCase()
+  const hasQuery = normalizedQuery.length > 0
+  const showSearch = hasQuery || stores.length > 0
   const filteredStores = normalizedQuery
     ? stores.filter((store) => store.name.toLowerCase().includes(normalizedQuery))
     : stores
@@ -113,15 +115,17 @@ export default function StoresList({ stores: initialStores }: Props) {
 
   return (
     <div className="max-w-lg mx-auto px-4 pt-4 pb-8">
-      <div className="relative mb-5">
-        <input
-          type="text"
-          value={filterQuery}
-          onChange={(e) => setFilterQuery(e.target.value)}
-          placeholder="Search stores by name…"
-          className="w-full border border-gray-300 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white shadow-sm"
-        />
-      </div>
+      {showSearch && (
+        <div className="relative mb-3">
+          <input
+            type="text"
+            value={filterQuery}
+            onChange={(e) => setFilterQuery(e.target.value)}
+            placeholder="Search stores by name…"
+            className="w-full border border-gray-300 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white shadow-sm"
+          />
+        </div>
+      )}
 
       {stores.length === 0 ? (
         <p className="text-sm text-gray-400 text-center py-8">No stores yet.</p>
