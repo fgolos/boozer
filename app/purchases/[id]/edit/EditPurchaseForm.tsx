@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { updatePurchase, deletePurchase } from '@/lib/actions/purchases'
 import ErrorAlert from '@/components/ErrorAlert'
+import SuccessAlert from '@/components/SuccessAlert'
 import PurchaseNameInput from '@/components/PurchaseNameInput'
 import CategoryTypeaheadInput from '@/components/CategoryTypeaheadInput'
 import StoreSelector from '@/components/StoreSelector'
@@ -36,6 +37,7 @@ export default function EditPurchaseForm({ purchase }: Props) {
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [savedMessage, setSavedMessage] = useState<string | null>(null)
 
   const parseCoords = (value: string): { geo_lat: number; geo_lng: number } | null => {
     const trimmed = value.trim()
@@ -109,6 +111,7 @@ export default function EditPurchaseForm({ purchase }: Props) {
 
     setSaving(true)
     setError(null)
+    setSavedMessage(null)
     const result = await updatePurchase(purchase.id, {
       ...(store ? { store_id: store.id } : {
         new_store_name: pendingStoreName!.trim(),
@@ -134,11 +137,12 @@ export default function EditPurchaseForm({ purchase }: Props) {
     })
     setSaving(false)
     if (!result.success) { setError(result.error); return }
-    router.push(ROUTES.purchases)
+    setSavedMessage('All changes saved')
   }
 
   const handleDelete = async () => {
     if (!confirm('Delete this purchase?')) return
+    setSavedMessage(null)
     setDeleting(true)
     await deletePurchase(purchase.id)
     router.push(ROUTES.purchases)
@@ -150,8 +154,14 @@ export default function EditPurchaseForm({ purchase }: Props) {
         <label className="block text-sm font-medium text-gray-700 mb-1">Store *</label>
         <StoreSelector
           value={store}
-          onChange={(s) => { setStore(s); if (s) setPendingStoreName(null) }}
-          onNewName={(name) => { setPendingStoreName(name); if (!name) setNewStoreCoords('') }}
+          onChange={(s) => {
+            setStore(s)
+            if (s) setPendingStoreName(null)
+          }}
+          onNewName={(name) => {
+            setPendingStoreName(name)
+            if (!name) setNewStoreCoords('')
+          }}
         />
       </div>
 
@@ -172,7 +182,10 @@ export default function EditPurchaseForm({ purchase }: Props) {
             <input
               type="text"
               value={newStoreCoords}
-              onChange={(e) => { setNewStoreCoords(e.target.value); setStoreLocationError(null) }}
+              onChange={(e) => {
+                setNewStoreCoords(e.target.value)
+                setStoreLocationError(null)
+              }}
               placeholder="e.g. 48.8566,2.3522"
               className="w-full border border-gray-300 rounded-lg px-3 py-2 pr-20 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
@@ -213,7 +226,9 @@ export default function EditPurchaseForm({ purchase }: Props) {
           <label className="block text-sm font-medium text-gray-700 mb-1">Category *</label>
           <CategoryTypeaheadInput
             value={newItemCategory}
-            onChange={setNewItemCategory}
+            onChange={(value) => {
+              setNewItemCategory(value)
+            }}
             placeholder="e.g. Whiskey, Wine, Beer"
           />
         </div>
@@ -225,7 +240,9 @@ export default function EditPurchaseForm({ purchase }: Props) {
           <input
             type="number"
             value={price}
-            onChange={(e) => setPrice(e.target.value)}
+            onChange={(e) => {
+              setPrice(e.target.value)
+            }}
             step="0.01"
             min="0"
             className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -236,7 +253,9 @@ export default function EditPurchaseForm({ purchase }: Props) {
           <input
             type="number"
             value={volume}
-            onChange={(e) => setVolume(e.target.value)}
+            onChange={(e) => {
+              setVolume(e.target.value)
+            }}
             min="0"
             className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
@@ -246,7 +265,9 @@ export default function EditPurchaseForm({ purchase }: Props) {
           <input
             type="number"
             value={quantity}
-            onChange={(e) => setQuantity(e.target.value)}
+            onChange={(e) => {
+              setQuantity(e.target.value)
+            }}
             min="1"
             className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
@@ -256,7 +277,9 @@ export default function EditPurchaseForm({ purchase }: Props) {
           <input
             type="date"
             value={date}
-            onChange={(e) => setDate(e.target.value)}
+            onChange={(e) => {
+              setDate(e.target.value)
+            }}
             className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
         </div>
@@ -265,7 +288,9 @@ export default function EditPurchaseForm({ purchase }: Props) {
           <input
             type="text"
             value={fxCurrency}
-            onChange={(e) => setFxCurrency(e.target.value.toUpperCase())}
+            onChange={(e) => {
+              setFxCurrency(e.target.value.toUpperCase())
+            }}
             placeholder="e.g. USD"
             maxLength={10}
             className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -276,7 +301,9 @@ export default function EditPurchaseForm({ purchase }: Props) {
           <input
             type="number"
             value={fxPrice}
-            onChange={(e) => setFxPrice(e.target.value)}
+            onChange={(e) => {
+              setFxPrice(e.target.value)
+            }}
             placeholder="0.00"
             step="0.01"
             min="0"
@@ -289,7 +316,9 @@ export default function EditPurchaseForm({ purchase }: Props) {
         <label className="block text-sm font-medium text-gray-700 mb-1">Notes <span className="font-normal">(optional)</span></label>
         <textarea
           value={notes}
-          onChange={(e) => setNotes(e.target.value)}
+          onChange={(e) => {
+            setNotes(e.target.value)
+          }}
           rows={2}
           className="block w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
         />
@@ -300,7 +329,9 @@ export default function EditPurchaseForm({ purchase }: Props) {
         <input
           type="url"
           value={productUrl}
-          onChange={(e) => setProductUrl(e.target.value)}
+          onChange={(e) => {
+            setProductUrl(e.target.value)
+          }}
           className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
         />
       </div>
@@ -310,12 +341,15 @@ export default function EditPurchaseForm({ purchase }: Props) {
         <input
           type="text"
           value={legacyName}
-          onChange={(e) => setLegacyName(e.target.value)}
+          onChange={(e) => {
+            setLegacyName(e.target.value)
+          }}
           placeholder="Legacy display name"
           className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
         />
       </div>
 
+      {savedMessage ? <SuccessAlert message={savedMessage} /> : null}
       {error && (
         <ErrorAlert message={error} />
       )}

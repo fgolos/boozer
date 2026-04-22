@@ -16,6 +16,7 @@ export default function NewStoreForm() {
       onSuccess={() => {
         router.push(ROUTES.stores)
       }}
+      showSavedMessage={false}
     />
   )
 }

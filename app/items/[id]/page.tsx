@@ -38,16 +38,16 @@ export default async function ItemDetailPage({
     <div className="min-h-screen pb-bottom-nav">
       <PageHeader title="Item Details" />
 
-      <main className="max-w-lg mx-auto px-4 pt-4 space-y-4">
-        <ItemDetailHeader item={item} />
+      <ItemDetailHeader item={item} />
 
+      <div className="max-w-lg mx-auto px-4 pt-4">
         <Suspense>
           <ItemPurchasesSearchList
             itemId={id}
             initialPurchases={purchases ?? []}
           />
         </Suspense>
-      </main>
+      </div>
 
       <BottomNav />
     </div>

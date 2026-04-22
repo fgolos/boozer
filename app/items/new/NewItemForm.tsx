@@ -16,6 +16,7 @@ export default function NewItemForm() {
       onSuccess={() => {
         router.push(ROUTES.items)
       }}
+      showSavedMessage={false}
     />
   )
 }

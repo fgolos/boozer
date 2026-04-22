@@ -38,9 +38,9 @@ export default async function StoreDetailPage({
     <div className="min-h-screen pb-bottom-nav">
       <PageHeader title="Store Details" />
 
-      <main className="max-w-lg mx-auto px-4 pt-4 space-y-4">
-        <StoreDetailHeader store={store} />
+      <StoreDetailHeader store={store} />
 
+      <div className="max-w-lg mx-auto px-4 pt-4">
         <Suspense>
           <StorePurchasesSearchList
             storeId={id}
@@ -48,7 +48,7 @@ export default async function StoreDetailPage({
             addPurchaseHref={route.purchaseNewWithStore(id)}
           />
         </Suspense>
-      </main>
+      </div>
 
       <BottomNav />
     </div>
