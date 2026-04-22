@@ -70,6 +70,102 @@ function extractCoordinatesFromUrl(urlValue: string): { geo_lat: number; geo_lng
   return null
 }
 
+async function geocodeFromMapsQuery(urlValue: string): Promise<{ geo_lat: number; geo_lng: number } | null> {
+  let url: URL
+  try {
+    url = new URL(urlValue)
+  } catch {
+    return null
+  }
+
+  const queryKeys = ['q', 'query', 'destination']
+  let query: string | null = null
+  for (const key of queryKeys) {
+    const raw = url.searchParams.get(key)
+    if (!raw) continue
+    // Skip values that are already direct coordinates.
+    if (tryParseCoordinates(raw)) continue
+    query = raw.trim()
+    if (query) break
+  }
+
+  if (!query) return null
+
+  const normalizedQueries = (() => {
+    const candidates: string[] = []
+    const push = (value: string | null | undefined) => {
+      if (!value) return
+      const compact = value.replace(/\s+/g, ' ').trim()
+      if (!compact) return
+      if (!candidates.includes(compact)) candidates.push(compact)
+    }
+
+    push(query)
+    push(query.replace(/\+/g, ' '))
+    push(query.replace(/(\d)\s*\/\s*([A-Za-z0-9])/g, '$1$2'))
+    push(query.replace(/\//g, ' '))
+
+    const commaParts = query.split(',').map((x) => x.trim()).filter(Boolean)
+    if (commaParts.length > 1) {
+      const withoutFirst = commaParts.slice(1).join(', ')
+      push(withoutFirst)
+      push(withoutFirst.replace(/(\d)\s*\/\s*([A-Za-z0-9])/g, '$1$2'))
+      push(withoutFirst.replace(/\//g, ' '))
+    }
+
+    return candidates
+  })()
+
+  try {
+    for (const candidate of normalizedQueries) {
+      const nominatimEndpoint = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(candidate)}`
+      const nominatimResponse = await fetch(nominatimEndpoint, {
+        method: 'GET',
+        headers: {
+          'user-agent': 'Boozer/1.0 (+maps-parser)',
+          accept: 'application/json',
+        },
+        cache: 'no-store',
+      })
+
+      if (nominatimResponse.ok) {
+        const nominatimData = await nominatimResponse.json() as Array<{ lat?: string; lon?: string }>
+        const nominatimFirst = nominatimData?.[0]
+        if (nominatimFirst?.lat && nominatimFirst?.lon) {
+          const parsed = tryParseCoordinates(`${nominatimFirst.lat},${nominatimFirst.lon}`)
+          if (parsed) return parsed
+        }
+      }
+
+      // Secondary fallback for addresses that Nominatim does not match as-is.
+      const photonEndpoint = `https://photon.komoot.io/api/?limit=1&q=${encodeURIComponent(candidate)}`
+      const photonResponse = await fetch(photonEndpoint, {
+        method: 'GET',
+        headers: {
+          'user-agent': 'Boozer/1.0 (+maps-parser)',
+          accept: 'application/json',
+        },
+        cache: 'no-store',
+      })
+
+      if (!photonResponse.ok) continue
+      const photonData = await photonResponse.json() as {
+        features?: Array<{ geometry?: { coordinates?: [number, number] } }>
+      }
+      const coords = photonData.features?.[0]?.geometry?.coordinates
+      if (!coords || coords.length < 2) continue
+
+      const [lon, lat] = coords
+      const parsed = tryParseCoordinates(`${lat},${lon}`)
+      if (parsed) return parsed
+    }
+
+    return null
+  } catch {
+    return null
+  }
+}
+
 export async function parseGoogleMapsUrl(rawUrl: string): Promise<ActionResult<ParsedCoordinates>> {
   const trimmed = rawUrl.trim()
   if (!trimmed) return { success: false, error: 'URL is empty' }
@@ -108,7 +204,8 @@ export async function parseGoogleMapsUrl(rawUrl: string): Promise<ActionResult<P
 
     const resolvedUrl = response.url || urlCandidate
     const resolvedParsed = extractCoordinatesFromUrl(resolvedUrl)
-    if (!resolvedParsed) {
+    const geocodedParsed = resolvedParsed ?? await geocodeFromMapsQuery(resolvedUrl)
+    if (!geocodedParsed) {
       return {
         success: false,
         error: 'Could not extract coordinates from the resolved Google Maps link',
@@ -118,7 +215,7 @@ export async function parseGoogleMapsUrl(rawUrl: string): Promise<ActionResult<P
     return {
       success: true,
       data: {
-        ...resolvedParsed,
+        ...geocodedParsed,
         resolved_url: resolvedUrl,
       },
     }
