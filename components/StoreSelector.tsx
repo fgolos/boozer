@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import type { Store } from '@/lib/types'
-import { haversineDistance } from '@/lib/geo'
+import { GEO_THRESHOLD_METRES, haversineDistance } from '@/lib/geo'
 
 type UserCoords = {
   lat: number
@@ -22,9 +22,16 @@ type Props = {
   onChange: (store: Store | null) => void
   onNewName?: (name: string | null) => void
   placeholder?: string
+  prioritizedStoreId?: string | null
 }
 
-export default function StoreSelector({ value, onChange, onNewName, placeholder = 'Search or add store…' }: Props) {
+export default function StoreSelector({
+  value,
+  onChange,
+  onNewName,
+  placeholder = 'Search or add store…',
+  prioritizedStoreId = null,
+}: Props) {
   const [draftQuery, setDraftQuery] = useState('')
   const [results, setResults] = useState<RankedStore[]>([])
   const [open, setOpen] = useState(false)
@@ -55,11 +62,30 @@ export default function StoreSelector({ value, onChange, onNewName, placeholder 
 
   const rankStores = useCallback(
     (stores: Store[]): RankedStore[] => {
+      const prioritizeStores = (rankedStores: RankedStore[]) => {
+        if (!prioritizedStoreId) return rankedStores
+
+        const prioritizedIndex = rankedStores.findIndex(
+          ({ store }) => store.id === prioritizedStoreId
+        )
+
+        if (prioritizedIndex <= 0) return rankedStores
+
+        const prioritizedStore = rankedStores[prioritizedIndex]
+        return [
+          prioritizedStore,
+          ...rankedStores.slice(0, prioritizedIndex),
+          ...rankedStores.slice(prioritizedIndex + 1),
+        ]
+      }
+
       if (!userCoords) {
-        return stores
+        return prioritizeStores(
+          stores
           .slice()
           .sort((a, b) => a.name.localeCompare(b.name))
           .map((store) => ({ store, distance: null }))
+        )
       }
 
       const storesWithGeo = stores
@@ -78,9 +104,9 @@ export default function StoreSelector({ value, onChange, onNewName, placeholder 
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((store) => ({ store, distance: null }))
 
-      return [...storesWithGeo, ...storesWithoutGeo]
+      return prioritizeStores([...storesWithGeo, ...storesWithoutGeo])
     },
-    [userCoords]
+    [prioritizedStoreId, userCoords]
   )
 
   const formatDistance = useCallback((distanceMetres: number | null) => {
@@ -232,7 +258,19 @@ export default function StoreSelector({ value, onChange, onNewName, placeholder 
               className="w-full px-3 py-2 text-sm hover:bg-indigo-50 transition-colors"
             >
               <span className="flex items-center gap-2">
-                <span className="truncate text-left text-gray-900">{store.name}</span>
+                <span className="min-w-0 flex items-center gap-2 text-left text-gray-900">
+                  <span className="truncate">{store.name}</span>
+                  {store.id === prioritizedStoreId ? (
+                    <span className="inline-flex items-center rounded-full bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-700 align-middle shrink-0">
+                      Last used
+                    </span>
+                  ) : null}
+                  {distance != null && distance <= GEO_THRESHOLD_METRES ? (
+                    <span className="inline-flex items-center rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700 align-middle shrink-0">
+                      Nearby
+                    </span>
+                  ) : null}
+                </span>
                 {formatDistance(distance) ? (
                   <span className="ml-auto shrink-0 text-xs text-gray-400">{formatDistance(distance)}</span>
                 ) : null}

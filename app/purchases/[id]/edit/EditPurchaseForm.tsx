@@ -13,9 +13,10 @@ import { ROUTES } from '@/lib/routes'
 
 type Props = {
   purchase: Purchase
+  lastStoreId?: string | null
 }
 
-export default function EditPurchaseForm({ purchase }: Props) {
+export default function EditPurchaseForm({ purchase, lastStoreId = null }: Props) {
   const router = useRouter()
   const [store, setStore] = useState<Store | null>(purchase.store ?? null)
   const [pendingStoreName, setPendingStoreName] = useState<string | null>(null)
@@ -154,6 +155,7 @@ export default function EditPurchaseForm({ purchase }: Props) {
         <label className="block text-sm font-medium text-gray-700 mb-1">Store *</label>
         <StoreSelector
           value={store}
+          prioritizedStoreId={lastStoreId}
           onChange={(s) => {
             setStore(s)
             if (s) setPendingStoreName(null)
@@ -313,18 +315,6 @@ export default function EditPurchaseForm({ purchase }: Props) {
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">Notes <span className="font-normal">(optional)</span></label>
-        <textarea
-          value={notes}
-          onChange={(e) => {
-            setNotes(e.target.value)
-          }}
-          rows={2}
-          className="block w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
-        />
-      </div>
-
-      <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">Product URL <span className="font-normal">(optional)</span></label>
         <input
           type="url"
@@ -333,6 +323,18 @@ export default function EditPurchaseForm({ purchase }: Props) {
             setProductUrl(e.target.value)
           }}
           className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        />
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">Notes <span className="font-normal">(optional)</span></label>
+        <textarea
+          value={notes}
+          onChange={(e) => {
+            setNotes(e.target.value)
+          }}
+          rows={2}
+          className="block w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
         />
       </div>
 

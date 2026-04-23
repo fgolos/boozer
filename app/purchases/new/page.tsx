@@ -16,12 +16,19 @@ export default async function NewPurchasePage() {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect(ROUTES.login)
 
+  const { data: latestPurchase } = await supabase
+    .from('purchases')
+    .select('store_id')
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+
   return (
     <div className="min-h-screen pb-bottom-nav">
       <PageHeader title="Add Purchase" />
 
       <Suspense>
-        <NewPurchaseForm />
+        <NewPurchaseForm lastStoreId={latestPurchase?.store_id ?? null} />
       </Suspense>
 
       <BottomNav />

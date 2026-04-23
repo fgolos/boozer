@@ -26,13 +26,23 @@ export default async function EditPurchasePage({
     .eq('id', id)
     .single()
 
+  const { data: latestPurchase } = await supabase
+    .from('purchases')
+    .select('store_id')
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+
   if (!purchase) notFound()
 
   return (
     <div className="min-h-screen pb-bottom-nav">
       <PageHeader title="Edit Purchase Details" />
 
-      <EditPurchaseForm purchase={purchase} />
+      <EditPurchaseForm
+        purchase={purchase}
+        lastStoreId={latestPurchase?.store_id ?? null}
+      />
 
       <BottomNav />
     </div>

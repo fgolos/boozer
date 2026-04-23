@@ -15,7 +15,11 @@ import { useGeo } from '@/lib/context/GeoContext'
 import { GEO_THRESHOLD_METRES, haversineDistance } from '@/lib/geo'
 import { ROUTES } from '@/lib/routes'
 
-export default function NewPurchaseForm() {
+type Props = {
+  lastStoreId?: string | null
+}
+
+export default function NewPurchaseForm({ lastStoreId = null }: Props) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const supabase = createClient()
@@ -324,6 +328,7 @@ export default function NewPurchaseForm() {
         <label className="block text-sm font-medium text-gray-700 mb-1">Store *</label>
         <StoreSelector
           value={selectedStore}
+          prioritizedStoreId={lastStoreId}
           onChange={(s) => {
             setStore(s)
             setUseNearbyStorePrefill(false)
@@ -490,17 +495,6 @@ export default function NewPurchaseForm() {
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">Notes <span className="font-normal">(optional)</span></label>
-        <textarea
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          rows={2}
-          placeholder="Add notes"
-          className="block w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
-        />
-      </div>
-
-      <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">Product URL <span className="font-normal">(optional)</span></label>
         <input
           type="url"
@@ -508,6 +502,17 @@ export default function NewPurchaseForm() {
           onChange={(e) => setProductUrl(e.target.value)}
           placeholder="https://example.com"
           className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        />
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">Notes <span className="font-normal">(optional)</span></label>
+        <textarea
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          rows={2}
+          placeholder="Add notes"
+          className="block w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
         />
       </div>
 
