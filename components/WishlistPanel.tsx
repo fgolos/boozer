@@ -78,6 +78,17 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
     }
   }
 
+  const handleEditKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, entryId: string) => {
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      void handleEditSave(entryId)
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      handleEditCancel()
+    }
+  }
+
   if (entries.length === 0 && !adding) {
     return (
       <div className="bg-white rounded-xl border border-gray-200 px-3 py-2 shadow-sm">
@@ -131,12 +142,15 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
                   type="text"
                   value={editText}
                   onChange={(e) => setEditText(e.target.value)}
+                  onKeyDown={(e) => handleEditKeyDown(e, entry.id)}
+                  autoFocus
                   className="w-full text-sm border border-gray-200 rounded px-2 py-1 focus:outline-none focus:ring-2 focus:ring-gray-400"
                 />
                 <input
                   type="text"
                   value={editNotes}
                   onChange={(e) => setEditNotes(e.target.value)}
+                  onKeyDown={(e) => handleEditKeyDown(e, entry.id)}
                   placeholder="Add notes"
                   className="w-full text-xs border border-gray-200 rounded px-2 py-1 focus:outline-none focus:ring-2 focus:ring-gray-400 text-gray-500"
                 />
