@@ -112,6 +112,11 @@ export default function StoresList({ stores: initialStores, purchases }: Props) 
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((store) => ({ store, distance: null as number | null }))
 
+  const combinedStores: Array<{ store: StoreWithCount; distance: number | null; hasGeo: boolean }> = [
+    ...sortedWithDistance.map(({ store, distance }) => ({ store, distance, hasGeo: true })),
+    ...storesWithoutGeo.map((store) => ({ store, distance: null, hasGeo: false })),
+  ]
+
   const formatDistance = (distanceMetres: number | null) => {
     if (distanceMetres == null) return 'distance unavailable'
     if (distanceMetres < 1000) return `${Math.round(distanceMetres)} m`
@@ -140,98 +145,51 @@ export default function StoresList({ stores: initialStores, purchases }: Props) 
       ) : !geolocationResolved ? null : filteredStores.length === 0 ? (
         <p className="text-sm text-gray-400 text-center py-8">No stores match your filter.</p>
       ) : (
-        <div className="space-y-5">
-          <section>
-            <div className="mb-2">
-              <SectionHeader
-                title="Nearby Stores"
-                count={sortedWithDistance.length}
-              />
-            </div>
+        <div className="space-y-3">
+          <SectionHeader title="Stores" count={combinedStores.length} />
 
-            {sortedWithDistance.length === 0 ? (
-              <p className="text-sm text-gray-400 bg-white border border-gray-200 rounded-xl px-3 py-2">
-                No stores with geolocation.
-              </p>
-            ) : (
-              <ul className="space-y-2">
-                {sortedWithDistance.map(({ store, distance }) => (
-                  <li key={store.id} className="flex items-center justify-between bg-white rounded-xl border border-gray-200 px-3 py-2 shadow-sm">
-                    <Link
-                      href={route.storeDetail(store.id)}
-                      className="flex-1 min-w-0"
+          <ul className="space-y-2">
+            {combinedStores.map(({ store, distance, hasGeo }) => (
+              <li key={store.id} className="flex items-center justify-between bg-white rounded-xl border border-gray-200 px-3 py-2 shadow-sm">
+                <Link
+                  href={route.storeDetail(store.id)}
+                  className="flex-1 min-w-0"
+                >
+                  <p className="text-sm text-gray-900 truncate flex items-center gap-2">
+                    <span className="font-medium hover:text-indigo-600 truncate">{store.name}</span>
+                    <span
+                      className="inline-flex items-center justify-center rounded-full bg-gray-100 text-gray-700 text-[11px] font-semibold px-2 py-0.5 shrink-0"
+                      title={`${store.purchase_count} purchase${store.purchase_count === 1 ? '' : 's'}`}
                     >
-                      <p className="text-sm text-gray-900 truncate flex items-center gap-2">
-                        <span className="font-medium hover:text-indigo-600 truncate">{store.name}</span>
-                        <span
-                          className="inline-flex items-center justify-center rounded-full bg-gray-100 text-gray-700 text-[11px] font-semibold px-2 py-0.5 shrink-0"
-                          title={`${store.purchase_count} purchase${store.purchase_count === 1 ? '' : 's'}`}
-                        >
-                          {store.purchase_count}
-                        </span>
-                        {distance != null && distance <= GEO_THRESHOLD_METRES && (
-                          <span className="ml-2 inline-flex items-center rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700 align-middle">
-                            Nearby
-                          </span>
-                        )}
-                      </p>
-                    </Link>
-                    <a
-                      href={`https://www.google.com/maps/search/?api=1&query=${store.geo_lat},${store.geo_lng}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="ml-2 inline-flex items-center gap-1 text-xs text-gray-400 hover:text-gray-600 hover:underline shrink-0"
-                      aria-label={`Open ${store.name} in maps`}
-                    >
-                      <span>{formatDistance(distance)}</span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            )}
+                      {store.purchase_count}
+                    </span>
+                    {distance != null && distance <= GEO_THRESHOLD_METRES && (
+                      <span className="ml-2 inline-flex items-center rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700 align-middle">
+                        Nearby
+                      </span>
+                    )}
+                  </p>
+                </Link>
+                {hasGeo && (
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${store.geo_lat},${store.geo_lng}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="ml-2 inline-flex items-center gap-1 text-xs text-gray-400 hover:text-gray-600 hover:underline shrink-0"
+                    aria-label={`Open ${store.name} in maps`}
+                  >
+                    <span>{formatDistance(distance)}</span>
+                  </a>
+                )}
+              </li>
+            ))}
+          </ul>
 
-            {locationState === 'unavailable' && sortedWithDistance.length > 0 && (
-              <p className="text-xs text-gray-500 mt-2">
-                Allow location access to sort by nearest distance.
-              </p>
-            )}
-          </section>
-
-          <section>
-            <div className="mb-2">
-              <SectionHeader
-                title="Stores Without Geolocation"
-                count={storesWithoutGeo.length}
-              />
-            </div>
-
-            {storesWithoutGeo.length === 0 ? (
-              <p className="text-sm text-gray-400 bg-white border border-gray-200 rounded-xl px-3 py-2">
-                All filtered stores have geolocation.
-              </p>
-            ) : (
-              <ul className="space-y-2">
-                {storesWithoutGeo.map((store) => (
-                  <li key={store.id} className="flex items-center justify-between bg-white rounded-xl border border-gray-200 px-3 py-2 shadow-sm">
-                    <Link
-                      href={route.storeDetail(store.id)}
-                      className="flex-1 min-w-0 text-sm text-gray-900 hover:text-indigo-600"
-                    >
-                      <p className="flex items-center gap-2">
-                        <span className="font-medium truncate">{store.name}</span>
-                        <span
-                          className="inline-flex items-center justify-center rounded-full bg-gray-100 text-gray-700 text-[11px] font-semibold px-2 py-0.5 shrink-0"
-                          title={`${store.purchase_count} purchase${store.purchase_count === 1 ? '' : 's'}`}
-                        >
-                          {store.purchase_count}
-                        </span>
-                      </p>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+          {locationState === 'unavailable' && storesWithGeo.length > 0 && (
+            <p className="text-xs text-gray-500">
+              Allow location access to sort by nearest distance.
+            </p>
+          )}
         </div>
       )}
     </div>
