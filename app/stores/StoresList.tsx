@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import SpendSummary from '@/components/SpendSummary'
 import SectionHeader from '@/components/SectionHeader'
-import type { Store } from '@/lib/types'
+import type { SpendPurchase, Store } from '@/lib/types'
 import { haversineDistance, GEO_THRESHOLD_METRES } from '@/lib/geo'
 import { route } from '@/lib/routes'
 
@@ -13,6 +14,7 @@ type StoreWithCount = Store & {
 
 type Props = {
   stores: StoreWithCount[]
+  purchases: Array<SpendPurchase & { store_id: string | null }>
 }
 
 type GeoResolution =
@@ -55,7 +57,7 @@ function resolveGeolocationOnce(): Promise<GeoResolution> {
   return geoResolutionInFlight
 }
 
-export default function StoresList({ stores: initialStores }: Props) {
+export default function StoresList({ stores: initialStores, purchases }: Props) {
   const stores = initialStores
   const [filterQuery, setFilterQuery] = useState('')
   const [geoResolution, setGeoResolution] = useState<GeoResolution | null>(() => geoResolutionCache)
@@ -82,6 +84,10 @@ export default function StoresList({ stores: initialStores }: Props) {
   const filteredStores = normalizedQuery
     ? stores.filter((store) => store.name.toLowerCase().includes(normalizedQuery))
     : stores
+  const filteredStoreIds = new Set(filteredStores.map((store) => store.id))
+  const filteredPurchases = purchases.filter(
+    (purchase) => purchase.store_id != null && filteredStoreIds.has(purchase.store_id)
+  )
   const geolocationResolved = locationState !== 'idle'
 
   const storesWithGeo = filteredStores.filter(
@@ -126,6 +132,8 @@ export default function StoresList({ stores: initialStores }: Props) {
           />
         </div>
       )}
+
+      <SpendSummary purchases={filteredPurchases} className="mt-0 mb-3" />
 
       {stores.length === 0 ? (
         <p className="text-sm text-gray-400 text-center py-8">No stores yet.</p>

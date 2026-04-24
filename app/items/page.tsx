@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import PageHeader from '@/components/PageHeader'
 import BottomNav from '@/components/BottomNav'
 import ItemsList from './ItemsList'
-import type { Item } from '@/lib/types'
+import type { Item, SpendPurchase } from '@/lib/types'
 import { ROUTES } from '@/lib/routes'
 
 export const metadata: Metadata = {
@@ -23,7 +23,7 @@ export default async function ItemsPage() {
       .order('name'),
     supabase
       .from('purchases')
-      .select('item_id'),
+      .select('item_id, purchased_at, quantity, unit_price_eur'),
   ])
 
   const purchaseCountByItemId = new Map<string, number>()
@@ -52,11 +52,13 @@ export default async function ItemsPage() {
       return a.name.localeCompare(b.name)
     })
 
+  const itemPurchases = (purchases ?? []) as Array<SpendPurchase & { item_id: string | null }>
+
   return (
     <div className="min-h-screen pb-bottom-nav">
       <PageHeader title="Item Catalog" />
 
-      <ItemsList items={itemsWithCounts} />
+      <ItemsList items={itemsWithCounts} purchases={itemPurchases} />
 
       <BottomNav />
     </div>

@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import PurchaseCard from '@/components/PurchaseCard'
 import EmptyState from '@/components/EmptyState'
+import SpendSummary from '@/components/SpendSummary'
 import SectionHeader from '@/components/SectionHeader'
 import { comparePurchasesByRecency } from '@/lib/types'
 import type { Purchase } from '@/lib/types'
@@ -143,6 +144,8 @@ export default function PurchasesSearchList({ initialPurchases }: Props) {
           )}
         </div>
       )}
+
+      <SpendSummary purchases={results} />
 
       <div className={`${showSearch ? 'mt-3' : 'mt-0'} mb-2`}>
         <SectionHeader title={sectionTitle} count={results.length} />

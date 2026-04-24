@@ -51,6 +51,13 @@ export type ActionResult<T = void> =
   | { success: true; data: T }
   | { success: false; error: string }
 
+const eurFormatter = new Intl.NumberFormat('en-IE', {
+  style: 'currency',
+  currency: 'EUR',
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})
+
 export type PricePerLiter = number | null
 
 export function computePricePerLiter(
@@ -68,7 +75,81 @@ export function formatPricePerLiter(ppl: PricePerLiter): string {
 }
 
 export function formatPrice(price: string | number): string {
-  return `€${Number(price).toFixed(2)}`
+  return eurFormatter.format(Number(price))
+}
+
+export type SpendTotals = {
+  day: number
+  week: number
+  month: number
+  year: number
+  allTime: number
+}
+
+export type SpendPurchase = Pick<Purchase, 'purchased_at' | 'quantity' | 'unit_price_eur'>
+
+function startOfLocalDay(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate())
+}
+
+function startOfLocalWeek(date: Date): Date {
+  const start = startOfLocalDay(date)
+  const day = start.getDay()
+  const offset = day === 0 ? 6 : day - 1
+  start.setDate(start.getDate() - offset)
+  return start
+}
+
+function parsePurchaseDate(date: string): Date {
+  return new Date(`${date}T00:00:00`)
+}
+
+export function calculateSpendTotals(
+  purchases: SpendPurchase[],
+  now: Date = new Date()
+): SpendTotals {
+  const startOfDay = startOfLocalDay(now)
+  const startOfWeek = startOfLocalWeek(now)
+  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1)
+  const startOfYear = new Date(now.getFullYear(), 0, 1)
+
+  const totals: SpendTotals = {
+    day: 0,
+    week: 0,
+    month: 0,
+    year: 0,
+    allTime: 0,
+  }
+
+  for (const purchase of purchases) {
+    const purchaseDate = parsePurchaseDate(purchase.purchased_at)
+    const quantity = typeof purchase.quantity === 'number' && purchase.quantity > 0 ? purchase.quantity : 1
+    const purchaseTotal = Number(purchase.unit_price_eur) * quantity
+
+    if (Number.isNaN(purchaseTotal)) {
+      continue
+    }
+
+    totals.allTime += purchaseTotal
+
+    if (purchaseDate >= startOfYear) {
+      totals.year += purchaseTotal
+    }
+
+    if (purchaseDate >= startOfMonth) {
+      totals.month += purchaseTotal
+    }
+
+    if (purchaseDate >= startOfWeek) {
+      totals.week += purchaseTotal
+    }
+
+    if (purchaseDate >= startOfDay) {
+      totals.day += purchaseTotal
+    }
+  }
+
+  return totals
 }
 
 export function getHostname(url: string | null): string | null {
