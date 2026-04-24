@@ -5,9 +5,9 @@ import { useRouter } from 'next/navigation'
 import { updatePurchase, deletePurchase } from '@/lib/actions/purchases'
 import ErrorAlert from '@/components/ErrorAlert'
 import SuccessAlert from '@/components/SuccessAlert'
-import PurchaseNameInput from '@/components/PurchaseNameInput'
+import ItemTypeaheadInput from '@/components/ItemTypeaheadInput'
 import CategoryTypeaheadInput from '@/components/CategoryTypeaheadInput'
-import StoreSelector from '@/components/StoreSelector'
+import StoreTypeaheadInput from '@/components/StoreTypeaheadInput'
 import type { Item, Purchase, Store } from '@/lib/types'
 import { ROUTES } from '@/lib/routes'
 
@@ -153,7 +153,7 @@ export default function EditPurchaseForm({ purchase, lastStoreId = null }: Props
     <form onSubmit={handleSave} noValidate className="max-w-lg mx-auto px-4 pt-4 pb-8 space-y-5">
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">Store *</label>
-        <StoreSelector
+        <StoreTypeaheadInput
           value={store}
           prioritizedStoreId={lastStoreId}
           onChange={(s) => {
@@ -213,7 +213,7 @@ export default function EditPurchaseForm({ purchase, lastStoreId = null }: Props
 
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">Item *</label>
-        <PurchaseNameInput
+        <ItemTypeaheadInput
           value={itemName}
           onChange={handleItemNameChange}
           onItemSelect={handleItemSelect}

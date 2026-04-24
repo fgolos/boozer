@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback, useId } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import type { Store } from '@/lib/types'
 import { GEO_THRESHOLD_METRES, haversineDistance } from '@/lib/geo'
@@ -25,7 +25,7 @@ type Props = {
   prioritizedStoreId?: string | null
 }
 
-export default function StoreSelector({
+export default function StoreTypeaheadInput({
   value,
   onChange,
   onNewName,
@@ -35,8 +35,11 @@ export default function StoreSelector({
   const [draftQuery, setDraftQuery] = useState('')
   const [results, setResults] = useState<RankedStore[]>([])
   const [open, setOpen] = useState(false)
+  const [highlightedIndex, setHighlightedIndex] = useState(-1)
   const [userCoords, setUserCoords] = useState<UserCoords | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
+  const optionRefs = useRef<Map<string, HTMLButtonElement>>(new Map())
+  const listboxId = useId()
   const supabase = createClient()
 
   const query = value?.name ?? draftQuery
@@ -148,6 +151,7 @@ export default function StoreSelector({
 
   const handleFocus = () => {
     setOpen(true)
+    setHighlightedIndex(-1)
     search(query)
   }
 
@@ -186,6 +190,7 @@ export default function StoreSelector({
     setDraftQuery('')
     onNewName?.(null)
     setOpen(false)
+    setHighlightedIndex(-1)
   }
 
   const storeStatus = (() => {
@@ -214,6 +219,38 @@ export default function StoreSelector({
   })()
 
   const visibleResults = results.slice(0, MAX_DROPDOWN_RESULTS)
+  const activeDescendantId =
+    highlightedIndex >= 0 && highlightedIndex < visibleResults.length
+      ? `${listboxId}-option-${visibleResults[highlightedIndex].store.id}`
+      : undefined
+
+  useEffect(() => {
+    if (!open) {
+      setHighlightedIndex(-1)
+      return
+    }
+
+    if (highlightedIndex === -1 && visibleResults.length > 0) {
+      setHighlightedIndex(0)
+      return
+    }
+
+    if (highlightedIndex >= visibleResults.length) {
+      setHighlightedIndex(visibleResults.length - 1)
+    }
+  }, [open, highlightedIndex, visibleResults.length])
+
+  useEffect(() => {
+    if (!open || highlightedIndex < 0 || highlightedIndex >= visibleResults.length) {
+      return
+    }
+
+    const key = visibleResults[highlightedIndex].store.id
+    const optionEl = optionRefs.current.get(key)
+    if (!optionEl) return
+
+    optionEl.scrollIntoView({ block: 'nearest' })
+  }, [open, highlightedIndex, visibleResults])
 
   return (
     <div ref={containerRef} className="relative">
@@ -232,9 +269,63 @@ export default function StoreSelector({
           }
         }}
         onFocus={handleFocus}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            if (open) {
+              e.preventDefault()
+              setOpen(false)
+              setHighlightedIndex(-1)
+            }
+            return
+          }
+
+          if (e.key === 'ArrowDown') {
+            e.preventDefault()
+            if (!open) {
+              setOpen(true)
+              search(query)
+            }
+            setHighlightedIndex((prev) => {
+              if (visibleResults.length === 0) return -1
+              if (prev < 0) return 0
+              return (prev + 1) % visibleResults.length
+            })
+            return
+          }
+
+          if (e.key === 'ArrowUp') {
+            e.preventDefault()
+            if (!open) {
+              setOpen(true)
+              search(query)
+            }
+            setHighlightedIndex((prev) => {
+              if (visibleResults.length === 0) return -1
+              if (prev < 0) return visibleResults.length - 1
+              return (prev - 1 + visibleResults.length) % visibleResults.length
+            })
+            return
+          }
+
+          if (e.key === 'Enter' && open && highlightedIndex >= 0 && highlightedIndex < visibleResults.length) {
+            e.preventDefault()
+            handleSelect(visibleResults[highlightedIndex].store)
+            return
+          }
+
+          if (e.key === 'Tab') {
+            setOpen(false)
+            setHighlightedIndex(-1)
+          }
+        }}
         placeholder={placeholder}
         className="w-full border border-gray-300 rounded-lg px-3 py-2 pr-24 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
         autoComplete="off"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={open}
+        aria-controls={listboxId}
+        aria-activedescendant={activeDescendantId}
       />
       {storeStatus ? (
         <span
@@ -246,16 +337,40 @@ export default function StoreSelector({
         </span>
       ) : null}
       {open && (
-        <div className="absolute z-50 mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-lg max-h-52 overflow-y-auto">
+        <div
+          id={listboxId}
+          role="listbox"
+          className="absolute z-50 mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-lg max-h-52 overflow-y-auto"
+        >
           {visibleResults.length === 0 && !query.trim() && (
             <p className="px-3 py-2 text-sm text-gray-400">No stores yet</p>
           )}
-          {visibleResults.map(({ store, distance }) => (
+          {visibleResults.map(({ store, distance }, index) => (
             <button
+              id={`${listboxId}-option-${store.id}`}
               key={store.id}
               type="button"
-              onMouseDown={(e) => { e.preventDefault(); handleSelect(store) }}
-              className="w-full px-3 py-2 text-sm hover:bg-indigo-50 transition-colors"
+              role="option"
+              aria-selected={index === highlightedIndex}
+              ref={(el) => {
+                if (el) {
+                  optionRefs.current.set(store.id, el)
+                } else {
+                  optionRefs.current.delete(store.id)
+                }
+              }}
+              onMouseDown={(e) => {
+                e.preventDefault()
+              }}
+              onClick={() => {
+                handleSelect(store)
+              }}
+              onMouseEnter={() => {
+                setHighlightedIndex(index)
+              }}
+              className={`w-full px-3 py-2 text-sm transition-colors text-left ${
+                index === highlightedIndex ? 'bg-indigo-100' : 'hover:bg-indigo-50'
+              }`}
             >
               <span className="flex items-center gap-2">
                 <span className="min-w-0 flex items-center gap-2 text-left text-gray-900">
