@@ -50,3 +50,4 @@ In Supabase Dashboard → Auth → Settings:
 ## Documentation
 
 See [docs/SPEC.md](docs/SPEC.md) for the full product + technical specification.
+See [docs/SUPABASE_BACKUP_RUNBOOK.md](docs/SUPABASE_BACKUP_RUNBOOK.md) for backup/restore operations.

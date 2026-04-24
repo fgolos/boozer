@@ -30,6 +30,10 @@ Thumbs.db
 *.swp
 *.swo
 
+# Backup and restore
+.backup-config.ps1
+/backups/
+
 # TypeScript
 *.tsbuildinfo
 next-env.d.ts

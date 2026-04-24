@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "db:init": "powershell -ExecutionPolicy Bypass -File scripts/supabase-init.ps1",
+    "db:backup": "powershell -ExecutionPolicy Bypass -File scripts/supabase-backup.ps1",
+    "db:restore": "powershell -ExecutionPolicy Bypass -File scripts/supabase-restore.ps1"
   },
   "dependencies": {
     "@supabase/ssr": "^0.10.2",
