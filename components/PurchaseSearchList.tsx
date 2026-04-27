@@ -11,6 +11,8 @@ import SpendSummary from '@/components/SpendSummary'
 
 type PurchaseContext = 'default' | 'store' | 'item'
 
+const NO_INITIAL_PURCHASES: Purchase[] = []
+
 type Props = {
   initialPurchases?: Purchase[]
   canSearch: boolean
@@ -30,7 +32,7 @@ type Props = {
 }
 
 export default function PurchaseSearchList({
-  initialPurchases = [],
+  initialPurchases = NO_INITIAL_PURCHASES,
   canSearch,
   placeholder,
   baseHref,

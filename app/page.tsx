@@ -12,19 +12,14 @@ import SectionHeader from '@/components/SectionHeader'
 import GeoStoreLink from './GeoStoreLink'
 import { Suspense } from 'react'
 import SearchResults from './SearchResults'
+import HideWhenSearching from './HideWhenSearching'
 import { ROUTES } from '@/lib/routes'
 
 export const metadata: Metadata = {
   title: 'Dashboard',
 }
 
-export default async function DashboardPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ q?: string }>
-}) {
-  const params = await searchParams
-  const hasQuery = !!params.q?.trim()
+export default async function DashboardPage() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect(ROUTES.login)
@@ -62,43 +57,45 @@ export default async function DashboardPage({
             <SearchResults canSearch={purchases.length > 0} />
           </Suspense>
 
-          {!hasQuery && (
-            <section className="space-y-3">
-              <SectionHeader
-                title="Recent Purchases"
-                count={purchases.length}
-                action={
-                  <Link
-                    href={ROUTES.purchases}
-                    className="text-xs text-indigo-600 font-medium hover:underline"
-                  >
-                    View all
-                  </Link>
-                }
-              />
-
-              {purchases.length === 0 ? (
-                <EmptyState
-                  title="No purchases yet"
-                  description="Start tracking your purchases."
+          <Suspense>
+            <HideWhenSearching>
+              <section className="space-y-3">
+                <SectionHeader
+                  title="Recent Purchases"
+                  count={purchases.length}
                   action={
                     <Link
-                      href={ROUTES.purchasesNew}
-                      className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-sm"
+                      href={ROUTES.purchases}
+                      className="text-xs text-indigo-600 font-medium hover:underline"
                     >
-                      Add purchase
+                      View all
                     </Link>
                   }
                 />
-              ) : (
-                <div className="space-y-3">
-                  {purchases.map((purchase) => (
-                    <PurchaseCard key={purchase.id} purchase={purchase} />
-                  ))}
-                </div>
-              )}
-            </section>
-          )}
+
+                {purchases.length === 0 ? (
+                  <EmptyState
+                    title="No purchases yet"
+                    description="Start tracking your purchases."
+                    action={
+                      <Link
+                        href={ROUTES.purchasesNew}
+                        className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-sm"
+                      >
+                        Add purchase
+                      </Link>
+                    }
+                  />
+                ) : (
+                  <div className="space-y-3">
+                    {purchases.map((purchase) => (
+                      <PurchaseCard key={purchase.id} purchase={purchase} />
+                    ))}
+                  </div>
+                )}
+              </section>
+            </HideWhenSearching>
+          </Suspense>
         </div>
 
       </main>
