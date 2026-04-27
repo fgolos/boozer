@@ -205,6 +205,29 @@ export async function updatePurchase(
   return { success: true, data }
 }
 
+export async function getPurchaseQuantityHistory(): Promise<ActionResult<number[]>> {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { success: false, error: 'Not authenticated' }
+
+  const { data, error } = await supabase
+    .from('purchases')
+    .select('quantity')
+    .eq('user_id', user.id)
+
+  if (error) return { success: false, error: error.message }
+
+  const previousQuantities = Array.from(
+    new Set(
+      (data ?? [])
+        .map((row) => row.quantity)
+        .filter((value): value is number => Number.isInteger(value) && value > 0)
+    )
+  ).sort((a, b) => a - b)
+
+  return { success: true, data: previousQuantities }
+}
+
 export async function deletePurchase(id: string): Promise<ActionResult> {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()

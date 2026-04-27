@@ -1,8 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { updatePurchase, deletePurchase } from '@/lib/actions/purchases'
+import { updatePurchase, deletePurchase, getPurchaseQuantityHistory } from '@/lib/actions/purchases'
+import { getItemVolumeHistory } from '@/lib/actions/items'
 import ErrorAlert from '@/components/ErrorAlert'
 import SuccessAlert from '@/components/SuccessAlert'
 import ItemTypeaheadInput from '@/components/ItemTypeaheadInput'
@@ -29,12 +30,20 @@ export default function EditPurchaseForm({ purchase, lastStoreId = null }: Props
   const [price, setPrice] = useState(String(purchase.unit_price_eur))
   const [volume, setVolume] = useState(String(purchase.unit_volume_ml ?? ''))
   const [quantity, setQuantity] = useState(String(purchase.quantity))
+  const [quantityOptions, setQuantityOptions] = useState<number[]>([])
+  const [quantityOptionsLoading, setQuantityOptionsLoading] = useState(false)
+  const [showQuantitySuggestions, setShowQuantitySuggestions] = useState(false)
+  const [activeQuantityIndex, setActiveQuantityIndex] = useState(-1)
   const [date, setDate] = useState(purchase.purchased_at)
   const [notes, setNotes] = useState(purchase.notes ?? '')
   const [productUrl, setProductUrl] = useState(purchase.product_url ?? '')
   const [legacyName, setLegacyName] = useState(purchase.legacy_name ?? '')
   const [fxCurrency, setFxCurrency] = useState(purchase.fx_currency ?? '')
   const [fxPrice, setFxPrice] = useState(purchase.fx_unit_price != null ? String(purchase.fx_unit_price) : '')
+  const [volumeOptions, setVolumeOptions] = useState<number[]>([])
+  const [volumeOptionsLoading, setVolumeOptionsLoading] = useState(false)
+  const [showVolumeSuggestions, setShowVolumeSuggestions] = useState(false)
+  const [activeVolumeIndex, setActiveVolumeIndex] = useState(-1)
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -83,8 +92,72 @@ export default function EditPurchaseForm({ purchase, lastStoreId = null }: Props
     if (selectedItem && value.trim().toLowerCase() !== selectedItem.name.toLowerCase()) {
       setSelectedItem(null)
       setNewItemCategory('')
+      setVolumeOptions([])
+      setShowVolumeSuggestions(false)
     }
   }
+
+  useEffect(() => {
+    let cancelled = false
+
+    const loadVolumeHistory = async () => {
+      if (!selectedItem?.id) {
+        setVolumeOptions([])
+        setShowVolumeSuggestions(false)
+        return
+      }
+
+      setVolumeOptionsLoading(true)
+      const result = await getItemVolumeHistory(selectedItem.id)
+      if (cancelled) return
+
+      setVolumeOptionsLoading(false)
+      if (!result.success) {
+        setVolumeOptions([])
+        return
+      }
+
+      setVolumeOptions(result.data.previousVolumes)
+    }
+
+    void loadVolumeHistory()
+
+    return () => {
+      cancelled = true
+    }
+  }, [selectedItem?.id])
+
+  const filteredVolumeOptions = volumeOptions.filter((option) =>
+    String(option).includes(volume.trim())
+  )
+  const filteredQuantityOptions = quantityOptions.filter((option) =>
+    String(option).includes(quantity.trim())
+  )
+
+  useEffect(() => {
+    let cancelled = false
+
+    const loadQuantityHistory = async () => {
+      setQuantityOptionsLoading(true)
+      const result = await getPurchaseQuantityHistory()
+      if (cancelled) return
+
+      setQuantityOptionsLoading(false)
+      if (!result.success) {
+        setQuantityOptions([])
+        setShowQuantitySuggestions(false)
+        return
+      }
+
+      setQuantityOptions(result.data)
+    }
+
+    void loadQuantityHistory()
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const itemStatusText = itemName.trim()
     ? (selectedItem ? (selectedItem.category || 'Existing') : 'New')
@@ -96,9 +169,13 @@ export default function EditPurchaseForm({ purchase, lastStoreId = null }: Props
     if (!store && !pendingStoreName?.trim()) { setError('Store is required.'); return }
     if (!itemName.trim()) { setError('Item is required.'); return }
     if (!quantity.trim()) { setError('Quantity is required.'); return }
+    if (!/^\d+$/.test(quantity.trim()) || parseInt(quantity.trim(), 10) <= 0) { setError('Quantity must be a positive whole number.'); return }
     if (!date.trim()) { setError('Date is required.'); return }
     if (!price.trim()) { setError('Price is required.'); return }
     if (isNaN(Number(price))) { setError('Price must be a valid number.'); return }
+    if (volume.trim() && (!/^\d+$/.test(volume.trim()) || parseInt(volume.trim()) <= 0)) { setError('Volume must be a positive whole number.'); return }
+    const fxPriceTrimmed = fxPrice.trim()
+    if (fxPriceTrimmed && !/^(?:\d+|\d*\.\d+)$/.test(fxPriceTrimmed)) { setError('FX Price must be a valid non-negative decimal number.'); return }
     if (!selectedItem && !newItemCategory.trim()) {
       setError('Category is required for new items.');
       return
@@ -109,6 +186,8 @@ export default function EditPurchaseForm({ purchase, lastStoreId = null }: Props
       newStoreGeo = parseCoords(newStoreCoords)
       if (!newStoreGeo) { setError('Invalid store coordinates. Use format: lat,lng (e.g. 48.8566,2.3522)'); return }
     }
+
+    const parsedQuantity = parseInt(quantity.trim(), 10)
 
     setSaving(true)
     setError(null)
@@ -121,11 +200,11 @@ export default function EditPurchaseForm({ purchase, lastStoreId = null }: Props
       }),
       legacy_name: legacyName.trim() || null,
       purchased_at: date,
-      quantity: parseInt(quantity) || 1,
+      quantity: parsedQuantity,
       unit_volume_ml: volume ? parseInt(volume) : null,
       unit_price_eur: parseFloat(price),
       fx_currency: fxCurrency || null,
-      fx_unit_price: fxPrice ? parseFloat(fxPrice) : null,
+      fx_unit_price: fxPriceTrimmed ? parseFloat(fxPriceTrimmed) : null,
       product_url: productUrl || null,
       notes: notes || null,
       item_id: selectedItem?.id,
@@ -241,39 +320,188 @@ export default function EditPurchaseForm({ purchase, lastStoreId = null }: Props
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Price (€) *</label>
           <input
-            type="number"
+            type="text"
+            inputMode="decimal"
             value={price}
             onChange={(e) => {
               setPrice(e.target.value)
             }}
-            step="0.01"
-            min="0"
             className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Volume (mL) <span className="font-normal">(optional)</span></label>
-          <input
-            type="number"
-            value={volume}
-            onChange={(e) => {
-              setVolume(e.target.value)
-            }}
-            min="0"
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-          />
+          <div className="relative">
+            <input
+              type="text"
+              inputMode="numeric"
+              value={volume}
+              onFocus={() => {
+                if (selectedItem && volumeOptions.length > 0) {
+                  setShowVolumeSuggestions(true)
+                }
+              }}
+              onBlur={() => {
+                setTimeout(() => {
+                  setShowVolumeSuggestions(false)
+                  setActiveVolumeIndex(-1)
+                }, 120)
+              }}
+              onChange={(e) => {
+                setVolume(e.target.value)
+                setActiveVolumeIndex(-1)
+                if (selectedItem && volumeOptions.length > 0) {
+                  setShowVolumeSuggestions(true)
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowDown') {
+                  e.preventDefault()
+                  if (!showVolumeSuggestions && selectedItem && volumeOptions.length > 0) {
+                    setShowVolumeSuggestions(true)
+                    setActiveVolumeIndex(0)
+                  } else if (showVolumeSuggestions) {
+                    setActiveVolumeIndex((i) => Math.min(i + 1, filteredVolumeOptions.length - 1))
+                  }
+                } else if (e.key === 'ArrowUp') {
+                  e.preventDefault()
+                  if (showVolumeSuggestions) {
+                    setActiveVolumeIndex((i) => Math.max(i - 1, 0))
+                  }
+                } else if (e.key === 'Enter' && showVolumeSuggestions && activeVolumeIndex >= 0) {
+                  e.preventDefault()
+                  setVolume(String(filteredVolumeOptions[activeVolumeIndex]))
+                  setShowVolumeSuggestions(false)
+                  setActiveVolumeIndex(-1)
+                } else if (e.key === 'Escape') {
+                  setShowVolumeSuggestions(false)
+                  setActiveVolumeIndex(-1)
+                } else if (e.key === 'Tab' && showVolumeSuggestions && activeVolumeIndex >= 0) {
+                  setVolume(String(filteredVolumeOptions[activeVolumeIndex]))
+                  setShowVolumeSuggestions(false)
+                  setActiveVolumeIndex(-1)
+                }
+              }}
+              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+            {selectedItem && volumeOptions.length > 0 && showVolumeSuggestions ? (
+              <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg">
+                <ul className="max-h-44 overflow-y-auto py-1">
+                  {filteredVolumeOptions.length > 0 ? (
+                    filteredVolumeOptions.map((option, idx) => (
+                      <li key={option}>
+                        <button
+                          type="button"
+                          tabIndex={-1}
+                          onMouseDown={(e) => {
+                            e.preventDefault()
+                            setVolume(String(option))
+                            setShowVolumeSuggestions(false)
+                            setActiveVolumeIndex(-1)
+                          }}
+                          className={`w-full px-3 py-2 text-left text-sm ${idx === activeVolumeIndex ? 'bg-indigo-50 text-indigo-700' : 'text-gray-700 hover:bg-gray-50'}`}
+                        >
+                          {option} mL
+                        </button>
+                      </li>
+                    ))
+                  ) : (
+                    <li className="px-3 py-2 text-sm text-gray-500">No matching previous volumes</li>
+                  )}
+                </ul>
+              </div>
+            ) : null}
+          </div>
+          {volumeOptionsLoading && selectedItem ? (
+            <p className="mt-1 text-xs text-gray-500">Checking previous volumes…</p>
+          ) : null}
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Quantity *</label>
-          <input
-            type="number"
-            value={quantity}
-            onChange={(e) => {
-              setQuantity(e.target.value)
-            }}
-            min="1"
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-          />
+          <div className="relative">
+            <input
+              type="text"
+              inputMode="numeric"
+              value={quantity}
+              onFocus={() => {
+                if (quantityOptions.length > 0) {
+                  setShowQuantitySuggestions(true)
+                }
+              }}
+              onBlur={() => {
+                setTimeout(() => {
+                  setShowQuantitySuggestions(false)
+                  setActiveQuantityIndex(-1)
+                }, 120)
+              }}
+              onChange={(e) => {
+                setQuantity(e.target.value)
+                setActiveQuantityIndex(-1)
+                if (quantityOptions.length > 0) {
+                  setShowQuantitySuggestions(true)
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowDown') {
+                  e.preventDefault()
+                  if (!showQuantitySuggestions && quantityOptions.length > 0) {
+                    setShowQuantitySuggestions(true)
+                    setActiveQuantityIndex(0)
+                  } else if (showQuantitySuggestions) {
+                    setActiveQuantityIndex((i) => Math.min(i + 1, filteredQuantityOptions.length - 1))
+                  }
+                } else if (e.key === 'ArrowUp') {
+                  e.preventDefault()
+                  if (showQuantitySuggestions) {
+                    setActiveQuantityIndex((i) => Math.max(i - 1, 0))
+                  }
+                } else if (e.key === 'Enter' && showQuantitySuggestions && activeQuantityIndex >= 0) {
+                  e.preventDefault()
+                  setQuantity(String(filteredQuantityOptions[activeQuantityIndex]))
+                  setShowQuantitySuggestions(false)
+                  setActiveQuantityIndex(-1)
+                } else if (e.key === 'Escape') {
+                  setShowQuantitySuggestions(false)
+                  setActiveQuantityIndex(-1)
+                } else if (e.key === 'Tab' && showQuantitySuggestions && activeQuantityIndex >= 0) {
+                  setQuantity(String(filteredQuantityOptions[activeQuantityIndex]))
+                  setShowQuantitySuggestions(false)
+                  setActiveQuantityIndex(-1)
+                }
+              }}
+              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+            {quantityOptions.length > 0 && showQuantitySuggestions ? (
+              <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg">
+                <ul className="max-h-44 overflow-y-auto py-1">
+                  {filteredQuantityOptions.length > 0 ? (
+                    filteredQuantityOptions.map((option, idx) => (
+                      <li key={option}>
+                        <button
+                          type="button"
+                          tabIndex={-1}
+                          onMouseDown={(e) => {
+                            e.preventDefault()
+                            setQuantity(String(option))
+                            setShowQuantitySuggestions(false)
+                            setActiveQuantityIndex(-1)
+                          }}
+                          className={`w-full px-3 py-2 text-left text-sm ${idx === activeQuantityIndex ? 'bg-indigo-50 text-indigo-700' : 'text-gray-700 hover:bg-gray-50'}`}
+                        >
+                          {option}
+                        </button>
+                      </li>
+                    ))
+                  ) : (
+                    <li className="px-3 py-2 text-sm text-gray-500">No matching previous quantities</li>
+                  )}
+                </ul>
+              </div>
+            ) : null}
+          </div>
+          {quantityOptionsLoading ? (
+            <p className="mt-1 text-xs text-gray-500">Checking previous quantities…</p>
+          ) : null}
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Date *</label>
@@ -302,14 +530,13 @@ export default function EditPurchaseForm({ purchase, lastStoreId = null }: Props
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">FX Price <span className="font-normal">(optional)</span></label>
           <input
-            type="number"
+            type="text"
+            inputMode="decimal"
             value={fxPrice}
             onChange={(e) => {
               setFxPrice(e.target.value)
             }}
             placeholder="0.00"
-            step="0.01"
-            min="0"
             className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
         </div>
