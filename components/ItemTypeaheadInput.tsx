@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef, useCallback, useId } from 'react'
+import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import type { Item } from '@/lib/types'
 
@@ -15,6 +16,7 @@ type Props = {
   placeholder?: string
   statusText?: string | null
   statusTone?: 'muted' | 'new'
+  statusLink?: string | null
 }
 
 export default function ItemTypeaheadInput({
@@ -24,6 +26,7 @@ export default function ItemTypeaheadInput({
   placeholder = 'Search or create item…',
   statusText = null,
   statusTone = 'muted',
+  statusLink = null,
 }: Props) {
   const [results, setResults] = useState<Suggestion[]>([])
   const [open, setOpen] = useState(false)
@@ -189,13 +192,23 @@ export default function ItemTypeaheadInput({
         aria-activedescendant={activeDescendantId}
       />
       {statusText ? (
-        <span
-          className={`pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs truncate max-w-[45%] ${
-            statusTone === 'new' ? 'text-amber-600' : 'text-gray-400'
-          }`}
-        >
-          {statusText}
-        </span>
+        statusTone === 'muted' && statusLink ? (
+          <Link
+            href={statusLink}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-xs truncate max-w-[45%] text-indigo-500 hover:underline"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {statusText}
+          </Link>
+        ) : (
+          <span
+            className={`pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs truncate max-w-[45%] ${
+              statusTone === 'new' ? 'text-amber-600' : 'text-gray-400'
+            }`}
+          >
+            {statusText}
+          </span>
+        )
       ) : null}
       {open && results.length > 0 && (
         <div

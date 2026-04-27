@@ -13,7 +13,7 @@ import WishlistRemovePrompt from '@/components/WishlistRemovePrompt'
 import type { Store, Item } from '@/lib/types'
 import { useGeo } from '@/lib/context/GeoContext'
 import { GEO_THRESHOLD_METRES, haversineDistance } from '@/lib/geo'
-import { ROUTES } from '@/lib/routes'
+import { ROUTES, route } from '@/lib/routes'
 
 type Props = {
   lastStoreId?: string | null
@@ -392,6 +392,7 @@ export default function NewPurchaseForm({ lastStoreId = null }: Props) {
           placeholder="Search or create item…"
           statusText={itemStatusText}
           statusTone={itemStatusTone}
+          statusLink={selectedItem ? route.itemDetail(selectedItem.id) : null}
         />
       </div>
 

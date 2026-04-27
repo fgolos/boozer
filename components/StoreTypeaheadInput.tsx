@@ -1,9 +1,11 @@
 'use client'
 
 import { useState, useEffect, useRef, useCallback, useId } from 'react'
+import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import type { Store } from '@/lib/types'
 import { GEO_THRESHOLD_METRES, haversineDistance } from '@/lib/geo'
+import { route } from '@/lib/routes'
 
 type UserCoords = {
   lat: number
@@ -328,13 +330,23 @@ export default function StoreTypeaheadInput({
         aria-activedescendant={activeDescendantId}
       />
       {storeStatus ? (
-        <span
-          className={`pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs truncate max-w-[45%] ${
-            storeStatus.tone === 'new' ? 'text-amber-600' : 'text-gray-400'
-          }`}
-        >
-          {storeStatus.text}
-        </span>
+        storeStatus.tone === 'muted' && value ? (
+          <Link
+            href={route.storeDetail(value.id)}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-xs truncate max-w-[45%] text-indigo-500 hover:underline"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {storeStatus.text}
+          </Link>
+        ) : (
+          <span
+            className={`pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs truncate max-w-[45%] ${
+              storeStatus.tone === 'new' ? 'text-amber-600' : 'text-gray-400'
+            }`}
+          >
+            {storeStatus.text}
+          </span>
+        )
       ) : null}
       {open && (
         <div

@@ -9,7 +9,7 @@ import ItemTypeaheadInput from '@/components/ItemTypeaheadInput'
 import CategoryTypeaheadInput from '@/components/CategoryTypeaheadInput'
 import StoreTypeaheadInput from '@/components/StoreTypeaheadInput'
 import type { Item, Purchase, Store } from '@/lib/types'
-import { ROUTES } from '@/lib/routes'
+import { ROUTES, route } from '@/lib/routes'
 
 type Props = {
   purchase: Purchase
@@ -220,6 +220,7 @@ export default function EditPurchaseForm({ purchase, lastStoreId = null }: Props
           placeholder="Search or create item…"
           statusText={itemStatusText}
           statusTone={itemStatusTone}
+          statusLink={selectedItem ? route.itemDetail(selectedItem.id) : null}
         />
       </div>
 
