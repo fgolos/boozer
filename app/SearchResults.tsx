@@ -18,12 +18,13 @@ export default function SearchResults({ canSearch }: Props) {
       buildSearchHref={route.homeWithQuery}
       runSearch={searchAllPurchases}
       sectionTitle="Purchases"
+      sectionActionPlacement="center"
       sectionAction={(
         <Link
-          href={ROUTES.purchases}
-          className="text-xs text-indigo-600 font-medium hover:underline"
+          href={ROUTES.purchasesNew}
+          className="inline-flex items-center text-xs text-indigo-600 hover:underline"
         >
-          View all
+          Add purchase
         </Link>
       )}
       showSectionWhenNoQuery={false}

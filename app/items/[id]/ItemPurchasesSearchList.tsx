@@ -17,8 +17,8 @@ export default function ItemPurchasesSearchList({
   initialPurchases,
 }: Props) {
   const runSearch = useCallback(
-    (supabase: Parameters<typeof searchPurchasesForItem>[0], searchQuery: string) => (
-      searchPurchasesForItem(supabase, itemId, searchQuery)
+    (supabase: Parameters<typeof searchPurchasesForItem>[0], searchQuery: string, limit?: number) => (
+      searchPurchasesForItem(supabase, itemId, searchQuery, limit)
     ),
     [itemId]
   )
@@ -32,11 +32,12 @@ export default function ItemPurchasesSearchList({
       buildSearchHref={(query) => route.itemDetailWithQuery(itemId, query)}
       runSearch={runSearch}
       sectionTitle="Purchases"
+      sectionActionPlacement="center"
       sectionCountVariant="badge"
       sectionAction={(
         <Link
           href={route.purchaseNewWithItem(itemId)}
-          className="text-xs text-indigo-600 hover:underline"
+          className="inline-flex items-center text-xs text-indigo-600 hover:underline"
         >
           Add purchase
         </Link>

@@ -63,14 +63,6 @@ export default async function DashboardPage() {
                 <SectionHeader
                   title="Recent Purchases"
                   count={purchases.length}
-                  action={
-                    <Link
-                      href={ROUTES.purchases}
-                      className="text-xs text-indigo-600 font-medium hover:underline"
-                    >
-                      View all
-                    </Link>
-                  }
                 />
 
                 {purchases.length === 0 ? (

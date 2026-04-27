@@ -5,13 +5,18 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import type { ReactNode } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import type { Purchase } from '@/lib/types'
+import { computePricePerLiter, getPurchaseDisplayName } from '@/lib/types'
 import PurchaseCard from '@/components/PurchaseCard'
+import PurchaseTable from '@/components/PurchaseTable'
+import type { PurchaseTableSortDir, PurchaseTableSortKey } from '@/components/PurchaseTable'
 import SectionHeader from '@/components/SectionHeader'
 import SpendSummary from '@/components/SpendSummary'
 
 type PurchaseContext = 'default' | 'store' | 'item'
+type ViewMode = 'card' | 'table'
 
 const NO_INITIAL_PURCHASES: Purchase[] = []
+const VIEW_MODE_STORAGE_KEY = 'boozer:purchases-view-mode'
 
 type Props = {
   initialPurchases?: Purchase[]
@@ -19,9 +24,10 @@ type Props = {
   placeholder: string
   baseHref: string
   buildSearchHref: (query: string) => string
-  runSearch: (supabase: ReturnType<typeof createClient>, searchQuery: string) => Promise<Purchase[]>
+  runSearch: (supabase: ReturnType<typeof createClient>, searchQuery: string, limit?: number) => Promise<Purchase[]>
   sectionTitle: string | ((hasQuery: boolean) => string)
   sectionAction?: ReactNode
+  sectionActionPlacement?: 'right' | 'afterCount' | 'center'
   sectionCountVariant?: 'text' | 'badge'
   includeSpendSummary?: boolean
   purchaseContext?: PurchaseContext
@@ -40,6 +46,7 @@ export default function PurchaseSearchList({
   runSearch,
   sectionTitle,
   sectionAction,
+  sectionActionPlacement = 'right',
   sectionCountVariant,
   includeSpendSummary = false,
   purchaseContext = 'default',
@@ -59,6 +66,20 @@ export default function PurchaseSearchList({
   const [results, setResults] = useState<Purchase[]>(() => (hasQuery ? [] : initialPurchases))
   const [resolvedQuery, setResolvedQuery] = useState('')
   const [loading, setLoading] = useState(() => hasQuery)
+  const [viewMode, setViewMode] = useState<ViewMode>(() => {
+    if (typeof window === 'undefined') {
+      return 'card'
+    }
+
+    try {
+      const storedMode = window.localStorage.getItem(VIEW_MODE_STORAGE_KEY)
+      return storedMode === 'table' ? 'table' : 'card'
+    } catch {
+      return 'card'
+    }
+  })
+  const [sortKey, setSortKey] = useState<PurchaseTableSortKey | null>(null)
+  const [sortDir, setSortDir] = useState<PurchaseTableSortDir>('desc')
 
   const lastLocalUrlQueryRef = useRef(q)
   const requestVersionRef = useRef(0)
@@ -103,7 +124,7 @@ export default function PurchaseSearchList({
       }
 
       setLoading(true)
-      const nextResults = await runSearch(supabase, searchQuery)
+      const nextResults = await runSearch(supabase, searchQuery, viewMode === 'table' ? undefined : 50)
 
       // Keep only the latest query response so stale async responses cannot overwrite input/results.
       if (requestVersion !== requestVersionRef.current) {
@@ -116,7 +137,74 @@ export default function PurchaseSearchList({
     }, 300)
 
     return () => clearTimeout(timer)
-  }, [deferredInput, initialPurchases, runSearch, supabase])
+  }, [deferredInput, initialPurchases, runSearch, supabase, viewMode])
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(VIEW_MODE_STORAGE_KEY, viewMode)
+    } catch {
+      // Ignore storage failures (e.g. private mode restrictions).
+    }
+  }, [viewMode])
+
+  const sortedResults = useMemo(() => {
+    if (!sortKey) {
+      return results
+    }
+
+    const sorted = [...results]
+    const nullsLastForAsc = (left: number | null, right: number | null): number => {
+      if (left == null && right == null) return 0
+      if (left == null) return 1
+      if (right == null) return -1
+      return left - right
+    }
+
+    const compare = (left: Purchase, right: Purchase): number => {
+      switch (sortKey) {
+        case 'date':
+          return left.purchased_at.localeCompare(right.purchased_at)
+        case 'item':
+          return getPurchaseDisplayName(left).localeCompare(getPurchaseDisplayName(right), undefined, { sensitivity: 'base' })
+        case 'category':
+          return (left.item?.category ?? '').localeCompare((right.item?.category ?? ''), undefined, { sensitivity: 'base' })
+        case 'store':
+          return (left.store?.name ?? '').localeCompare((right.store?.name ?? ''), undefined, { sensitivity: 'base' })
+        case 'volume':
+          return nullsLastForAsc(left.unit_volume_ml, right.unit_volume_ml)
+        case 'price':
+          return Number(left.unit_price_eur) - Number(right.unit_price_eur)
+        case 'quantity':
+          return left.quantity - right.quantity
+        case 'pricePerLiter':
+          return nullsLastForAsc(
+            computePricePerLiter(left.unit_price_eur, left.unit_volume_ml),
+            computePricePerLiter(right.unit_price_eur, right.unit_volume_ml)
+          )
+      }
+    }
+
+    sorted.sort((left, right) => {
+      const direction = sortDir === 'asc' ? 1 : -1
+      return compare(left, right) * direction
+    })
+
+    return sorted
+  }, [results, sortDir, sortKey])
+
+  const toggleViewMode = (nextMode: ViewMode) => {
+    setViewMode(nextMode)
+  }
+
+  const handleSort = (key: PurchaseTableSortKey) => {
+    if (sortKey === key) {
+      setSortDir((current) => (current === 'asc' ? 'desc' : 'asc'))
+      return
+    }
+
+    setSortKey(key)
+    setSortDir(key === 'date' ? 'desc' : 'asc')
+  }
 
   const showSearch = hasQuery || canSearch
   const showSectionBase = showSectionWhenNoQuery || hasQuery
@@ -124,6 +212,34 @@ export default function PurchaseSearchList({
     showSectionBase
     && (!gateSectionByResolvedQuery || !hasQuery || resolvedQuery === normalizedQuery)
   const title = typeof sectionTitle === 'function' ? sectionTitle(hasQuery) : sectionTitle
+  const viewToggle = (
+    <div className="inline-flex items-center rounded-lg border border-gray-200 bg-white p-0.5">
+      <button
+        type="button"
+        onClick={() => toggleViewMode('card')}
+        className={`px-2.5 py-1 text-xs rounded-md ${viewMode === 'card' ? 'bg-indigo-600 text-white' : 'text-gray-600 hover:text-gray-900'}`}
+      >
+        Cards
+      </button>
+      <button
+        type="button"
+        onClick={() => toggleViewMode('table')}
+        className={`px-2.5 py-1 text-xs rounded-md ${viewMode === 'table' ? 'bg-indigo-600 text-white' : 'text-gray-600 hover:text-gray-900'}`}
+      >
+        Table
+      </button>
+    </div>
+  )
+
+  const rightAction = sectionActionPlacement === 'right' ? (
+    <div className="flex items-center gap-3">
+      {sectionAction}
+      {viewToggle}
+    </div>
+  ) : viewToggle
+
+  const afterCountAction = sectionActionPlacement === 'afterCount' ? sectionAction : undefined
+  const centerAction = sectionActionPlacement === 'center' ? sectionAction : undefined
 
   if (!showSearch && !hasQuery) {
     return null
@@ -155,30 +271,40 @@ export default function PurchaseSearchList({
             <SectionHeader
               title={title}
               count={results.length}
+              afterCount={afterCountAction}
+              centerAction={centerAction}
               countVariant={sectionCountVariant}
-              action={sectionAction}
+              action={rightAction}
             />
           </div>
 
-          <div className="space-y-3">
-            {results.length === 0 && !loading ? (
-              hasQuery ? (
-                <p className="text-sm text-gray-400 text-center py-4">
-                  {noResultsText(q)}
-                </p>
-              ) : (
-                emptyNoQuery ?? null
-              )
+          {results.length === 0 && !loading ? (
+            hasQuery ? (
+              <p className="text-sm text-gray-400 text-center py-4">
+                {noResultsText(q)}
+              </p>
             ) : (
-              results.map((purchase) => (
+              emptyNoQuery ?? null
+            )
+          ) : viewMode === 'table' ? (
+            <PurchaseTable
+              purchases={sortedResults}
+              context={purchaseContext}
+              sortKey={sortKey}
+              sortDir={sortDir}
+              onSort={handleSort}
+            />
+          ) : (
+            <div className="space-y-3">
+              {sortedResults.map((purchase) => (
                 <PurchaseCard
                   key={purchase.id}
                   purchase={purchase}
                   context={purchaseContext}
                 />
-              ))
-            )}
-          </div>
+              ))}
+            </div>
+          )}
         </>
       )}
     </div>

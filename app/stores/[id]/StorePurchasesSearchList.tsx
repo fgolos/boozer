@@ -19,8 +19,8 @@ export default function StorePurchasesSearchList({
   addPurchaseHref,
 }: Props) {
   const runSearch = useCallback(
-    (supabase: Parameters<typeof searchPurchasesForStore>[0], searchQuery: string) => (
-      searchPurchasesForStore(supabase, storeId, searchQuery)
+    (supabase: Parameters<typeof searchPurchasesForStore>[0], searchQuery: string, limit?: number) => (
+      searchPurchasesForStore(supabase, storeId, searchQuery, limit)
     ),
     [storeId]
   )
@@ -34,11 +34,12 @@ export default function StorePurchasesSearchList({
       buildSearchHref={(query) => route.storeDetailWithQuery(storeId, query)}
       runSearch={runSearch}
       sectionTitle="Purchases"
+      sectionActionPlacement="center"
       sectionCountVariant="badge"
       sectionAction={(
         <Link
           href={addPurchaseHref}
-          className="text-xs text-indigo-600 hover:underline"
+          className="inline-flex items-center text-xs text-indigo-600 hover:underline"
         >
           Add purchase
         </Link>

@@ -15,22 +15,27 @@ export default function PurchaseCard({ purchase, context = 'default' }: Props) {
   const itemCategory = purchase.item?.category ?? null
   const showCategory = context !== 'item' && !!itemCategory
   const showStore = context !== 'store'
+  const purchaseName = getPurchaseDisplayName(purchase)
 
   return (
     <div className="bg-white rounded-xl border border-gray-200 px-3 py-2 shadow-sm">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 text-sm leading-snug">
-          <Link
-            href={route.purchaseEdit(purchase.id)}
-            className="font-semibold text-gray-900 hover:underline"
-          >
-            {getPurchaseDisplayName(purchase)}
-          </Link>
+          {purchase.item ? (
+            <Link
+              href={route.itemDetail(purchase.item.id)}
+              className="font-semibold text-indigo-600 hover:underline"
+            >
+              {purchaseName}
+            </Link>
+          ) : (
+            <span className="font-semibold text-gray-900">{purchaseName}</span>
+          )}
           {showCategory ? (
             <span className="text-gray-500">{' · '}{itemCategory}</span>
           ) : null}
         </div>
-        <span className="text-sm font-mono font-semibold text-indigo-700 shrink-0">
+        <span className="text-sm font-mono font-semibold text-gray-900 shrink-0">
           {formatPricePerLiter(ppl)}
         </span>
       </div>
@@ -51,7 +56,12 @@ export default function PurchaseCard({ purchase, context = 'default' }: Props) {
           <span>At this store</span>
         )}
         <span>·</span>
-        <span>{formatDate(purchase.purchased_at)}</span>
+        <Link
+          href={route.purchaseEdit(purchase.id)}
+          className="text-indigo-500 hover:underline"
+        >
+          {formatDate(purchase.purchased_at)}
+        </Link>
         {hostname ? (
           <>
             <span>·</span>

@@ -3,6 +3,8 @@ import type { ReactNode } from 'react'
 type SectionHeaderProps = {
   title: string
   count?: number
+  afterCount?: ReactNode
+  centerAction?: ReactNode
   action?: ReactNode
   as?: 'h2' | 'h3'
   variant?: 'primary' | 'secondary'
@@ -13,6 +15,8 @@ type SectionHeaderProps = {
 export default function SectionHeader({
   title,
   count,
+  afterCount,
+  centerAction,
   action,
   as = 'h2',
   variant = 'primary',
@@ -45,6 +49,24 @@ export default function SectionHeader({
     return 'text-xs text-gray-500'
   })()
 
+  if (centerAction) {
+    return (
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+        <div className="flex items-center gap-2 min-w-0 justify-self-start">
+          <HeadingTag className={headingClassName}>{title}</HeadingTag>
+          {typeof count === 'number' && (
+            <span className={countClassName}>{count}</span>
+          )}
+          {afterCount ? <div className="shrink-0">{afterCount}</div> : null}
+        </div>
+        <div className="justify-self-center">{centerAction}</div>
+        <div className="justify-self-end">
+          {action ? <div className="shrink-0">{action}</div> : null}
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="flex items-center justify-between gap-3">
       <div className="flex items-center gap-2 min-w-0">
@@ -52,6 +74,7 @@ export default function SectionHeader({
         {typeof count === 'number' && (
           <span className={countClassName}>{count}</span>
         )}
+        {afterCount ? <div className="shrink-0">{afterCount}</div> : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}
     </div>
