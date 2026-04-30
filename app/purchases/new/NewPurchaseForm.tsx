@@ -14,6 +14,7 @@ import type { Store, Item } from '@/lib/types'
 import { useGeo } from '@/lib/context/GeoContext'
 import { GEO_THRESHOLD_METRES, haversineDistance } from '@/lib/geo'
 import { ROUTES, route } from '@/lib/routes'
+import { parseLocalizedDecimal } from '@/lib/number-input'
 
 type Props = {
   lastStoreId?: string | null
@@ -275,16 +276,19 @@ export default function NewPurchaseForm({ lastStoreId = null }: Props) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    const locale = typeof navigator !== 'undefined' ? navigator.language : undefined
+    const parsedPrice = parseLocalizedDecimal(price, locale)
+    const parsedFxPrice = fxPrice.trim() ? parseLocalizedDecimal(fxPrice, locale) : null
+
     if (!selectedStore && !pendingStoreName?.trim()) { setError('Store is required.'); return }
     if (!itemName.trim()) { setError('Item is required.'); return }
     if (!quantity.trim()) { setError('Quantity is required.'); return }
     if (!/^\d+$/.test(quantity.trim()) || parseInt(quantity.trim(), 10) <= 0) { setError('Quantity must be a positive whole number.'); return }
     if (!date.trim()) { setError('Date is required.'); return }
     if (!price.trim()) { setError('Price is required.'); return }
-    if (isNaN(Number(price))) { setError('Price must be a valid number.'); return }
+    if (!parsedPrice) { setError('Price must be a valid number.'); return }
     if (volume.trim() && (!/^\d+$/.test(volume.trim()) || parseInt(volume.trim()) <= 0)) { setError('Volume must be a positive whole number.'); return }
-    const fxPriceTrimmed = fxPrice.trim()
-    if (fxPriceTrimmed && !/^(?:\d+|\d*\.\d+)$/.test(fxPriceTrimmed)) { setError('FX Price must be a valid non-negative decimal number.'); return }
+    if (fxPrice.trim() && (!parsedFxPrice || parsedFxPrice.value < 0)) { setError('FX Price must be a valid non-negative decimal number.'); return }
     if (!selectedItem && !newItemCategory.trim()) {
       setError('Category is required for new items.');
       return
@@ -311,9 +315,9 @@ export default function NewPurchaseForm({ lastStoreId = null }: Props) {
       purchased_at: date,
       quantity: parsedQuantity,
       unit_volume_ml: volume ? parseInt(volume) : null,
-      unit_price_eur: parseFloat(price),
+      unit_price_eur: parsedPrice.value,
       fx_currency: fxCurrency || null,
-      fx_unit_price: fxPriceTrimmed ? parseFloat(fxPriceTrimmed) : null,
+      fx_unit_price: parsedFxPrice ? parsedFxPrice.value : null,
       product_url: productUrl || null,
       notes: notes || null,
       item_id: itemId,
