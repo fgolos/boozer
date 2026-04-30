@@ -50,13 +50,44 @@ function hasInvalidMixedSeparators(value: string, locale?: string): boolean {
   return lastGroup > lastDecimal
 }
 
+function normalizeSingleAlternateDecimal(value: string, locale?: string): string {
+  const { decimal, group } = getLocaleSymbols(locale)
+  if ((decimal !== '.' && decimal !== ',') || (group !== '.' && group !== ',')) {
+    return value
+  }
+
+  const alternate = decimal === '.' ? ',' : '.'
+  if (value.includes(decimal) || !value.includes(alternate)) {
+    return value
+  }
+
+  const occurrences = value.split(alternate).length - 1
+  if (occurrences !== 1) {
+    return value
+  }
+
+  const [left, right] = value.split(alternate)
+  if (!left || !right) {
+    return value
+  }
+
+  // If there's a single alternate separator and up to 2 trailing digits,
+  // treat it as decimal input from locale-mismatched mobile keyboards.
+  if (/^\d+$/.test(left) && /^\d{1,2}$/.test(right)) {
+    return `${left}${decimal}${right}`
+  }
+
+  return value
+}
+
 export function parseLocalizedDecimal(rawValue: string, locale?: string): ParsedDecimal | null {
   const trimmed = rawValue.trim()
   if (!trimmed) return null
-  if (hasInvalidMixedSeparators(trimmed, locale)) return null
+  const normalizedInput = normalizeSingleAlternateDecimal(trimmed, locale)
+  if (hasInvalidMixedSeparators(normalizedInput, locale)) return null
 
   const parser = getParser(locale)
-  const value = parser.parse(trimmed)
+  const value = parser.parse(normalizedInput)
 
   if (!Number.isFinite(value)) return null
   return { value }
