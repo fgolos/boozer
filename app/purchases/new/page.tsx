@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import PageHeader from '@/components/PageHeader'
 import BottomNav from '@/components/BottomNav'
 import { Suspense } from 'react'
-import NewPurchaseForm from './NewPurchaseForm'
+import PurchaseForm from '@/app/purchases/_components/PurchaseForm'
 import { ROUTES } from '@/lib/routes'
 
 export const metadata: Metadata = {
@@ -34,7 +34,7 @@ export default async function NewPurchasePage({
       <PageHeader title="Add Purchase" />
 
       <Suspense>
-        <NewPurchaseForm lastStoreId={latestPurchase?.store_id ?? null} returnTo={returnTo ?? null} />
+        <PurchaseForm mode="create" lastStoreId={latestPurchase?.store_id ?? null} returnTo={returnTo ?? null} />
       </Suspense>
 
       <BottomNav />

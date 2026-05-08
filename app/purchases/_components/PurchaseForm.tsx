@@ -3,87 +3,105 @@
 import { useState, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
-import { createPurchase, getPurchaseQuantityHistory } from '@/lib/actions/purchases'
+import { createPurchase, updatePurchase, deletePurchase, getPurchaseQuantityHistory } from '@/lib/actions/purchases'
 import { getItemVolumeHistory } from '@/lib/actions/items'
 import { deleteWishlistEntry } from '@/lib/actions/wishlist'
 import ErrorAlert from '@/components/ErrorAlert'
 import StoreTypeaheadInput from '@/components/StoreTypeaheadInput'
 import ItemTypeaheadInput from '@/components/ItemTypeaheadInput'
 import CategoryTypeaheadInput from '@/components/CategoryTypeaheadInput'
-import type { Store, Item } from '@/lib/types'
+import type { Store, Item, Purchase } from '@/lib/types'
 import { useGeo } from '@/lib/context/GeoContext'
 import { GEO_THRESHOLD_METRES, haversineDistance } from '@/lib/geo'
 import { ROUTES, route } from '@/lib/routes'
 import { parseLocalizedDecimal } from '@/lib/number-input'
 
-type Props = {
+type BaseProps = {
   lastStoreId?: string | null
   returnTo?: string | null
 }
 
-export default function NewPurchaseForm({ lastStoreId = null, returnTo = null }: Props) {
+type CreateProps = BaseProps & {
+  mode: 'create'
+}
+
+type EditProps = BaseProps & {
+  mode: 'edit'
+  purchase: Purchase
+}
+
+type Props = CreateProps | EditProps
+
+export default function PurchaseForm(props: Props) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const supabase = createClient()
   const { nearbyStore, setNearbyStore } = useGeo()
 
-  const preStoreId = searchParams.get('store_id')
-  const preItemId = searchParams.get('item_id')
-  const preName = searchParams.get('name') ?? ''
-  const fromWishlist = searchParams.get('from_wishlist')
+  const isEdit = props.mode === 'edit'
+  const purchase = isEdit ? props.purchase : null
+  const lastStoreId = props.lastStoreId ?? null
+  const returnTo = props.returnTo ?? null
 
-  const [store, setStore] = useState<Store | null>(null)
+  const preStoreId = !isEdit ? searchParams.get('store_id') : null
+  const preItemId = !isEdit ? searchParams.get('item_id') : null
+  const preName = !isEdit ? (searchParams.get('name') ?? '') : ''
+  const fromWishlist = !isEdit ? searchParams.get('from_wishlist') : null
+
+  const [store, setStore] = useState<Store | null>(purchase?.store ?? null)
   const [useNearbyStorePrefill, setUseNearbyStorePrefill] = useState(true)
   const [pendingStoreName, setPendingStoreName] = useState<string | null>(null)
   const [newStoreCoords, setNewStoreCoords] = useState('')
   const [storeResolvingLocation, setStoreResolvingLocation] = useState(false)
   const [storeLocationError, setStoreLocationError] = useState<string | null>(null)
-  const [itemName, setItemName] = useState(preName)
-  const [selectedItem, setSelectedItem] = useState<Item | null>(null)
-  const [newItemCategory, setNewItemCategory] = useState('')
-  const [price, setPrice] = useState('')
-  const [volume, setVolume] = useState('')
+  const [itemName, setItemName] = useState(purchase?.item?.name ?? purchase?.legacy_name ?? preName)
+  const [selectedItem, setSelectedItem] = useState<Item | null>(purchase?.item ?? null)
+  const [newItemCategory, setNewItemCategory] = useState(purchase?.item?.category ?? '')
+  const [price, setPrice] = useState(purchase ? String(purchase.unit_price_eur) : '')
+  const [volume, setVolume] = useState(String(purchase?.unit_volume_ml ?? ''))
   const [volumeOptions, setVolumeOptions] = useState<number[]>([])
   const [volumeOptionsLoading, setVolumeOptionsLoading] = useState(false)
   const [showVolumeSuggestions, setShowVolumeSuggestions] = useState(false)
   const [activeVolumeIndex, setActiveVolumeIndex] = useState(-1)
-  const [quantity, setQuantity] = useState('1')
+  const [quantity, setQuantity] = useState(purchase ? String(purchase.quantity) : '1')
   const [quantityOptions, setQuantityOptions] = useState<number[]>([])
   const [quantityOptionsLoading, setQuantityOptionsLoading] = useState(false)
   const [showQuantitySuggestions, setShowQuantitySuggestions] = useState(false)
   const [activeQuantityIndex, setActiveQuantityIndex] = useState(-1)
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10))
-  const [notes, setNotes] = useState('')
-  const [productUrl, setProductUrl] = useState('')
-  const [fxCurrency, setFxCurrency] = useState('')
-  const [fxPrice, setFxPrice] = useState('')
+  const [date, setDate] = useState(purchase?.purchased_at ?? new Date().toISOString().slice(0, 10))
+  const [notes, setNotes] = useState(purchase?.notes ?? '')
+  const [productUrl, setProductUrl] = useState(purchase?.product_url ?? '')
+  const [legacyName, setLegacyName] = useState(purchase?.legacy_name ?? '')
+  const [fxCurrency, setFxCurrency] = useState(purchase?.fx_currency ?? '')
+  const [fxPrice, setFxPrice] = useState(purchase?.fx_unit_price != null ? String(purchase.fx_unit_price) : '')
 
   const [saving, setSaving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [removeFromWishlist, setRemoveFromWishlist] = useState(true)
 
   const effectiveNearbyStore =
-    useNearbyStorePrefill && !preStoreId && !store && !pendingStoreName?.trim()
+    !isEdit && useNearbyStorePrefill && !preStoreId && !store && !pendingStoreName?.trim()
       ? nearbyStore
       : null
 
   const selectedStore = store ?? effectiveNearbyStore
 
-  // Load pre-filled store
   useEffect(() => {
-    if (!preStoreId) return
+    if (isEdit || !preStoreId) return
     supabase
       .from('stores')
       .select('*')
       .eq('id', preStoreId)
       .single()
-      .then(({ data }) => { if (data) setStore(data) })
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [preStoreId])
+      .then(({ data }) => {
+        if (data) setStore(data)
+      })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isEdit, preStoreId])
 
-  // Load pre-filled item
   useEffect(() => {
-    if (!preItemId) return
+    if (isEdit || !preItemId) return
     supabase
       .from('items')
       .select('*')
@@ -95,11 +113,11 @@ export default function NewPurchaseForm({ lastStoreId = null, returnTo = null }:
           setItemName(data.name)
         }
       })
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [preItemId])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isEdit, preItemId])
 
-  // Direct deep links skip Dashboard's GeoLocator; resolve nearby store locally for prefill.
   useEffect(() => {
+    if (isEdit) return
     if (preStoreId) return
     if (!useNearbyStorePrefill) return
     if (nearbyStore) return
@@ -140,7 +158,7 @@ export default function NewPurchaseForm({ lastStoreId = null, returnTo = null }:
     return () => {
       cancelled = true
     }
-  }, [nearbyStore, pendingStoreName, preStoreId, setNearbyStore, store, supabase, useNearbyStorePrefill])
+  }, [isEdit, nearbyStore, pendingStoreName, preStoreId, setNearbyStore, store, supabase, useNearbyStorePrefill])
 
   const parseCoords = (value: string): { geo_lat: number; geo_lng: number } | null => {
     const trimmed = value.trim()
@@ -186,7 +204,9 @@ export default function NewPurchaseForm({ lastStoreId = null, returnTo = null }:
       setSelectedItem(null)
       setNewItemCategory('')
       setVolumeOptions([])
-      setVolume('')
+      if (!isEdit) {
+        setVolume('')
+      }
       setShowVolumeSuggestions(false)
     }
   }
@@ -212,23 +232,28 @@ export default function NewPurchaseForm({ lastStoreId = null, returnTo = null }:
         return
       }
 
-      const { recommendedVolume, previousVolumes } = result.data
-      if (recommendedVolume != null) {
-        setVolume(String(recommendedVolume))
-        setVolumeOptions([recommendedVolume])
+      if (!isEdit) {
+        const { recommendedVolume, previousVolumes } = result.data
+        if (recommendedVolume != null) {
+          setVolume(String(recommendedVolume))
+          setVolumeOptions([recommendedVolume])
+          setShowVolumeSuggestions(false)
+          return
+        }
+
+        if (previousVolumes.length > 1) {
+          setVolume('')
+          setVolumeOptions(previousVolumes)
+          return
+        }
+
+        setVolume('')
+        setVolumeOptions([])
         setShowVolumeSuggestions(false)
         return
       }
 
-      if (previousVolumes.length > 1) {
-        setVolume('')
-        setVolumeOptions(previousVolumes)
-        return
-      }
-
-      setVolume('')
-      setVolumeOptions([])
-      setShowVolumeSuggestions(false)
+      setVolumeOptions(result.data.previousVolumes)
     }
 
     void loadVolumeHistory()
@@ -236,7 +261,7 @@ export default function NewPurchaseForm({ lastStoreId = null, returnTo = null }:
     return () => {
       cancelled = true
     }
-  }, [selectedItem?.id])
+  }, [isEdit, selectedItem?.id])
 
   const itemStatusText = itemName.trim()
     ? (selectedItem ? (selectedItem.category || 'Existing') : 'New')
@@ -287,10 +312,10 @@ export default function NewPurchaseForm({ lastStoreId = null, returnTo = null }:
     if (!date.trim()) { setError('Date is required.'); return }
     if (!price.trim()) { setError('Price is required.'); return }
     if (!parsedPrice) { setError('Price must be a valid number.'); return }
-    if (volume.trim() && (!/^\d+$/.test(volume.trim()) || parseInt(volume.trim()) <= 0)) { setError('Volume must be a positive whole number.'); return }
+    if (volume.trim() && (!/^\d+$/.test(volume.trim()) || parseInt(volume.trim(), 10) <= 0)) { setError('Volume must be a positive whole number.'); return }
     if (fxPrice.trim() && (!parsedFxPrice || parsedFxPrice.value < 0)) { setError('FX Price must be a valid non-negative decimal number.'); return }
     if (!selectedItem && !newItemCategory.trim()) {
-      setError('Category is required for new items.');
+      setError('Category is required for new items.')
       return
     }
 
@@ -300,27 +325,66 @@ export default function NewPurchaseForm({ lastStoreId = null, returnTo = null }:
       if (!newStoreGeo) { setError('Invalid store coordinates. Use format: lat,lng (e.g. 48.8566,2.3522)'); return }
     }
 
-    const itemId = selectedItem?.id
     const parsedQuantity = parseInt(quantity.trim(), 10)
 
     setSaving(true)
     setError(null)
 
-    const result = await createPurchase({
+    if (!isEdit) {
+      const result = await createPurchase({
+        ...(selectedStore ? { store_id: selectedStore.id } : {
+          new_store_name: pendingStoreName!.trim(),
+          new_store_geo_lat: newStoreGeo?.geo_lat ?? null,
+          new_store_geo_lng: newStoreGeo?.geo_lng ?? null,
+        }),
+        purchased_at: date,
+        quantity: parsedQuantity,
+        unit_volume_ml: volume ? parseInt(volume, 10) : null,
+        unit_price_eur: parsedPrice.value,
+        fx_currency: fxCurrency || null,
+        fx_unit_price: parsedFxPrice ? parsedFxPrice.value : null,
+        product_url: productUrl || null,
+        notes: notes || null,
+        item_id: selectedItem?.id,
+        ...(!selectedItem
+          ? {
+              new_item_name: itemName.trim(),
+              new_item_category: newItemCategory.trim(),
+            }
+          : {}),
+      })
+
+      setSaving(false)
+
+      if (!result.success) {
+        setError(result.error)
+        return
+      }
+
+      if (fromWishlist && removeFromWishlist) {
+        await deleteWishlistEntry(fromWishlist)
+      }
+
+      router.push(fromWishlist ? ROUTES.home : (returnTo ?? ROUTES.purchases))
+      return
+    }
+
+    const result = await updatePurchase(purchase!.id, {
       ...(selectedStore ? { store_id: selectedStore.id } : {
         new_store_name: pendingStoreName!.trim(),
         new_store_geo_lat: newStoreGeo?.geo_lat ?? null,
         new_store_geo_lng: newStoreGeo?.geo_lng ?? null,
       }),
+      legacy_name: legacyName.trim() || null,
       purchased_at: date,
       quantity: parsedQuantity,
-      unit_volume_ml: volume ? parseInt(volume) : null,
+      unit_volume_ml: volume ? parseInt(volume, 10) : null,
       unit_price_eur: parsedPrice.value,
       fx_currency: fxCurrency || null,
       fx_unit_price: parsedFxPrice ? parsedFxPrice.value : null,
       product_url: productUrl || null,
       notes: notes || null,
-      item_id: itemId,
+      item_id: selectedItem?.id,
       ...(!selectedItem
         ? {
             new_item_name: itemName.trim(),
@@ -336,11 +400,15 @@ export default function NewPurchaseForm({ lastStoreId = null, returnTo = null }:
       return
     }
 
-    if (fromWishlist && removeFromWishlist) {
-      await deleteWishlistEntry(fromWishlist)
-    }
+    router.push(returnTo ?? ROUTES.purchases)
+  }
 
-    router.push(fromWishlist ? ROUTES.home : (returnTo ?? ROUTES.purchases))
+  const handleDelete = async () => {
+    if (!isEdit || !purchase) return
+    if (!confirm('Delete this purchase?')) return
+    setDeleting(true)
+    await deletePurchase(purchase.id)
+    router.push(returnTo ?? ROUTES.purchases)
   }
 
   return (
@@ -352,12 +420,14 @@ export default function NewPurchaseForm({ lastStoreId = null, returnTo = null }:
           prioritizedStoreId={lastStoreId}
           onChange={(s) => {
             setStore(s)
-            setUseNearbyStorePrefill(false)
+            if (!isEdit) {
+              setUseNearbyStorePrefill(false)
+            }
             if (s) setPendingStoreName(null)
           }}
           onNewName={(name) => {
             setPendingStoreName(name)
-            if (name) setUseNearbyStorePrefill(false)
+            if (!isEdit && name) setUseNearbyStorePrefill(false)
             if (!name) setNewStoreCoords('')
           }}
         />
@@ -380,7 +450,10 @@ export default function NewPurchaseForm({ lastStoreId = null, returnTo = null }:
             <input
               type="text"
               value={newStoreCoords}
-              onChange={(e) => { setNewStoreCoords(e.target.value); setStoreLocationError(null) }}
+              onChange={(e) => {
+                setNewStoreCoords(e.target.value)
+                setStoreLocationError(null)
+              }}
               placeholder="e.g. 48.8566,2.3522"
               className="w-full border border-gray-300 rounded-lg px-3 py-2 pr-20 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
@@ -435,7 +508,9 @@ export default function NewPurchaseForm({ lastStoreId = null, returnTo = null }:
             type="text"
             inputMode="decimal"
             value={price}
-            onChange={(e) => setPrice(e.target.value)}
+            onChange={(e) => {
+              setPrice(e.target.value)
+            }}
             placeholder="0.00"
             className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
@@ -620,41 +695,20 @@ export default function NewPurchaseForm({ lastStoreId = null, returnTo = null }:
           <input
             type="date"
             value={date}
-            onChange={(e) => setDate(e.target.value)}
+            onChange={(e) => {
+              setDate(e.target.value)
+            }}
             className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
         </div>
-      </div>
-
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">Product URL <span className="font-normal">(optional)</span></label>
-        <input
-          type="url"
-          value={productUrl}
-          onChange={(e) => setProductUrl(e.target.value)}
-          placeholder="https://example.com"
-          className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-        />
-      </div>
-
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">Notes <span className="font-normal">(optional)</span></label>
-        <textarea
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          rows={2}
-          placeholder="Add notes"
-          className="block w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
-        />
-      </div>
-
-      <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">FX Currency <span className="font-normal">(optional)</span></label>
           <input
             type="text"
             value={fxCurrency}
-            onChange={(e) => setFxCurrency(e.target.value.toUpperCase())}
+            onChange={(e) => {
+              setFxCurrency(e.target.value.toUpperCase())
+            }}
             placeholder="e.g. USD"
             maxLength={10}
             className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -666,18 +720,61 @@ export default function NewPurchaseForm({ lastStoreId = null, returnTo = null }:
             type="text"
             inputMode="decimal"
             value={fxPrice}
-            onChange={(e) => setFxPrice(e.target.value)}
+            onChange={(e) => {
+              setFxPrice(e.target.value)
+            }}
             placeholder="0.00"
             className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
         </div>
       </div>
 
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">Product URL <span className="font-normal">(optional)</span></label>
+        <input
+          type="url"
+          value={productUrl}
+          onChange={(e) => {
+            setProductUrl(e.target.value)
+          }}
+          placeholder="https://example.com"
+          className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        />
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">Notes <span className="font-normal">(optional)</span></label>
+        <textarea
+          value={notes}
+          onChange={(e) => {
+            setNotes(e.target.value)
+          }}
+          rows={2}
+          placeholder="Add notes"
+          className="block w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+        />
+      </div>
+
+      {isEdit ? (
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Legacy name <span className="font-normal text-gray-500">(optional)</span></label>
+          <input
+            type="text"
+            value={legacyName}
+            onChange={(e) => {
+              setLegacyName(e.target.value)
+            }}
+            placeholder="Legacy display name"
+            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+        </div>
+      ) : null}
+
       {error && (
         <ErrorAlert message={error} />
       )}
 
-      {fromWishlist && (
+      {!isEdit && fromWishlist ? (
         <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
           <input
             type="checkbox"
@@ -687,15 +784,35 @@ export default function NewPurchaseForm({ lastStoreId = null, returnTo = null }:
           />
           Remove from wishlist
         </label>
-      )}
+      ) : null}
 
-      <button
-        type="submit"
-        disabled={saving}
-        className="w-full py-3 bg-indigo-600 text-white rounded-xl font-semibold text-sm disabled:opacity-50 hover:bg-indigo-700 active:bg-indigo-800 transition-colors"
-      >
-        {saving ? 'Saving…' : 'Save purchase'}
-      </button>
+      {isEdit ? (
+        <div className="flex gap-3">
+          <button
+            type="submit"
+            disabled={saving}
+            className="flex-1 py-3 bg-indigo-600 text-white rounded-xl font-semibold text-sm disabled:opacity-50"
+          >
+            {saving ? 'Saving…' : 'Save changes'}
+          </button>
+          <button
+            type="button"
+            onClick={handleDelete}
+            disabled={deleting}
+            className="px-5 py-3 border border-red-300 text-red-600 rounded-xl text-sm font-semibold disabled:opacity-50"
+          >
+            {deleting ? '…' : 'Delete'}
+          </button>
+        </div>
+      ) : (
+        <button
+          type="submit"
+          disabled={saving}
+          className="w-full py-3 bg-indigo-600 text-white rounded-xl font-semibold text-sm disabled:opacity-50 hover:bg-indigo-700 active:bg-indigo-800 transition-colors"
+        >
+          {saving ? 'Saving…' : 'Save purchase'}
+        </button>
+      )}
     </form>
   )
 }

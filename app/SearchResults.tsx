@@ -22,6 +22,7 @@ export default function SearchResults({ canSearch }: Props) {
       baseHref={ROUTES.home}
       buildSearchHref={route.homeWithQuery}
       runSearch={searchAllPurchases}
+      returnTo={returnTo}
       sectionTitle="Purchases"
       sectionActionPlacement="center"
       sectionAction={(

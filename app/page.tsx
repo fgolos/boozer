@@ -81,7 +81,7 @@ export default async function DashboardPage() {
                 ) : (
                   <div className="space-y-3">
                     {purchases.map((purchase) => (
-                      <PurchaseCard key={purchase.id} purchase={purchase} />
+                      <PurchaseCard key={purchase.id} purchase={purchase} returnTo={ROUTES.home} />
                     ))}
                   </div>
                 )}

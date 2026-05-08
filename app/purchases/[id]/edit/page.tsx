@@ -3,7 +3,7 @@ import type { Metadata } from 'next'
 import { createClient } from '@/lib/supabase/server'
 import PageHeader from '@/components/PageHeader'
 import BottomNav from '@/components/BottomNav'
-import EditPurchaseForm from './EditPurchaseForm'
+import PurchaseForm from '@/app/purchases/_components/PurchaseForm'
 import { ROUTES } from '@/lib/routes'
 
 export const metadata: Metadata = {
@@ -42,7 +42,8 @@ export default async function EditPurchasePage({
     <div className="min-h-screen pb-bottom-nav">
       <PageHeader title="Edit Purchase Details" />
 
-      <EditPurchaseForm
+      <PurchaseForm
+        mode="edit"
         purchase={purchase}
         lastStoreId={latestPurchase?.store_id ?? null}
         returnTo={returnTo ?? null}
