@@ -4,6 +4,7 @@ import { useState } from 'react'
 import ErrorAlert from '@/components/ErrorAlert'
 import SuccessAlert from '@/components/SuccessAlert'
 import CategoryTypeaheadInput from '@/components/CategoryTypeaheadInput'
+import FormActions, { type SecondaryAction } from '@/components/FormActions'
 import type { ActionResult, Item } from '@/lib/types'
 
 type ItemFormValues = {
@@ -21,12 +22,7 @@ type Props = {
   onSubmit: (values: ItemFormValues) => Promise<ActionResult<Item>>
   onSuccess?: (item: Item) => void
   showSavedMessage?: boolean
-  secondaryAction?: {
-    label: string
-    busyLabel: string
-    busy: boolean
-    onClick: () => void
-  }
+  secondaryAction?: SecondaryAction
 }
 
 export default function ItemForm({
@@ -108,33 +104,12 @@ export default function ItemForm({
       {savedMessage ? <SuccessAlert message={savedMessage} /> : null}
       {error ? <ErrorAlert message={error} /> : null}
 
-      {secondaryAction ? (
-        <div className="flex gap-3">
-          <button
-            type="submit"
-            disabled={saving}
-            className="flex-1 py-3 bg-indigo-600 text-white rounded-xl font-semibold text-sm disabled:opacity-50 hover:bg-indigo-700 active:bg-indigo-800 transition-colors"
-          >
-            {saving ? submittingLabel : submitLabel}
-          </button>
-          <button
-            type="button"
-            onClick={secondaryAction.onClick}
-            disabled={secondaryAction.busy}
-            className="px-5 py-3 border border-red-300 text-red-600 rounded-xl text-sm font-semibold disabled:opacity-50 hover:bg-red-50 transition-colors"
-          >
-            {secondaryAction.busy ? secondaryAction.busyLabel : secondaryAction.label}
-          </button>
-        </div>
-      ) : (
-        <button
-          type="submit"
-          disabled={saving}
-          className="w-full py-3 bg-indigo-600 text-white rounded-xl font-semibold text-sm disabled:opacity-50 hover:bg-indigo-700 active:bg-indigo-800 transition-colors"
-        >
-          {saving ? submittingLabel : submitLabel}
-        </button>
-      )}
+      <FormActions
+        submitLabel={submitLabel}
+        submittingLabel={submittingLabel}
+        saving={saving}
+        secondaryAction={secondaryAction}
+      />
     </form>
   )
 }
