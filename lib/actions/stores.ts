@@ -236,9 +236,25 @@ export async function createStore(
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { success: false, error: 'Not authenticated' }
 
+  const trimmedName = name.trim()
+  if (!trimmedName) {
+    return { success: false, error: 'Store name is required.' }
+  }
+
+  // Check for duplicate store name (case-insensitive)
+  const { count } = await supabase
+    .from('stores')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', user.id)
+    .ilike('name', trimmedName)
+
+  if (count && count > 0) {
+    return { success: false, error: 'A store with this name already exists.' }
+  }
+
   const { data, error } = await supabase
     .from('stores')
-    .insert({ user_id: user.id, name, geo_lat: geo_lat ?? null, geo_lng: geo_lng ?? null })
+    .insert({ user_id: user.id, name: trimmedName, geo_lat: geo_lat ?? null, geo_lng: geo_lng ?? null })
     .select()
     .single()
 

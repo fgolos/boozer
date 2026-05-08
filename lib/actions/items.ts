@@ -18,17 +18,33 @@ export async function createItem(
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { success: false, error: 'Not authenticated' }
 
-  const normalizedCategory = category.trim()
-  if (!normalizedCategory) {
+  const trimmedName = name.trim()
+  if (!trimmedName) {
+    return { success: false, error: 'Item name is required.' }
+  }
+
+  const trimmedCategory = category.trim()
+  if (!trimmedCategory) {
     return { success: false, error: 'Category is required.' }
+  }
+
+  // Check for duplicate item name (case-insensitive)
+  const { count } = await supabase
+    .from('items')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', user.id)
+    .ilike('name', trimmedName)
+
+  if (count && count > 0) {
+    return { success: false, error: 'An item with this name already exists.' }
   }
 
   const { data, error } = await supabase
     .from('items')
     .insert({
       user_id: user.id,
-      name,
-      category: normalizedCategory,
+      name: trimmedName,
+      category: trimmedCategory,
     })
     .select()
     .single()
