@@ -14,10 +14,13 @@ export const metadata: Metadata = {
 
 export default async function ItemDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>
+  searchParams: Promise<{ returnTo?: string }>
 }) {
   const { id } = await params
+  const { returnTo } = await searchParams
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect(ROUTES.login)
@@ -38,7 +41,7 @@ export default async function ItemDetailPage({
     <div className="min-h-screen pb-bottom-nav">
       <PageHeader title="Item Details" />
 
-      <ItemDetailHeader item={item} />
+      <ItemDetailHeader item={item} returnTo={returnTo ?? null} />
 
       <div className="max-w-lg mx-auto px-4 pt-4">
         <Suspense>

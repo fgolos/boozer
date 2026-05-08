@@ -10,9 +10,10 @@ import { ROUTES } from '@/lib/routes'
 
 type Props = {
   item: Item
+  returnTo?: string | null
 }
 
-export default function ItemDetailHeader({ item: initialItem }: Props) {
+export default function ItemDetailHeader({ item: initialItem, returnTo = null }: Props) {
   const router = useRouter()
   const [item, setItem] = useState(initialItem)
   const [deleting, setDeleting] = useState(false)
@@ -45,7 +46,10 @@ export default function ItemDetailHeader({ item: initialItem }: Props) {
             name: values.name,
             category: values.category,
           })
-          if (result.success) setItem(result.data)
+          if (result.success) {
+            setItem(result.data)
+            router.push(returnTo ?? ROUTES.items)
+          }
           return result
         }}
         secondaryAction={{

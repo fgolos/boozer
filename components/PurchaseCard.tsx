@@ -24,7 +24,7 @@ export default function PurchaseCard({ purchase, context = 'default', returnTo }
         <div className="min-w-0 text-sm leading-snug">
           {purchase.item ? (
             <Link
-              href={route.itemDetail(purchase.item.id)}
+              href={route.itemDetail(purchase.item.id, returnTo)}
               className="font-semibold text-indigo-600 hover:underline"
             >
               {purchaseName}
@@ -45,7 +45,7 @@ export default function PurchaseCard({ purchase, context = 'default', returnTo }
         {showStore ? (
           purchase.store ? (
             <Link
-              href={route.storeDetail(purchase.store.id)}
+              href={route.storeDetail(purchase.store.id, returnTo)}
               className="text-indigo-500 hover:underline"
             >
               {purchase.store.name}

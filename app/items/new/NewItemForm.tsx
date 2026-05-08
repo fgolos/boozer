@@ -5,7 +5,11 @@ import ItemForm from '@/components/ItemForm'
 import { createItem } from '@/lib/actions/items'
 import { ROUTES } from '@/lib/routes'
 
-export default function NewItemForm() {
+type Props = {
+  returnTo?: string | null
+}
+
+export default function NewItemForm({ returnTo = null }: Props) {
   const router = useRouter()
 
   return (
@@ -14,9 +18,8 @@ export default function NewItemForm() {
       submittingLabel="Creating…"
       onSubmit={(values) => createItem(values.name, values.category)}
       onSuccess={() => {
-        router.push(ROUTES.items)
+        router.push(returnTo ?? ROUTES.items)
       }}
-      showSavedMessage={false}
     />
   )
 }

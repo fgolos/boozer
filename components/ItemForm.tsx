@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import ErrorAlert from '@/components/ErrorAlert'
-import SuccessAlert from '@/components/SuccessAlert'
 import CategoryTypeaheadInput from '@/components/CategoryTypeaheadInput'
 import FormActions, { type SecondaryAction } from '@/components/FormActions'
 import type { ActionResult, Item } from '@/lib/types'
@@ -21,7 +20,6 @@ type Props = {
   submittingLabel: string
   onSubmit: (values: ItemFormValues) => Promise<ActionResult<Item>>
   onSuccess?: (item: Item) => void
-  showSavedMessage?: boolean
   secondaryAction?: SecondaryAction
 }
 
@@ -31,14 +29,12 @@ export default function ItemForm({
   submittingLabel,
   onSubmit,
   onSuccess,
-  showSavedMessage = true,
   secondaryAction,
 }: Props) {
   const [name, setName] = useState(initialValues?.name ?? '')
   const [category, setCategory] = useState(initialValues?.category ?? '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [savedMessage, setSavedMessage] = useState<string | null>(null)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -55,7 +51,6 @@ export default function ItemForm({
 
     setSaving(true)
     setError(null)
-    setSavedMessage(null)
     const result = await onSubmit({
       name: name.trim(),
       category: category.trim(),
@@ -67,9 +62,6 @@ export default function ItemForm({
       return
     }
 
-    if (showSavedMessage) {
-      setSavedMessage('All changes saved')
-    }
     onSuccess?.(result.data)
   }
 
@@ -82,7 +74,6 @@ export default function ItemForm({
           value={name}
           onChange={(e) => {
             setName(e.target.value)
-            setSavedMessage(null)
           }}
           placeholder="e.g. Jameson"
           className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -95,13 +86,11 @@ export default function ItemForm({
           value={category}
           onChange={(value) => {
             setCategory(value)
-            setSavedMessage(null)
           }}
           placeholder="e.g. Whiskey, Wine, Beer"
         />
       </div>
 
-      {savedMessage ? <SuccessAlert message={savedMessage} /> : null}
       {error ? <ErrorAlert message={error} /> : null}
 
       <FormActions

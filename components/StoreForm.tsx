@@ -4,7 +4,6 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { parseGoogleMapsUrl } from '@/lib/actions/stores'
 import ErrorAlert from '@/components/ErrorAlert'
-import SuccessAlert from '@/components/SuccessAlert'
 import FormActions, { type SecondaryAction } from '@/components/FormActions'
 import type { ActionResult, Store } from '@/lib/types'
 
@@ -24,7 +23,6 @@ type Props = {
   submittingLabel: string
   onSubmit: (values: StoreFormValues) => Promise<ActionResult<Store>>
   onSuccess?: (store: Store) => void
-  showSavedMessage?: boolean
   secondaryAction?: SecondaryAction
 }
 
@@ -34,7 +32,6 @@ export default function StoreForm({
   submittingLabel,
   onSubmit,
   onSuccess,
-  showSavedMessage = true,
   secondaryAction,
 }: Props) {
   const [name, setName] = useState(initialValues?.name ?? '')
@@ -50,7 +47,6 @@ export default function StoreForm({
   const [error, setError] = useState<string | null>(null)
   const [locationError, setLocationError] = useState<string | null>(null)
   const [currentLocationError, setCurrentLocationError] = useState<string | null>(null)
-  const [savedMessage, setSavedMessage] = useState<string | null>(null)
 
   const parseCoordinates = (value: string): { geo_lat: number; geo_lng: number } | null => {
     const trimmed = value.trim()
@@ -68,7 +64,6 @@ export default function StoreForm({
     setLocationError(null)
     setCurrentLocationError(null)
     setError(null)
-    setSavedMessage(null)
 
     if (!mapsUrl.trim()) {
       setLocationError('Paste a Google Maps URL first.')
@@ -103,7 +98,6 @@ export default function StoreForm({
         const lat = position.coords.latitude.toFixed(6)
         const lng = position.coords.longitude.toFixed(6)
         setCoordInput(`${lat},${lng}`)
-        setSavedMessage(null)
         setResolvingCurrentLocation(false)
       },
       () => {
@@ -138,7 +132,6 @@ export default function StoreForm({
     setSaving(true)
     setError(null)
     setLocationError(null)
-    setSavedMessage(null)
 
     const result = await onSubmit({
       name: name.trim(),
@@ -153,9 +146,6 @@ export default function StoreForm({
       return
     }
 
-    if (showSavedMessage) {
-      setSavedMessage('All changes saved')
-    }
     onSuccess?.(result.data)
   }
 
@@ -168,7 +158,6 @@ export default function StoreForm({
           value={name}
           onChange={(e) => {
             setName(e.target.value)
-            setSavedMessage(null)
           }}
           placeholder="e.g. O'Brien's"
           className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -195,7 +184,6 @@ export default function StoreForm({
               setCoordInput(e.target.value)
               setLocationError(null)
               setCurrentLocationError(null)
-              setSavedMessage(null)
             }}
             placeholder="e.g. 48.8566,2.3522"
             className="w-full border border-gray-300 rounded-lg px-3 py-2 pr-20 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -228,7 +216,6 @@ export default function StoreForm({
             value={mapsUrl}
             onChange={(e) => {
               setMapsUrl(e.target.value)
-              setSavedMessage(null)
             }}
             placeholder="Paste maps link"
             className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -244,7 +231,6 @@ export default function StoreForm({
         </div>
       </div>
 
-      {savedMessage ? <SuccessAlert message={savedMessage} /> : null}
       {locationError ? <ErrorAlert message={locationError} compact={true} /> : null}
       {error ? <ErrorAlert message={error} /> : null}
 

@@ -5,7 +5,7 @@ import Link from 'next/link'
 import SpendSummary from '@/components/SpendSummary'
 import SectionHeader from '@/components/SectionHeader'
 import type { Item, SpendPurchase } from '@/lib/types'
-import { route } from '@/lib/routes'
+import { ROUTES, route } from '@/lib/routes'
 
 type ItemWithCount = Item & {
   purchase_count: number
@@ -65,7 +65,7 @@ export default function ItemsList({ items: initialItems, purchases }: Props) {
             {filteredItems.map((item) => (
               <li key={item.id} className="bg-white rounded-xl border border-gray-200 px-3 py-2 shadow-sm">
                 <Link
-                  href={route.itemDetail(item.id)}
+                  href={route.itemDetail(item.id, ROUTES.items)}
                   className="flex-1 min-w-0"
                 >
                   <div className="flex items-center justify-between gap-2 min-w-0">

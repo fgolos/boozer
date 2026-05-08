@@ -10,9 +10,10 @@ import { ROUTES } from '@/lib/routes'
 
 type Props = {
   store: Store
+  returnTo?: string | null
 }
 
-export default function StoreDetailHeader({ store: initialStore }: Props) {
+export default function StoreDetailHeader({ store: initialStore, returnTo = null }: Props) {
   const router = useRouter()
   const [store, setStore] = useState(initialStore)
   const [deleting, setDeleting] = useState(false)
@@ -47,7 +48,10 @@ export default function StoreDetailHeader({ store: initialStore }: Props) {
             geo_lat: values.geo_lat,
             geo_lng: values.geo_lng,
           })
-          if (result.success) setStore(result.data)
+          if (result.success) {
+            setStore(result.data)
+            router.push(returnTo ?? ROUTES.stores)
+          }
           return result
         }}
         secondaryAction={{

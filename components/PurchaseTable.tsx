@@ -153,7 +153,7 @@ export default function PurchaseTable({
                   {showItem ? (
                     <td className="px-3 py-2">
                       {purchase.item ? (
-                        <Link href={route.itemDetail(purchase.item.id)} className="text-indigo-600 hover:underline">
+                        <Link href={route.itemDetail(purchase.item.id, returnTo)} className="text-indigo-600 hover:underline">
                           {getPurchaseDisplayName(purchase)}
                         </Link>
                       ) : (
@@ -167,7 +167,7 @@ export default function PurchaseTable({
                   {showStore ? (
                     <td className="px-3 py-2 text-gray-600">
                       {purchase.store ? (
-                        <Link href={route.storeDetail(purchase.store.id)} className="text-indigo-600 hover:underline">
+                        <Link href={route.storeDetail(purchase.store.id, returnTo)} className="text-indigo-600 hover:underline">
                           {purchase.store.name}
                         </Link>
                       ) : (

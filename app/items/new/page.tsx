@@ -10,16 +10,21 @@ export const metadata: Metadata = {
   title: 'Add Item',
 }
 
-export default async function NewItemPage() {
+export default async function NewItemPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ returnTo?: string }>
+}) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect(ROUTES.login)
+  const { returnTo } = await searchParams
 
   return (
     <div className="min-h-screen pb-bottom-nav">
       <PageHeader title="Add Item" />
 
-      <NewItemForm />
+      <NewItemForm returnTo={returnTo ?? null} />
 
       <BottomNav />
     </div>

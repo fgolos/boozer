@@ -19,7 +19,10 @@ export default function StorePurchasesSearchList({
 }: Props) {
   const searchParams = useSearchParams()
   const q = searchParams.get('q')
-  const returnTo = q ? route.storeDetailWithQuery(storeId, q) : route.storeDetail(storeId)
+  const parentReturnTo = searchParams.get('returnTo') ?? undefined
+  const returnTo = q
+    ? route.storeDetailWithQuery(storeId, q, parentReturnTo)
+    : route.storeDetail(storeId, parentReturnTo)
 
   const runSearch = useCallback(
     (supabase: Parameters<typeof searchPurchasesForStore>[0], searchQuery: string, limit?: number) => (
@@ -33,8 +36,8 @@ export default function StorePurchasesSearchList({
       initialPurchases={initialPurchases}
       canSearch={initialPurchases.length > 0}
       placeholder="Search purchases by item name, item category, or notes…"
-      baseHref={route.storeDetail(storeId)}
-      buildSearchHref={(query) => route.storeDetailWithQuery(storeId, query)}
+      baseHref={route.storeDetail(storeId, parentReturnTo)}
+      buildSearchHref={(query) => route.storeDetailWithQuery(storeId, query, parentReturnTo)}
       runSearch={runSearch}
       sectionTitle="Purchases"
       sectionActionPlacement="center"

@@ -5,7 +5,11 @@ import StoreForm from '@/components/StoreForm'
 import { createStore } from '@/lib/actions/stores'
 import { ROUTES } from '@/lib/routes'
 
-export default function NewStoreForm() {
+type Props = {
+  returnTo?: string | null
+}
+
+export default function NewStoreForm({ returnTo = null }: Props) {
   const router = useRouter()
 
   return (
@@ -14,9 +18,8 @@ export default function NewStoreForm() {
       submittingLabel="Creating…"
       onSubmit={(values) => createStore(values.name, values.geo_lat, values.geo_lng)}
       onSuccess={() => {
-        router.push(ROUTES.stores)
+        router.push(returnTo ?? ROUTES.stores)
       }}
-      showSavedMessage={false}
     />
   )
 }

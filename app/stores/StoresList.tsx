@@ -6,7 +6,7 @@ import SpendSummary from '@/components/SpendSummary'
 import SectionHeader from '@/components/SectionHeader'
 import type { SpendPurchase, Store } from '@/lib/types'
 import { haversineDistance, GEO_THRESHOLD_METRES } from '@/lib/geo'
-import { route } from '@/lib/routes'
+import { ROUTES, route } from '@/lib/routes'
 
 type StoreWithCount = Store & {
   purchase_count: number
@@ -152,7 +152,7 @@ export default function StoresList({ stores: initialStores, purchases }: Props) 
             {combinedStores.map(({ store, distance, hasGeo }) => (
               <li key={store.id} className="flex items-center justify-between bg-white rounded-xl border border-gray-200 px-3 py-2 shadow-sm">
                 <Link
-                  href={route.storeDetail(store.id)}
+                  href={route.storeDetail(store.id, ROUTES.stores)}
                   className="flex-1 min-w-0"
                 >
                   <p className="text-sm text-gray-900 truncate flex items-center gap-2">
