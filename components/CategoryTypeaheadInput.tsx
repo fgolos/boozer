@@ -72,6 +72,7 @@ export default function CategoryTypeaheadInput({
   const handleClickOutside = useCallback((e: MouseEvent) => {
     if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
       setOpen(false)
+      setHighlightedIndex(-1)
     }
   }, [])
 
@@ -90,22 +91,6 @@ export default function CategoryTypeaheadInput({
     highlightedIndex >= 0 && highlightedIndex < results.length
       ? `${listboxId}-option-${highlightedIndex}`
       : undefined
-
-  useEffect(() => {
-    if (!open) {
-      setHighlightedIndex(-1)
-      return
-    }
-
-    if (highlightedIndex === -1 && results.length > 0) {
-      setHighlightedIndex(0)
-      return
-    }
-
-    if (highlightedIndex >= results.length) {
-      setHighlightedIndex(results.length - 1)
-    }
-  }, [open, highlightedIndex, results.length])
 
   useEffect(() => {
     if (!open || highlightedIndex < 0 || highlightedIndex >= results.length) {

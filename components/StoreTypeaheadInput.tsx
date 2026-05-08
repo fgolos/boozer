@@ -160,6 +160,7 @@ export default function StoreTypeaheadInput({
   const handleClickOutside = useCallback((e: MouseEvent) => {
     if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
       setOpen(false)
+      setHighlightedIndex(-1)
     }
   }, [])
 
@@ -225,22 +226,6 @@ export default function StoreTypeaheadInput({
     highlightedIndex >= 0 && highlightedIndex < visibleResults.length
       ? `${listboxId}-option-${visibleResults[highlightedIndex].store.id}`
       : undefined
-
-  useEffect(() => {
-    if (!open) {
-      setHighlightedIndex(-1)
-      return
-    }
-
-    if (highlightedIndex === -1 && visibleResults.length > 0) {
-      setHighlightedIndex(0)
-      return
-    }
-
-    if (highlightedIndex >= visibleResults.length) {
-      setHighlightedIndex(visibleResults.length - 1)
-    }
-  }, [open, highlightedIndex, visibleResults.length])
 
   useEffect(() => {
     if (!open || highlightedIndex < 0 || highlightedIndex >= visibleResults.length) {
