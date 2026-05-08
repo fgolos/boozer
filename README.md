@@ -47,6 +47,27 @@ See `scripts/sample-data.csv` for the expected CSV format.
 In Supabase Dashboard → Auth → Settings:
 - Set refresh token lifetime to **90 days**
 
+## Testing
+
+Week 1 testing is focused on fast unit tests for pure business logic.
+
+### Commands
+
+- `npm test` — run all unit tests once
+- `npm run test:watch` — run tests in watch mode while coding
+- `npm run test:coverage` — run tests with coverage report
+
+### TDD Workflow (Red-Green-Refactor)
+
+1. **Red**: Add or update a failing test that describes the behavior you want.
+2. **Green**: Implement the smallest code change that makes the test pass.
+3. **Refactor**: Improve code structure while keeping tests green.
+
+### Week 1 Definition of Done
+
+- Behavior changes in core logic modules should include tests in the same PR.
+- Bug fixes should start with a failing regression test when practical.
+
 ## Documentation
 
 See [docs/SPEC.md](docs/SPEC.md) for the full product + technical specification.

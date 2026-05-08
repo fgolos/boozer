@@ -65,7 +65,7 @@ export function computePricePerLiter(
   unit_volume_ml: number | null
 ): PricePerLiter {
   const price = Number(unit_price_eur)
-  if (!unit_volume_ml || unit_volume_ml <= 0 || isNaN(price)) return null
+  if (!unit_volume_ml || unit_volume_ml <= 0 || isNaN(price) || price < 0) return null
   return (price / unit_volume_ml) * 1000
 }
 
