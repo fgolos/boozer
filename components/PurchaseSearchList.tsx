@@ -35,6 +35,7 @@ type Props = {
   gateSectionByResolvedQuery?: boolean
   emptyNoQuery?: ReactNode
   noResultsText?: (query: string) => string
+  returnTo?: string
 }
 
 export default function PurchaseSearchList({
@@ -54,6 +55,7 @@ export default function PurchaseSearchList({
   gateSectionByResolvedQuery = false,
   emptyNoQuery,
   noResultsText = (query) => `No purchases found for "${query}"`,
+  returnTo,
 }: Props) {
   const searchParams = useSearchParams()
   const router = useRouter()
@@ -293,6 +295,7 @@ export default function PurchaseSearchList({
               sortKey={sortKey}
               sortDir={sortDir}
               onSort={handleSort}
+              returnTo={returnTo}
             />
           ) : (
             <div className="space-y-3">
@@ -301,6 +304,7 @@ export default function PurchaseSearchList({
                   key={purchase.id}
                   purchase={purchase}
                   context={purchaseContext}
+                  returnTo={returnTo}
                 />
               ))}
             </div>

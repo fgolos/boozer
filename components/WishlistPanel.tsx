@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import LinkifiedText from '@/components/LinkifiedText'
 import SectionHeader from '@/components/SectionHeader'
 import { createWishlistEntry, deleteWishlistEntry, updateWishlistEntry } from '@/lib/actions/wishlist'
@@ -13,6 +14,7 @@ type Props = {
 }
 
 export default function WishlistPanel({ entries: initialEntries }: Props) {
+  const pathname = usePathname()
   const [entries, setEntries] = useState(initialEntries)
   const [newText, setNewText] = useState('')
   const [newNotes, setNewNotes] = useState('')
@@ -176,7 +178,7 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
               <div className="flex items-center justify-between gap-2">
                 <div className="flex-1 min-w-0">
                   <Link
-                    href={route.purchaseNewFromWishlist(entry.text, entry.id)}
+                    href={route.purchaseNewFromWishlist(entry.text, entry.id, pathname)}
                     className="text-sm text-gray-700 truncate hover:underline block"
                   >
                     {entry.text}

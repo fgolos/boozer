@@ -12,10 +12,13 @@ export const metadata: Metadata = {
 
 export default async function EditPurchasePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>
+  searchParams: Promise<{ returnTo?: string }>
 }) {
   const { id } = await params
+  const { returnTo } = await searchParams
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect(ROUTES.login)
@@ -42,6 +45,7 @@ export default async function EditPurchasePage({
       <EditPurchaseForm
         purchase={purchase}
         lastStoreId={latestPurchase?.store_id ?? null}
+        returnTo={returnTo ?? null}
       />
 
       <BottomNav />

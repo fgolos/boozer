@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation'
 import { updatePurchase, deletePurchase, getPurchaseQuantityHistory } from '@/lib/actions/purchases'
 import { getItemVolumeHistory } from '@/lib/actions/items'
 import ErrorAlert from '@/components/ErrorAlert'
-import SuccessAlert from '@/components/SuccessAlert'
 import ItemTypeaheadInput from '@/components/ItemTypeaheadInput'
 import CategoryTypeaheadInput from '@/components/CategoryTypeaheadInput'
 import StoreTypeaheadInput from '@/components/StoreTypeaheadInput'
@@ -16,9 +15,10 @@ import { parseLocalizedDecimal } from '@/lib/number-input'
 type Props = {
   purchase: Purchase
   lastStoreId?: string | null
+  returnTo?: string | null
 }
 
-export default function EditPurchaseForm({ purchase, lastStoreId = null }: Props) {
+export default function EditPurchaseForm({ purchase, lastStoreId = null, returnTo = null }: Props) {
   const router = useRouter()
   const [store, setStore] = useState<Store | null>(purchase.store ?? null)
   const [pendingStoreName, setPendingStoreName] = useState<string | null>(null)
@@ -48,7 +48,6 @@ export default function EditPurchaseForm({ purchase, lastStoreId = null }: Props
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [savedMessage, setSavedMessage] = useState<string | null>(null)
 
   const parseCoords = (value: string): { geo_lat: number; geo_lng: number } | null => {
     const trimmed = value.trim()
@@ -195,7 +194,6 @@ export default function EditPurchaseForm({ purchase, lastStoreId = null }: Props
 
     setSaving(true)
     setError(null)
-    setSavedMessage(null)
     const result = await updatePurchase(purchase.id, {
       ...(store ? { store_id: store.id } : {
         new_store_name: pendingStoreName!.trim(),
@@ -221,15 +219,14 @@ export default function EditPurchaseForm({ purchase, lastStoreId = null }: Props
     })
     setSaving(false)
     if (!result.success) { setError(result.error); return }
-    setSavedMessage('All changes saved')
+    router.push(returnTo ?? ROUTES.purchases)
   }
 
   const handleDelete = async () => {
     if (!confirm('Delete this purchase?')) return
-    setSavedMessage(null)
     setDeleting(true)
     await deletePurchase(purchase.id)
-    router.push(ROUTES.purchases)
+    router.push(returnTo ?? ROUTES.purchases)
   }
 
   return (
@@ -583,7 +580,6 @@ export default function EditPurchaseForm({ purchase, lastStoreId = null }: Props
         />
       </div>
 
-      {savedMessage ? <SuccessAlert message={savedMessage} /> : null}
       {error && (
         <ErrorAlert message={error} />
       )}

@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import PurchaseSearchList from '@/components/PurchaseSearchList'
 import { ROUTES, route } from '@/lib/routes'
 import { searchAllPurchases } from '@/lib/purchase-search'
@@ -10,6 +11,10 @@ type Props = {
 }
 
 export default function SearchResults({ canSearch }: Props) {
+  const searchParams = useSearchParams()
+  const q = searchParams.get('q')
+  const returnTo = q ? route.homeWithQuery(q) : ROUTES.home
+
   return (
     <PurchaseSearchList
       canSearch={canSearch}
@@ -21,7 +26,7 @@ export default function SearchResults({ canSearch }: Props) {
       sectionActionPlacement="center"
       sectionAction={(
         <Link
-          href={ROUTES.purchasesNew}
+          href={route.purchaseNew(returnTo)}
           className="inline-flex items-center text-xs text-indigo-600 hover:underline"
         >
           Add purchase
@@ -29,7 +34,7 @@ export default function SearchResults({ canSearch }: Props) {
       )}
       showSectionWhenNoQuery={false}
       gateSectionByResolvedQuery
-      noResultsText={(query) => `No purchases found for \"${query}\"`}
+      noResultsText={(query) => `No purchases found for "${query}"`}
     />
   )
 }

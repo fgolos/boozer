@@ -1,11 +1,13 @@
 'use client'
 
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
 import { ROUTES, route } from '@/lib/routes'
 
 export default function BottomNav() {
   const pathname = usePathname()
+  const searchParams = useSearchParams()
+  const currentHref = searchParams.size > 0 ? `${pathname}?${searchParams.toString()}` : pathname
 
   // Determine [+] href based on current route
   let addHref: string = ROUTES.purchasesNew
@@ -17,9 +19,11 @@ export default function BottomNav() {
   } else if (pathname === ROUTES.items) {
     addHref = ROUTES.itemsNew
   } else if (storeMatch) {
-    addHref = route.purchaseNewWithStore(storeMatch[1])
+    addHref = route.purchaseNewWithStore(storeMatch[1], pathname)
   } else if (itemMatch) {
-    addHref = route.purchaseNewWithItem(itemMatch[1])
+    addHref = route.purchaseNewWithItem(itemMatch[1], pathname)
+  } else {
+    addHref = route.purchaseNew(currentHref)
   }
 
   const navItems = [

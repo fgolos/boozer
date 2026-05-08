@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import EmptyState from '@/components/EmptyState'
 import PurchaseSearchList from '@/components/PurchaseSearchList'
 import type { Purchase } from '@/lib/types'
@@ -12,6 +13,10 @@ type Props = {
 }
 
 export default function PurchasesSearchList({ initialPurchases }: Props) {
+  const searchParams = useSearchParams()
+  const q = searchParams.get('q')
+  const returnTo = q ? route.purchasesWithQuery(q) : ROUTES.purchases
+
   return (
     <PurchaseSearchList
       initialPurchases={initialPurchases}
@@ -28,7 +33,7 @@ export default function PurchasesSearchList({ initialPurchases }: Props) {
           description="Start tracking your purchases."
           action={
             <Link
-              href={ROUTES.purchasesNew}
+              href={route.purchaseNew(ROUTES.purchases)}
               className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-sm"
             >
               Add purchase
@@ -36,7 +41,8 @@ export default function PurchasesSearchList({ initialPurchases }: Props) {
           }
         />
       )}
-      noResultsText={(query) => `No purchases found for \"${query}\"`}
+      noResultsText={(query) => `No purchases found for "${query}"`}
+      returnTo={returnTo}
     />
   )
 }

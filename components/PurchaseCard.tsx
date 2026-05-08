@@ -7,9 +7,10 @@ import { route } from '@/lib/routes'
 type Props = {
   purchase: Purchase
   context?: 'default' | 'store' | 'item'
+  returnTo?: string
 }
 
-export default function PurchaseCard({ purchase, context = 'default' }: Props) {
+export default function PurchaseCard({ purchase, context = 'default', returnTo }: Props) {
   const ppl = computePricePerLiter(purchase.unit_price_eur, purchase.unit_volume_ml)
   const hostname = getHostname(purchase.product_url)
   const itemCategory = purchase.item?.category ?? null
@@ -57,7 +58,7 @@ export default function PurchaseCard({ purchase, context = 'default' }: Props) {
         )}
         <span>·</span>
         <Link
-          href={route.purchaseEdit(purchase.id)}
+          href={route.purchaseEdit(purchase.id, returnTo)}
           className="text-indigo-500 hover:underline"
         >
           {formatDate(purchase.purchased_at)}

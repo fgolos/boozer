@@ -27,6 +27,7 @@ type Props = {
   sortKey: PurchaseTableSortKey | null
   sortDir: PurchaseTableSortDir
   onSort: (key: PurchaseTableSortKey) => void
+  returnTo?: string
 }
 
 const NOTES_PREVIEW_LENGTH = 60
@@ -48,6 +49,7 @@ export default function PurchaseTable({
   sortKey,
   sortDir,
   onSort,
+  returnTo,
 }: Props) {
   const [expandedNotesIds, setExpandedNotesIds] = useState<Set<string>>(new Set())
 
@@ -144,7 +146,7 @@ export default function PurchaseTable({
               return (
                 <tr key={purchase.id} className="border-b border-gray-100 last:border-b-0 hover:bg-gray-50 align-top">
                   <td className="px-3 py-2 whitespace-nowrap">
-                    <Link href={route.purchaseEdit(purchase.id)} className="text-indigo-600 hover:underline">
+                    <Link href={route.purchaseEdit(purchase.id, returnTo)} className="text-indigo-600 hover:underline">
                       {formatDate(purchase.purchased_at)}
                     </Link>
                   </td>

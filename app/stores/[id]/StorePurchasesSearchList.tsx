@@ -2,6 +2,7 @@
 
 import { useCallback } from 'react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import PurchaseSearchList from '@/components/PurchaseSearchList'
 import type { Purchase } from '@/lib/types'
 import { route } from '@/lib/routes'
@@ -10,14 +11,16 @@ import { searchPurchasesForStore } from '@/lib/purchase-search'
 type Props = {
   storeId: string
   initialPurchases: Purchase[]
-  addPurchaseHref: string
 }
 
 export default function StorePurchasesSearchList({
   storeId,
   initialPurchases,
-  addPurchaseHref,
 }: Props) {
+  const searchParams = useSearchParams()
+  const q = searchParams.get('q')
+  const returnTo = q ? route.storeDetailWithQuery(storeId, q) : route.storeDetail(storeId)
+
   const runSearch = useCallback(
     (supabase: Parameters<typeof searchPurchasesForStore>[0], searchQuery: string, limit?: number) => (
       searchPurchasesForStore(supabase, storeId, searchQuery, limit)
@@ -38,7 +41,7 @@ export default function StorePurchasesSearchList({
       sectionCountVariant="badge"
       sectionAction={(
         <Link
-          href={addPurchaseHref}
+          href={route.purchaseNewWithStore(storeId, returnTo)}
           className="inline-flex items-center text-xs text-indigo-600 hover:underline"
         >
           Add purchase
@@ -46,6 +49,7 @@ export default function StorePurchasesSearchList({
       )}
       includeSpendSummary
       purchaseContext="store"
+      returnTo={returnTo}
       emptyNoQuery={(
         <p className="text-sm text-gray-400 text-center py-8">
           No purchases at this store yet.

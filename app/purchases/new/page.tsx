@@ -11,10 +11,16 @@ export const metadata: Metadata = {
   title: 'Add Purchase',
 }
 
-export default async function NewPurchasePage() {
+export default async function NewPurchasePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ returnTo?: string }>
+}) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect(ROUTES.login)
+
+  const { returnTo } = await searchParams
 
   const { data: latestPurchase } = await supabase
     .from('purchases')
@@ -28,7 +34,7 @@ export default async function NewPurchasePage() {
       <PageHeader title="Add Purchase" />
 
       <Suspense>
-        <NewPurchaseForm lastStoreId={latestPurchase?.store_id ?? null} />
+        <NewPurchaseForm lastStoreId={latestPurchase?.store_id ?? null} returnTo={returnTo ?? null} />
       </Suspense>
 
       <BottomNav />

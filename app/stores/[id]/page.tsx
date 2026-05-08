@@ -6,7 +6,7 @@ import BottomNav from '@/components/BottomNav'
 import StoreDetailHeader from './StoreDetailHeader'
 import { Suspense } from 'react'
 import StorePurchasesSearchList from './StorePurchasesSearchList'
-import { ROUTES, route } from '@/lib/routes'
+import { ROUTES } from '@/lib/routes'
 
 export const metadata: Metadata = {
   title: 'Store Details',
@@ -45,7 +45,6 @@ export default async function StoreDetailPage({
           <StorePurchasesSearchList
             storeId={id}
             initialPurchases={purchases ?? []}
-            addPurchaseHref={route.purchaseNewWithStore(id)}
           />
         </Suspense>
       </div>

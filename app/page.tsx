@@ -13,7 +13,7 @@ import GeoStoreLink from './GeoStoreLink'
 import { Suspense } from 'react'
 import SearchResults from './SearchResults'
 import HideWhenSearching from './HideWhenSearching'
-import { ROUTES } from '@/lib/routes'
+import { ROUTES, route } from '@/lib/routes'
 
 export const metadata: Metadata = {
   title: 'Dashboard',
@@ -71,7 +71,7 @@ export default async function DashboardPage() {
                     description="Start tracking your purchases."
                     action={
                       <Link
-                        href={ROUTES.purchasesNew}
+                        href={route.purchaseNew(ROUTES.home)}
                         className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-sm"
                       >
                         Add purchase

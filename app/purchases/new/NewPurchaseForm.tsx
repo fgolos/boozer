@@ -5,11 +5,11 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { createPurchase, getPurchaseQuantityHistory } from '@/lib/actions/purchases'
 import { getItemVolumeHistory } from '@/lib/actions/items'
+import { deleteWishlistEntry } from '@/lib/actions/wishlist'
 import ErrorAlert from '@/components/ErrorAlert'
 import StoreTypeaheadInput from '@/components/StoreTypeaheadInput'
 import ItemTypeaheadInput from '@/components/ItemTypeaheadInput'
 import CategoryTypeaheadInput from '@/components/CategoryTypeaheadInput'
-import WishlistRemovePrompt from '@/components/WishlistRemovePrompt'
 import type { Store, Item } from '@/lib/types'
 import { useGeo } from '@/lib/context/GeoContext'
 import { GEO_THRESHOLD_METRES, haversineDistance } from '@/lib/geo'
@@ -18,9 +18,10 @@ import { parseLocalizedDecimal } from '@/lib/number-input'
 
 type Props = {
   lastStoreId?: string | null
+  returnTo?: string | null
 }
 
-export default function NewPurchaseForm({ lastStoreId = null }: Props) {
+export default function NewPurchaseForm({ lastStoreId = null, returnTo = null }: Props) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const supabase = createClient()
@@ -59,8 +60,7 @@ export default function NewPurchaseForm({ lastStoreId = null }: Props) {
 
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [savedWishlistId, setSavedWishlistId] = useState<string | null>(null)
-  const [savedWishlistText, setSavedWishlistText] = useState<string | null>(null)
+  const [removeFromWishlist, setRemoveFromWishlist] = useState(true)
 
   const effectiveNearbyStore =
     useNearbyStorePrefill && !preStoreId && !store && !pendingStoreName?.trim()
@@ -336,32 +336,11 @@ export default function NewPurchaseForm({ lastStoreId = null }: Props) {
       return
     }
 
-    if (fromWishlist) {
-      setSavedWishlistId(fromWishlist)
-      setSavedWishlistText(preName || selectedItem?.name || itemName || '')
-    } else {
-      router.push(ROUTES.purchases)
+    if (fromWishlist && removeFromWishlist) {
+      await deleteWishlistEntry(fromWishlist)
     }
-  }
 
-  if (savedWishlistId && savedWishlistText) {
-    return (
-      <div className="max-w-lg mx-auto px-4 pt-8">
-        <p className="text-sm text-green-700 bg-green-50 border border-green-200 rounded-xl p-4 mb-4">
-          ✅ Purchase saved!
-        </p>
-        <WishlistRemovePrompt
-          wishlistId={savedWishlistId}
-          wishlistText={savedWishlistText}
-        />
-        <button
-          className="mt-20 w-full py-3 bg-indigo-600 text-white rounded-xl font-semibold text-sm"
-          onClick={() => router.push(ROUTES.purchases)}
-        >
-          Back to purchases
-        </button>
-      </div>
-    )
+    router.push(fromWishlist ? ROUTES.home : (returnTo ?? ROUTES.purchases))
   }
 
   return (
@@ -696,6 +675,18 @@ export default function NewPurchaseForm({ lastStoreId = null }: Props) {
 
       {error && (
         <ErrorAlert message={error} />
+      )}
+
+      {fromWishlist && (
+        <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={removeFromWishlist}
+            onChange={(e) => setRemoveFromWishlist(e.target.checked)}
+            className="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+          />
+          Remove from wishlist
+        </label>
       )}
 
       <button
