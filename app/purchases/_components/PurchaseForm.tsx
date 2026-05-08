@@ -311,7 +311,7 @@ export default function PurchaseForm(props: Props) {
     if (!/^\d+$/.test(quantity.trim()) || parseInt(quantity.trim(), 10) <= 0) { setError('Quantity must be a positive whole number.'); return }
     if (!date.trim()) { setError('Date is required.'); return }
     if (!price.trim()) { setError('Price is required.'); return }
-    if (!parsedPrice) { setError('Price must be a valid number.'); return }
+    if (!parsedPrice || parsedPrice.value <= 0) { setError('Price must be a valid number greater than 0.'); return }
     if (volume.trim() && (!/^\d+$/.test(volume.trim()) || parseInt(volume.trim(), 10) <= 0)) { setError('Volume must be a positive whole number.'); return }
     if (fxPrice.trim() && (!parsedFxPrice || parsedFxPrice.value < 0)) { setError('FX Price must be a valid non-negative decimal number.'); return }
     if (!selectedItem && !newItemCategory.trim()) {
