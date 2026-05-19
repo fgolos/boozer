@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { Purchase } from '@/lib/types'
 import { computePricePerLiter, formatPricePerLiter } from '@/lib/types'
@@ -56,6 +56,7 @@ export default function ItemPriceReport({ purchases, returnTo }: Props) {
   const router = useRouter()
   const [hoveredPoint, setHoveredPoint] = useState<HoveredPoint | null>(null)
   const [tappedPointId, setTappedPointId] = useState<string | null>(null)
+  const ignoreNextClickRef = useRef(false)
 
   const sortedByDateAsc = [...purchases].sort((a, b) => {
     if (a.purchased_at === b.purchased_at) {
@@ -331,10 +332,17 @@ export default function ItemPriceReport({ purchases, returnTo }: Props) {
               <g
                 key={`${point.id}-${idx}`}
                 onMouseEnter={() => setHoveredPoint({ pointId: point.id, inRightHalf: point.x > sparkWidth / 2 })}
-                onClick={() => router.push(route.purchaseEdit(point.id, returnTo))}
+                onClick={() => {
+                  if (ignoreNextClickRef.current) {
+                    ignoreNextClickRef.current = false
+                    return
+                  }
+                  router.push(route.purchaseEdit(point.id, returnTo))
+                }}
                 onTouchStart={(e) => {
                   e.preventDefault()
                   e.stopPropagation()
+                  ignoreNextClickRef.current = true
 
                   if (tappedPointId === point.id) {
                     router.push(route.purchaseEdit(point.id, returnTo))
