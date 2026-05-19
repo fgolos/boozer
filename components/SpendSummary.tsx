@@ -20,8 +20,8 @@ export default function SpendSummary({ purchases, className }: Props) {
     <div className={`mt-4 px-1 py-1 text-xs text-gray-700 ${className ?? ''}`.trim()}>
       <div className="grid grid-cols-5 gap-2">
         {spendCards.map((card) => (
-          <div key={card.label} className="min-w-0 text-center">
-            <span className="font-medium text-gray-500">{card.label}:</span>{' '}
+          <div key={card.label} className="min-w-0 text-center flex flex-col">
+            <span className="font-medium text-gray-500">{card.label}:</span>
             <span className="font-semibold text-gray-900">{formatPrice(card.value)}</span>
           </div>
         ))}
