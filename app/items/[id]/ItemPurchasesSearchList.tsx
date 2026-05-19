@@ -50,7 +50,6 @@ export default function ItemPurchasesSearchList({
           Add purchase
         </Link>
       )}
-      includeSpendSummary
       purchaseContext="item"
       returnTo={returnTo}
       emptyNoQuery={(

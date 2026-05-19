@@ -10,7 +10,7 @@ import PurchaseCard from '@/components/PurchaseCard'
 import PurchaseTable from '@/components/PurchaseTable'
 import type { PurchaseTableSortDir, PurchaseTableSortKey } from '@/components/PurchaseTable'
 import SectionHeader from '@/components/SectionHeader'
-import SpendSummary from '@/components/SpendSummary'
+import ItemPriceReport from '@/components/ItemPriceReport'
 
 type PurchaseContext = 'default' | 'store' | 'item'
 type ViewMode = 'card' | 'table'
@@ -29,7 +29,6 @@ type Props = {
   sectionAction?: ReactNode
   sectionActionPlacement?: 'right' | 'afterCount' | 'center'
   sectionCountVariant?: 'text' | 'badge'
-  includeSpendSummary?: boolean
   purchaseContext?: PurchaseContext
   showSectionWhenNoQuery?: boolean
   gateSectionByResolvedQuery?: boolean
@@ -49,7 +48,6 @@ export default function PurchaseSearchList({
   sectionAction,
   sectionActionPlacement = 'right',
   sectionCountVariant,
-  includeSpendSummary = false,
   purchaseContext = 'default',
   showSectionWhenNoQuery = true,
   gateSectionByResolvedQuery = false,
@@ -265,7 +263,7 @@ export default function PurchaseSearchList({
         </div>
       )}
 
-      {includeSpendSummary ? <SpendSummary purchases={results} /> : null}
+      {purchaseContext === 'item' ? <ItemPriceReport purchases={results} returnTo={returnTo} /> : null}
 
       {showSection && (
         <>

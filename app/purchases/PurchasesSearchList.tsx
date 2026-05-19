@@ -26,7 +26,6 @@ export default function PurchasesSearchList({ initialPurchases }: Props) {
       buildSearchHref={route.purchasesWithQuery}
       runSearch={searchAllPurchases}
       sectionTitle={(hasQuery) => (hasQuery ? 'Search Results' : 'Purchases')}
-      includeSpendSummary
       emptyNoQuery={(
         <EmptyState
           title="No purchases yet"

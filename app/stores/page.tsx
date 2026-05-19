@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import PageHeader from '@/components/PageHeader'
 import BottomNav from '@/components/BottomNav'
 import StoresList from './StoresList'
-import type { SpendPurchase, Store } from '@/lib/types'
+import type { Store } from '@/lib/types'
 import { ROUTES } from '@/lib/routes'
 
 export const metadata: Metadata = {
@@ -38,13 +38,12 @@ export default async function StoresPage() {
     purchase_count: purchaseCountByStoreId.get(store.id) ?? 0,
   }))
 
-  const storePurchases = (purchases ?? []) as Array<SpendPurchase & { store_id: string | null }>
 
   return (
     <div className="min-h-screen pb-bottom-nav">
       <PageHeader title="Store Directory" />
 
-      <StoresList stores={storesWithCounts} purchases={storePurchases} />
+      <StoresList stores={storesWithCounts} />
 
       <BottomNav />
     </div>

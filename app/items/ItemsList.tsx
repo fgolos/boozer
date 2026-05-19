@@ -2,9 +2,8 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import SpendSummary from '@/components/SpendSummary'
 import SectionHeader from '@/components/SectionHeader'
-import type { Item, SpendPurchase } from '@/lib/types'
+import type { Item } from '@/lib/types'
 import { ROUTES, route } from '@/lib/routes'
 
 type ItemWithCount = Item & {
@@ -13,10 +12,9 @@ type ItemWithCount = Item & {
 
 type Props = {
   items: ItemWithCount[]
-  purchases: Array<SpendPurchase & { item_id: string | null }>
 }
 
-export default function ItemsList({ items: initialItems, purchases }: Props) {
+export default function ItemsList({ items: initialItems }: Props) {
   const [filterQuery, setFilterQuery] = useState('')
   const items = initialItems
 
@@ -30,10 +28,6 @@ export default function ItemsList({ items: initialItems, purchases }: Props) {
           item.category.toLowerCase().includes(normalizedFilter)
       )
     : items
-  const filteredItemIds = new Set(filteredItems.map((item) => item.id))
-  const filteredPurchases = purchases.filter(
-    (purchase) => purchase.item_id != null && filteredItemIds.has(purchase.item_id)
-  )
 
   return (
     <div className="max-w-lg mx-auto px-4 pt-4 pb-8">
@@ -48,8 +42,6 @@ export default function ItemsList({ items: initialItems, purchases }: Props) {
           />
         </div>
       )}
-
-      <SpendSummary purchases={filteredPurchases} className="mt-0 mb-3" />
 
       {items.length === 0 ? (
         <p className="text-sm text-gray-400 text-center py-8">No items yet.</p>
