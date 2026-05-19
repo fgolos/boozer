@@ -55,6 +55,7 @@ function overlaps(
 export default function ItemPriceReport({ purchases, returnTo }: Props) {
   const router = useRouter()
   const [hoveredPoint, setHoveredPoint] = useState<HoveredPoint | null>(null)
+  const [tappedPointId, setTappedPointId] = useState<string | null>(null)
 
   const sortedByDateAsc = [...purchases].sort((a, b) => {
     if (a.purchased_at === b.purchased_at) {
@@ -243,7 +244,7 @@ export default function ItemPriceReport({ purchases, returnTo }: Props) {
     return lookup
   }, [positionedPoints])
 
-  const activePointId = hoveredPoint?.pointId ?? null
+  const activePointId = hoveredPoint?.pointId ?? tappedPointId ?? null
   const tooltipPoint = hoveredPoint ? (pointById.get(hoveredPoint.pointId) ?? null) : null
 
   if (!hasTrendPoints) {
@@ -260,6 +261,12 @@ export default function ItemPriceReport({ purchases, returnTo }: Props) {
           role="img"
           aria-label="Item price per liter trend line"
           onMouseLeave={() => setHoveredPoint(null)}
+          onTouchStart={(e) => {
+            if (e.target === e.currentTarget) {
+              setHoveredPoint(null)
+              setTappedPointId(null)
+            }
+          }}
         >
           <defs>
             <linearGradient id="priceLineGradient" x1="0" y1="0" x2="0" y2="1">
@@ -325,6 +332,18 @@ export default function ItemPriceReport({ purchases, returnTo }: Props) {
                 key={`${point.id}-${idx}`}
                 onMouseEnter={() => setHoveredPoint({ pointId: point.id, inRightHalf: point.x > sparkWidth / 2 })}
                 onClick={() => router.push(route.purchaseEdit(point.id, returnTo))}
+                onTouchStart={(e) => {
+                  e.preventDefault()
+                  e.stopPropagation()
+
+                  if (tappedPointId === point.id) {
+                    router.push(route.purchaseEdit(point.id, returnTo))
+                    return
+                  }
+
+                  setTappedPointId(point.id)
+                  setHoveredPoint({ pointId: point.id, inRightHalf: point.x > sparkWidth / 2 })
+                }}
                 className="cursor-pointer"
               >
                 <circle cx={point.x} cy={point.y} r={isActive ? 10 : 8} fill={isActive ? 'rgba(30, 64, 175, 0.16)' : 'rgba(2, 6, 23, 0.08)'} />
