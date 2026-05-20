@@ -54,20 +54,16 @@ const TOOLTIP_DENSE_HORIZONTAL_GAP = 34
 const TOOLTIP_HORIZONTAL_GAP = 20
 const TOOLTIP_VERTICAL_GAP = 10
 
-function squaredDistance(x1: number, y1: number, x2: number, y2: number): number {
-  return (x1 - x2) ** 2 + (y1 - y2) ** 2
-}
-
-function findClosestPoint(points: ChartPoint[], x: number, y: number): ChartPoint {
+function findClosestPoint(points: ChartPoint[], x: number): ChartPoint {
   let closestPoint = points[0]
-  let minDistanceSquared = squaredDistance(x, y, closestPoint.x, closestPoint.y)
+  let minDistance = Math.abs(x - closestPoint.x)
 
   for (let i = 1; i < points.length; i += 1) {
     const point = points[i]
-    const distanceSquared = squaredDistance(x, y, point.x, point.y)
-    if (distanceSquared < minDistanceSquared) {
+    const distance = Math.abs(x - point.x)
+    if (distance < minDistance) {
       closestPoint = point
-      minDistanceSquared = distanceSquared
+      minDistance = distance
     }
   }
 
@@ -344,8 +340,7 @@ export default function ItemPriceReport({ purchases, returnTo }: Props) {
     }
 
     const relativeX = ((clientX - rect.left) / rect.width) * CHART_WIDTH
-    const relativeY = ((clientY - rect.top) / rect.height) * CHART_HEIGHT
-    setActivePointId(findClosestPoint(positionedPoints, relativeX, relativeY).id)
+    setActivePointId(findClosestPoint(positionedPoints, relativeX).id)
   }
 
   const openPurchaseEditor = (pointId: string) => {
