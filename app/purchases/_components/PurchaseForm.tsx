@@ -59,11 +59,9 @@ export default function PurchaseForm(props: Props) {
   const [selectedItem, setSelectedItem] = useState<Item | null>(purchase?.item ?? null)
   const [newItemCategory, setNewItemCategory] = useState(purchase?.item?.category ?? '')
   const [price, setPrice] = useState(purchase ? String(purchase.unit_price_eur) : '')
-  const [volume, setVolume] = useState(String(purchase?.unit_volume_ml ?? ''))
-  const [volumeOptions, setVolumeOptions] = useState<number[]>([])
-  const [volumeOptionsLoading, setVolumeOptionsLoading] = useState(false)
-  const [showVolumeSuggestions, setShowVolumeSuggestions] = useState(false)
-  const [activeVolumeIndex, setActiveVolumeIndex] = useState(-1)
+  const [volume, setVolume] = useState(isEdit ? String(purchase?.unit_volume_ml ?? '') : '')
+  const [volumeChips, setVolumeChips] = useState<number[]>([])
+  const [volumeChipsLoading, setVolumeChipsLoading] = useState(false)
   const [quantity, setQuantity] = useState(purchase ? String(purchase.quantity) : '1')
   const [customQuantity, setCustomQuantity] = useState(() => {
     if (!purchase) return ''
@@ -205,11 +203,10 @@ export default function PurchaseForm(props: Props) {
     if (selectedItem && value.trim().toLowerCase() !== selectedItem.name.toLowerCase()) {
       setSelectedItem(null)
       setNewItemCategory('')
-      setVolumeOptions([])
+      setVolumeChips([])
       if (!isEdit) {
         setVolume('')
       }
-      setShowVolumeSuggestions(false)
     }
   }
 
@@ -222,50 +219,40 @@ export default function PurchaseForm(props: Props) {
     }, 0)
   }
 
+  const formatVolumeDisplay = (volumeMl: number): string => {
+    if (volumeMl >= 1000) {
+      const liters = volumeMl / 1000
+      return liters % 1 === 0 ? `${liters.toFixed(0)}L` : `${liters.toFixed(1)}L`
+    }
+    return `${volumeMl}`
+  }
+
   useEffect(() => {
     let cancelled = false
 
     const loadVolumeHistory = async () => {
       if (!selectedItem?.id) {
-        setVolumeOptionsLoading(false)
-        setVolumeOptions([])
-        setShowVolumeSuggestions(false)
+        setVolumeChipsLoading(false)
+        setVolumeChips([])
         return
       }
 
-      setVolumeOptionsLoading(true)
+      setVolumeChipsLoading(true)
       const result = await getItemVolumeHistory(selectedItem.id)
       if (cancelled) return
 
-      setVolumeOptionsLoading(false)
+      setVolumeChipsLoading(false)
       if (!result.success) {
-        setVolumeOptions([])
-        setShowVolumeSuggestions(false)
+        setVolumeChips([])
         return
       }
 
-      if (!isEdit) {
-        const { recommendedVolume, previousVolumes } = result.data
-        if (recommendedVolume != null) {
-          setVolume(String(recommendedVolume))
-          setVolumeOptions([recommendedVolume])
-          setShowVolumeSuggestions(false)
-          return
-        }
+      const { previousVolumes } = result.data
+      setVolumeChips(previousVolumes)
 
-        if (previousVolumes.length > 1) {
-          setVolume('')
-          setVolumeOptions(previousVolumes)
-          return
-        }
-
-        setVolume('')
-        setVolumeOptions([])
-        setShowVolumeSuggestions(false)
-        return
+      if (!isEdit && previousVolumes.length === 1) {
+        setVolume(String(previousVolumes[0]))
       }
-
-      setVolumeOptions(result.data.previousVolumes)
     }
 
     void loadVolumeHistory()
@@ -279,9 +266,6 @@ export default function PurchaseForm(props: Props) {
     ? (selectedItem ? (selectedItem.category || 'Existing') : 'New')
     : null
   const itemStatusTone = selectedItem ? 'muted' as const : 'new' as const
-  const filteredVolumeOptions = volumeOptions.filter((option) =>
-    String(option).includes(volume.trim())
-  )
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -524,7 +508,7 @@ export default function PurchaseForm(props: Props) {
                   setQuantity(String(num))
                   setCustomQuantity('')
                 }}
-                className={`w-full min-w-0 h-full px-0 py-2 text-sm font-semibold rounded-lg border transition-colors flex items-center justify-center ${
+                className={`w-full min-w-0 h-full px-0 py-2 text-xs font-semibold rounded-lg border transition-colors flex items-center justify-center ${
                   !customQuantity.trim() && quantity === String(num)
                     ? 'bg-indigo-600 text-white border-indigo-600'
                     : 'border-gray-300 text-gray-700 hover:bg-gray-50 active:bg-gray-100'
@@ -570,7 +554,8 @@ export default function PurchaseForm(props: Props) {
                   setCustomQuantity(nextValue)
                   setQuantity(nextValue)
                 }}
-                className={`w-full px-2 py-2 text-sm text-center rounded-lg border transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                placeholder="#"
+                className={`w-full px-2 py-2 text-sm text-center rounded-lg border transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500 placeholder:text-gray-400 ${
                   customQuantity.trim()
                     ? 'bg-indigo-600 text-white border-indigo-600'
                     : 'border-gray-300 text-gray-700'
@@ -581,117 +566,58 @@ export default function PurchaseForm(props: Props) {
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Volume (mL) <span className="font-normal">(optional)</span></label>
-          <div className="relative">
-            <input
-              type="text"
-              inputMode="numeric"
-              value={volume}
-              onFocus={() => {
-                if (selectedItem && volumeOptions.length > 0) {
-                  setShowVolumeSuggestions(true)
-                }
-              }}
-              onBlur={() => {
-                setTimeout(() => {
-                  setShowVolumeSuggestions(false)
-                  setActiveVolumeIndex(-1)
-                }, 120)
-              }}
-              onChange={(e) => {
-                setVolume(e.target.value)
-                setActiveVolumeIndex(-1)
-                if (selectedItem && volumeOptions.length > 0) {
-                  setShowVolumeSuggestions(true)
-                }
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'ArrowDown') {
-                  e.preventDefault()
-                  if (!showVolumeSuggestions && selectedItem && volumeOptions.length > 0) {
-                    setShowVolumeSuggestions(true)
-                    setActiveVolumeIndex(0)
-                  } else if (showVolumeSuggestions) {
-                    setActiveVolumeIndex((i) => Math.min(i + 1, filteredVolumeOptions.length - 1))
-                  }
-                } else if (e.key === 'ArrowUp') {
-                  e.preventDefault()
-                  if (showVolumeSuggestions) {
-                    setActiveVolumeIndex((i) => Math.max(i - 1, 0))
-                  }
-                } else if (e.key === 'Enter' && showVolumeSuggestions && activeVolumeIndex >= 0) {
-                  e.preventDefault()
-                  setVolume(String(filteredVolumeOptions[activeVolumeIndex]))
-                  setShowVolumeSuggestions(false)
-                  setActiveVolumeIndex(-1)
-                } else if (e.key === 'Escape') {
-                  setShowVolumeSuggestions(false)
-                  setActiveVolumeIndex(-1)
-                } else if (e.key === 'Tab' && showVolumeSuggestions && activeVolumeIndex >= 0) {
-                  setVolume(String(filteredVolumeOptions[activeVolumeIndex]))
-                  setShowVolumeSuggestions(false)
-                  setActiveVolumeIndex(-1)
-                }
-              }}
-              placeholder="750"
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 pr-8 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-            {volumeOptionsLoading ? (
-              <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin" />
-            ) : null}
-            {selectedItem && volumeOptions.length > 0 && showVolumeSuggestions ? (
-              <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg">
-                <ul className="max-h-44 overflow-y-auto py-1">
-                  {filteredVolumeOptions.length > 0 ? (
-                    filteredVolumeOptions.map((option, idx) => (
-                      <li key={option}>
-                        <button
-                          type="button"
-                          tabIndex={-1}
-                          onMouseDown={(e) => {
-                            e.preventDefault()
-                            setVolume(String(option))
-                            setShowVolumeSuggestions(false)
-                            setActiveVolumeIndex(-1)
-                          }}
-                          className={`w-full px-3 py-2 text-left text-sm ${idx === activeVolumeIndex ? 'bg-indigo-50 text-indigo-700' : 'text-gray-700 hover:bg-gray-50'}`}
-                        >
-                          {option} mL
-                        </button>
-                      </li>
-                    ))
-                  ) : (
-                    <li className="px-3 py-2 text-sm text-gray-500">No matching previous volumes</li>
-                  )}
-                </ul>
+          {selectedItem && volumeChips.length > 0 ? (
+            <div className="grid items-stretch gap-1" style={{ gridTemplateColumns: `repeat(${volumeChips.length}, minmax(0, 1fr)) minmax(4rem, 1.5fr)` }}>
+              {volumeChips.map((chip) => {
+                const isChipSelected = volume === String(chip)
+                return (
+                  <button
+                    key={chip}
+                    type="button"
+                    onClick={() => setVolume(isChipSelected ? '' : String(chip))}
+                    className={`w-full min-w-0 h-full px-0 py-2 text-xs font-semibold rounded-lg border transition-colors flex items-center justify-center ${
+                      isChipSelected
+                        ? 'bg-indigo-600 text-white border-indigo-600'
+                        : 'border-gray-300 text-gray-700 hover:bg-gray-50 active:bg-gray-100'
+                    }`}
+                  >
+                    {formatVolumeDisplay(chip)}
+                  </button>
+                )
+              })}
+              <div className="relative min-w-0">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={volume === String(volumeChips.find((chip) => volume === String(chip))) ? '' : volume}
+                  onChange={(e) => setVolume(e.target.value)}
+                  placeholder="mL"
+                  className={`w-full px-2 py-2 text-sm text-center rounded-lg border transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500 placeholder:text-gray-400 ${
+                    volume.trim() && !volumeChips.includes(parseInt(volume, 10))
+                      ? 'bg-indigo-600 text-white border-indigo-600'
+                      : 'border-gray-300 text-gray-700'
+                  }`}
+                />
+                {volumeChipsLoading ? (
+                  <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin" />
+                ) : null}
               </div>
-            ) : null}
-          </div>
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">FX Currency <span className="font-normal">(optional)</span></label>
-          <input
-            type="text"
-            value={fxCurrency}
-            onChange={(e) => {
-              setFxCurrency(e.target.value.toUpperCase())
-            }}
-            placeholder="e.g. USD"
-            maxLength={10}
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-          />
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">FX Price <span className="font-normal">(optional)</span></label>
-          <input
-            type="text"
-            inputMode="decimal"
-            value={fxPrice}
-            onChange={(e) => {
-              setFxPrice(e.target.value)
-            }}
-            placeholder="0.00"
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-          />
+            </div>
+          ) : (
+            <div className="relative">
+              <input
+                type="text"
+                inputMode="numeric"
+                value={volume}
+                onChange={(e) => setVolume(e.target.value)}
+                placeholder="mL"
+                className="w-full border border-gray-300 rounded-lg px-3 py-2 pr-8 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 placeholder:text-gray-400"
+              />
+              {volumeChipsLoading ? (
+                <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin" />
+              ) : null}
+            </div>
+          )}
         </div>
       </div>
 
@@ -719,6 +645,35 @@ export default function PurchaseForm(props: Props) {
           placeholder="Add notes"
           className="block w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
         />
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">FX Currency <span className="font-normal">(optional)</span></label>
+          <input
+            type="text"
+            value={fxCurrency}
+            onChange={(e) => {
+              setFxCurrency(e.target.value.toUpperCase())
+            }}
+            placeholder="e.g. USD"
+            maxLength={10}
+            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">FX Price <span className="font-normal">(optional)</span></label>
+          <input
+            type="text"
+            inputMode="decimal"
+            value={fxPrice}
+            onChange={(e) => {
+              setFxPrice(e.target.value)
+            }}
+            placeholder="0.00"
+            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+        </div>
       </div>
 
       {isEdit ? (

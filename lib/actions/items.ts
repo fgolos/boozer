@@ -6,7 +6,6 @@ import type { ActionResult, Item } from '@/lib/types'
 import { ROUTES, route } from '@/lib/routes'
 
 type ItemVolumeHistory = {
-  recommendedVolume: number | null
   previousVolumes: number[]
 }
 
@@ -113,7 +112,6 @@ export async function getItemVolumeHistory(
   return {
     success: true,
     data: {
-      recommendedVolume: previousVolumes.length === 1 ? previousVolumes[0] : null,
       previousVolumes,
     },
   }

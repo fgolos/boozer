@@ -115,7 +115,7 @@ vi.mock('@/components/ErrorAlert', () => ({
 describe('PurchaseForm', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    mocks.getItemVolumeHistory.mockResolvedValue({ success: true, data: { recommendedVolume: null, previousVolumes: [] } })
+    mocks.getItemVolumeHistory.mockResolvedValue({ success: true, data: { previousVolumes: [] } })
     mocks.createPurchase.mockResolvedValue({ success: true, data: { id: 'p-1' } })
   })
 
