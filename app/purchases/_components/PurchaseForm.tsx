@@ -569,8 +569,11 @@ export default function PurchaseForm(props: Props) {
                 }
               }}
               placeholder="750"
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full border border-gray-300 rounded-lg px-3 py-2 pr-8 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
+            {volumeOptionsLoading && selectedItem ? (
+              <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin" />
+            ) : null}
             {selectedItem && volumeOptions.length > 0 && showVolumeSuggestions ? (
               <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg">
                 <ul className="max-h-44 overflow-y-auto py-1">
@@ -599,9 +602,6 @@ export default function PurchaseForm(props: Props) {
               </div>
             ) : null}
           </div>
-          {volumeOptionsLoading && selectedItem ? (
-            <p className="mt-1 text-xs text-gray-500">Checking previous volumes…</p>
-          ) : null}
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Quantity *</label>
@@ -656,8 +656,11 @@ export default function PurchaseForm(props: Props) {
                   setActiveQuantityIndex(-1)
                 }
               }}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full border border-gray-300 rounded-lg px-3 py-2 pr-8 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
+            {quantityOptionsLoading ? (
+              <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin" />
+            ) : null}
             {quantityOptions.length > 0 && showQuantitySuggestions ? (
               <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg">
                 <ul className="max-h-44 overflow-y-auto py-1">
@@ -686,9 +689,6 @@ export default function PurchaseForm(props: Props) {
               </div>
             ) : null}
           </div>
-          {quantityOptionsLoading ? (
-            <p className="mt-1 text-xs text-gray-500">Checking previous quantities…</p>
-          ) : null}
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Date *</label>
