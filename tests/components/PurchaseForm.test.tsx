@@ -9,7 +9,6 @@ const mocks = vi.hoisted(() => ({
   createPurchase: vi.fn(),
   updatePurchase: vi.fn(),
   deletePurchase: vi.fn(),
-  getPurchaseQuantityHistory: vi.fn(),
   getItemVolumeHistory: vi.fn(),
   deleteWishlistEntry: vi.fn(),
   setNearbyStore: vi.fn(),
@@ -39,7 +38,6 @@ vi.mock('@/lib/actions/purchases', () => ({
   createPurchase: mocks.createPurchase,
   updatePurchase: mocks.updatePurchase,
   deletePurchase: mocks.deletePurchase,
-  getPurchaseQuantityHistory: mocks.getPurchaseQuantityHistory,
 }))
 
 vi.mock('@/lib/actions/items', () => ({
@@ -117,7 +115,6 @@ vi.mock('@/components/ErrorAlert', () => ({
 describe('PurchaseForm', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    mocks.getPurchaseQuantityHistory.mockResolvedValue({ success: true, data: [1, 2, 3] })
     mocks.getItemVolumeHistory.mockResolvedValue({ success: true, data: { recommendedVolume: null, previousVolumes: [] } })
     mocks.createPurchase.mockResolvedValue({ success: true, data: { id: 'p-1' } })
   })

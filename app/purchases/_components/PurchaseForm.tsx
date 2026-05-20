@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
-import { createPurchase, updatePurchase, deletePurchase, getPurchaseQuantityHistory } from '@/lib/actions/purchases'
+import { createPurchase, updatePurchase, deletePurchase } from '@/lib/actions/purchases'
 import { getItemVolumeHistory } from '@/lib/actions/items'
 import { deleteWishlistEntry } from '@/lib/actions/wishlist'
 import ErrorAlert from '@/components/ErrorAlert'
@@ -31,6 +31,7 @@ type EditProps = BaseProps & {
 }
 
 type Props = CreateProps | EditProps
+const QUANTITY_PRESETS = [1, 2, 3]
 
 export default function PurchaseForm(props: Props) {
   const router = useRouter()
@@ -64,10 +65,11 @@ export default function PurchaseForm(props: Props) {
   const [showVolumeSuggestions, setShowVolumeSuggestions] = useState(false)
   const [activeVolumeIndex, setActiveVolumeIndex] = useState(-1)
   const [quantity, setQuantity] = useState(purchase ? String(purchase.quantity) : '1')
-  const [quantityOptions, setQuantityOptions] = useState<number[]>([])
-  const [quantityOptionsLoading, setQuantityOptionsLoading] = useState(false)
-  const [showQuantitySuggestions, setShowQuantitySuggestions] = useState(false)
-  const [activeQuantityIndex, setActiveQuantityIndex] = useState(-1)
+  const [customQuantity, setCustomQuantity] = useState(() => {
+    if (!purchase) return ''
+    return QUANTITY_PRESETS.includes(purchase.quantity) ? '' : String(purchase.quantity)
+  })
+  const [replaceCustomQuantityOnNextInput, setReplaceCustomQuantityOnNextInput] = useState(false)
   const [date, setDate] = useState(purchase?.purchased_at ?? new Date().toISOString().slice(0, 10))
   const [notes, setNotes] = useState(purchase?.notes ?? '')
   const [productUrl, setProductUrl] = useState(purchase?.product_url ?? '')
@@ -211,11 +213,21 @@ export default function PurchaseForm(props: Props) {
     }
   }
 
+  const selectAllQuantityInput = (element: HTMLInputElement) => {
+    // Mobile browsers often need a tick after focus/tap before selection is applied.
+    window.setTimeout(() => {
+      element.focus()
+      element.select()
+      element.setSelectionRange(0, element.value.length)
+    }, 0)
+  }
+
   useEffect(() => {
     let cancelled = false
 
     const loadVolumeHistory = async () => {
       if (!selectedItem?.id) {
+        setVolumeOptionsLoading(false)
         setVolumeOptions([])
         setShowVolumeSuggestions(false)
         return
@@ -270,34 +282,6 @@ export default function PurchaseForm(props: Props) {
   const filteredVolumeOptions = volumeOptions.filter((option) =>
     String(option).includes(volume.trim())
   )
-  const filteredQuantityOptions = quantityOptions.filter((option) =>
-    String(option).includes(quantity.trim())
-  )
-
-  useEffect(() => {
-    let cancelled = false
-
-    const loadQuantityHistory = async () => {
-      setQuantityOptionsLoading(true)
-      const result = await getPurchaseQuantityHistory()
-      if (cancelled) return
-
-      setQuantityOptionsLoading(false)
-      if (!result.success) {
-        setQuantityOptions([])
-        setShowQuantitySuggestions(false)
-        return
-      }
-
-      setQuantityOptions(result.data)
-    }
-
-    void loadQuantityHistory()
-
-    return () => {
-      cancelled = true
-    }
-  }, [])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -516,6 +500,86 @@ export default function PurchaseForm(props: Props) {
           />
         </div>
         <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Date *</label>
+          <input
+            type="date"
+            value={date}
+            onChange={(e) => {
+              setDate(e.target.value)
+            }}
+            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Quantity *</label>
+          <div
+            className="grid items-stretch gap-1"
+            style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr)) minmax(4rem, 1.5fr)' }}
+          >
+            {QUANTITY_PRESETS.map((num) => (
+              <button
+                key={num}
+                type="button"
+                onClick={() => {
+                  setQuantity(String(num))
+                  setCustomQuantity('')
+                }}
+                className={`w-full min-w-0 h-full px-0 py-2 text-sm font-semibold rounded-lg border transition-colors flex items-center justify-center ${
+                  !customQuantity.trim() && quantity === String(num)
+                    ? 'bg-indigo-600 text-white border-indigo-600'
+                    : 'border-gray-300 text-gray-700 hover:bg-gray-50 active:bg-gray-100'
+                }`}
+              >
+                {num}
+              </button>
+            ))}
+            <div className="relative min-w-0">
+              <input
+                type="text"
+                inputMode="numeric"
+                value={customQuantity}
+                onFocus={(e) => {
+                  setReplaceCustomQuantityOnNextInput(customQuantity.trim().length > 0)
+                  selectAllQuantityInput(e.currentTarget)
+                }}
+                onClick={(e) => {
+                  selectAllQuantityInput(e.currentTarget)
+                }}
+                onBlur={() => {
+                  setReplaceCustomQuantityOnNextInput(false)
+                  const trimmed = customQuantity.trim()
+                  if (!/^\d+$/.test(trimmed)) return
+                  const parsed = parseInt(trimmed, 10)
+                  if (!QUANTITY_PRESETS.includes(parsed)) return
+                  setQuantity(String(parsed))
+                  setCustomQuantity('')
+                }}
+                onChange={(e) => {
+                  const nextValue = e.target.value
+
+                  if (replaceCustomQuantityOnNextInput && customQuantity) {
+                    const replacement = nextValue.startsWith(customQuantity)
+                      ? nextValue.slice(customQuantity.length)
+                      : nextValue
+                    setCustomQuantity(replacement)
+                    setQuantity(replacement)
+                    setReplaceCustomQuantityOnNextInput(false)
+                    return
+                  }
+
+                  setCustomQuantity(nextValue)
+                  setQuantity(nextValue)
+                }}
+                className={`w-full px-2 py-2 text-sm text-center rounded-lg border transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                  customQuantity.trim()
+                    ? 'bg-indigo-600 text-white border-indigo-600'
+                    : 'border-gray-300 text-gray-700'
+                }`}
+              />
+            </div>
+          </div>
+        </div>
+        <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Volume (mL) <span className="font-normal">(optional)</span></label>
           <div className="relative">
             <input
@@ -571,7 +635,7 @@ export default function PurchaseForm(props: Props) {
               placeholder="750"
               className="w-full border border-gray-300 rounded-lg px-3 py-2 pr-8 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
-            {volumeOptionsLoading && selectedItem ? (
+            {volumeOptionsLoading ? (
               <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin" />
             ) : null}
             {selectedItem && volumeOptions.length > 0 && showVolumeSuggestions ? (
@@ -602,104 +666,6 @@ export default function PurchaseForm(props: Props) {
               </div>
             ) : null}
           </div>
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Quantity *</label>
-          <div className="relative">
-            <input
-              type="text"
-              inputMode="numeric"
-              value={quantity}
-              onFocus={() => {
-                if (quantityOptions.length > 0) {
-                  setShowQuantitySuggestions(true)
-                }
-              }}
-              onBlur={() => {
-                setTimeout(() => {
-                  setShowQuantitySuggestions(false)
-                  setActiveQuantityIndex(-1)
-                }, 120)
-              }}
-              onChange={(e) => {
-                setQuantity(e.target.value)
-                setActiveQuantityIndex(-1)
-                if (quantityOptions.length > 0) {
-                  setShowQuantitySuggestions(true)
-                }
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'ArrowDown') {
-                  e.preventDefault()
-                  if (!showQuantitySuggestions && quantityOptions.length > 0) {
-                    setShowQuantitySuggestions(true)
-                    setActiveQuantityIndex(0)
-                  } else if (showQuantitySuggestions) {
-                    setActiveQuantityIndex((i) => Math.min(i + 1, filteredQuantityOptions.length - 1))
-                  }
-                } else if (e.key === 'ArrowUp') {
-                  e.preventDefault()
-                  if (showQuantitySuggestions) {
-                    setActiveQuantityIndex((i) => Math.max(i - 1, 0))
-                  }
-                } else if (e.key === 'Enter' && showQuantitySuggestions && activeQuantityIndex >= 0) {
-                  e.preventDefault()
-                  setQuantity(String(filteredQuantityOptions[activeQuantityIndex]))
-                  setShowQuantitySuggestions(false)
-                  setActiveQuantityIndex(-1)
-                } else if (e.key === 'Escape') {
-                  setShowQuantitySuggestions(false)
-                  setActiveQuantityIndex(-1)
-                } else if (e.key === 'Tab' && showQuantitySuggestions && activeQuantityIndex >= 0) {
-                  setQuantity(String(filteredQuantityOptions[activeQuantityIndex]))
-                  setShowQuantitySuggestions(false)
-                  setActiveQuantityIndex(-1)
-                }
-              }}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 pr-8 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-            {quantityOptionsLoading ? (
-              <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin" />
-            ) : null}
-            {quantityOptions.length > 0 && showQuantitySuggestions ? (
-              <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg">
-                <ul className="max-h-44 overflow-y-auto py-1">
-                  {filteredQuantityOptions.length > 0 ? (
-                    filteredQuantityOptions.map((option, idx) => (
-                      <li key={option}>
-                        <button
-                          type="button"
-                          tabIndex={-1}
-                          onMouseDown={(e) => {
-                            e.preventDefault()
-                            setQuantity(String(option))
-                            setShowQuantitySuggestions(false)
-                            setActiveQuantityIndex(-1)
-                          }}
-                          className={`w-full px-3 py-2 text-left text-sm ${idx === activeQuantityIndex ? 'bg-indigo-50 text-indigo-700' : 'text-gray-700 hover:bg-gray-50'}`}
-                        >
-                          {option}
-                        </button>
-                      </li>
-                    ))
-                  ) : (
-                    <li className="px-3 py-2 text-sm text-gray-500">No matching previous quantities</li>
-                  )}
-                </ul>
-              </div>
-            ) : null}
-          </div>
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Date *</label>
-          <input
-            type="date"
-            value={date}
-            onChange={(e) => {
-              setDate(e.target.value)
-            }}
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-          />
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">FX Currency <span className="font-normal">(optional)</span></label>
