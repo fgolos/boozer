@@ -6,6 +6,7 @@ import {
   formatPrice,
   formatPricePerLiter,
   getHostname,
+  getProductUrlLink,
   getPurchaseDisplayName,
   type Purchase,
 } from '@/lib/types'
@@ -99,6 +100,25 @@ describe('getHostname', () => {
   it('returns null for null or invalid URL', () => {
     expect(getHostname(null)).toBeNull()
     expect(getHostname('not-a-url')).toBeNull()
+  })
+
+  it('returns null for unsupported schemes', () => {
+    expect(getHostname('ftp://example.com/file.txt')).toBeNull()
+  })
+})
+
+describe('getProductUrlLink', () => {
+  it('returns normalized href and stripped hostname label', () => {
+    expect(getProductUrlLink(' https://www.example.com/path?q=1 ')).toEqual({
+      href: 'https://www.example.com/path?q=1',
+      label: 'example.com',
+    })
+  })
+
+  it('returns null for empty, invalid, or non-http protocols', () => {
+    expect(getProductUrlLink('')).toBeNull()
+    expect(getProductUrlLink('not-a-url')).toBeNull()
+    expect(getProductUrlLink('mailto:test@example.com')).toBeNull()
   })
 })
 

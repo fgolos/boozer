@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import LinkifiedText from '@/components/LinkifiedText'
 import type { Purchase } from '@/lib/types'
-import { computePricePerLiter, formatPricePerLiter, formatPrice, formatDate, getPurchaseDisplayName, getHostname } from '@/lib/types'
+import { computePricePerLiter, formatPricePerLiter, formatPrice, formatDate, getPurchaseDisplayName, getProductUrlLink } from '@/lib/types'
 import { route } from '@/lib/routes'
 
 type Props = {
@@ -13,7 +13,7 @@ type Props = {
 
 export default function PurchaseCard({ purchase, context = 'default', returnTo, pplColor }: Props) {
   const ppl = computePricePerLiter(purchase.unit_price_eur, purchase.unit_volume_ml)
-  const hostname = getHostname(purchase.product_url)
+  const productUrlLink = getProductUrlLink(purchase.product_url)
   const itemCategory = purchase.item?.category ?? null
   const showCategory = context !== 'item' && !!itemCategory
   const showStore = context !== 'store'
@@ -64,16 +64,16 @@ export default function PurchaseCard({ purchase, context = 'default', returnTo, 
         >
           {formatDate(purchase.purchased_at)}
         </Link>
-        {hostname ? (
+        {productUrlLink ? (
           <>
             <span>·</span>
             <a
-              href={purchase.product_url!}
+              href={productUrlLink.href}
               target="_blank"
               rel="noopener noreferrer"
               className="text-indigo-500 hover:underline"
             >
-              {hostname}
+              {productUrlLink.label}
             </a>
           </>
         ) : null}

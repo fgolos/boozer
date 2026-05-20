@@ -209,13 +209,35 @@ export function calculateSpendTotals(
   return totals
 }
 
-export function getHostname(url: string | null): string | null {
-  if (!url) return null
+export type ProductUrlLink = {
+  href: string
+  label: string
+}
+
+export function getProductUrlLink(url: string | null): ProductUrlLink | null {
+  const trimmed = url?.trim()
+  if (!trimmed) return null
+
   try {
-    return new URL(url).hostname.replace(/^www\./, '')
+    const parsed = new URL(trimmed)
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return null
+    }
+
+    const label = parsed.hostname.replace(/^www\./, '')
+    if (!label) return null
+
+    return {
+      href: parsed.toString(),
+      label,
+    }
   } catch {
     return null
   }
+}
+
+export function getHostname(url: string | null): string | null {
+  return getProductUrlLink(url)?.label ?? null
 }
 
 export function formatDate(date: string): string {
