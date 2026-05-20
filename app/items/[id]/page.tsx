@@ -43,7 +43,7 @@ export default async function ItemDetailPage({
 
       <ItemDetailHeader item={item} returnTo={returnTo ?? null} />
 
-      <div className="max-w-lg mx-auto px-4 pt-4">
+      <div className="max-w-lg mx-auto px-4">
         <Suspense>
           <ItemPurchasesSearchList
             itemId={id}

@@ -358,7 +358,7 @@ export default function ItemPriceReport({ purchases, returnTo }: Props) {
   }
 
   return (
-    <section className="mt-3 mb-4">
+    <section className="mt-3 mb-2">
       <div className="mb-1 relative">
         <svg
           ref={svgRef}

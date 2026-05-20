@@ -43,7 +43,7 @@ export default async function StoreDetailPage({
 
       <StoreDetailHeader store={store} returnTo={returnTo ?? null} />
 
-      <div className="max-w-lg mx-auto px-4 pt-4">
+      <div className="max-w-lg mx-auto px-4">
         <Suspense>
           <StorePurchasesSearchList
             storeId={id}

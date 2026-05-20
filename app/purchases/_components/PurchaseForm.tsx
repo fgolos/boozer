@@ -412,7 +412,7 @@ export default function PurchaseForm(props: Props) {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="max-w-lg mx-auto px-4 pt-4 pb-8 space-y-5">
+    <form onSubmit={handleSubmit} noValidate className="max-w-lg mx-auto px-4 pt-4 pb-3 space-y-3">
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">Store *</label>
         <StoreTypeaheadInput
