@@ -15,7 +15,7 @@ export default function PageHeader({
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <Link href={ROUTES.home} className="font-bold text-lg text-indigo-600 hover:text-indigo-700 shrink-0">
-            🍾 Boozer
+            🍾
           </Link>
         </div>
 
