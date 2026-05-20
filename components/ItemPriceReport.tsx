@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { Purchase } from '@/lib/types'
 import { computePricePerLiter, formatPricePerLiter } from '@/lib/types'
@@ -19,11 +19,6 @@ type HistoryPoint = {
   ppl: number
 }
 
-type HoveredPoint = {
-  pointId: string
-  inRightHalf: boolean
-}
-
 type ChartPoint = HistoryPoint & {
   x: number
   y: number
@@ -36,6 +31,85 @@ type PointLabel = {
   y: number
   text: string
   width: number
+}
+
+type Placement = {
+  translateX: number
+  translateY: number
+  alignX: string
+  alignY: string
+}
+
+const CHART_WIDTH = 420
+const CHART_HEIGHT = 140
+const EDGE_PADDING = 10
+const VERTICAL_PADDING = 10
+const RIGHT_PADDING = 0
+const Y_AXIS_WIDTH = 0
+const GRID_TICK_COUNT = 5
+const MAX_VISIBLE_LABELS = 16
+const MAX_JUMP_LABELS = 4
+const TOOLTIP_NEIGHBOR_DENSE_THRESHOLD = 30
+const TOOLTIP_DENSE_HORIZONTAL_GAP = 34
+const TOOLTIP_HORIZONTAL_GAP = 20
+const TOOLTIP_VERTICAL_GAP = 10
+
+function squaredDistance(x1: number, y1: number, x2: number, y2: number): number {
+  return (x1 - x2) ** 2 + (y1 - y2) ** 2
+}
+
+function findClosestPoint(points: ChartPoint[], x: number, y: number): ChartPoint {
+  let closestPoint = points[0]
+  let minDistanceSquared = squaredDistance(x, y, closestPoint.x, closestPoint.y)
+
+  for (let i = 1; i < points.length; i += 1) {
+    const point = points[i]
+    const distanceSquared = squaredDistance(x, y, point.x, point.y)
+    if (distanceSquared < minDistanceSquared) {
+      closestPoint = point
+      minDistanceSquared = distanceSquared
+    }
+  }
+
+  return closestPoint
+}
+
+function getTooltipPlacement(point: ChartPoint | null, points: ChartPoint[]): Placement {
+  if (!point) {
+    return {
+      translateX: TOOLTIP_HORIZONTAL_GAP,
+      translateY: -TOOLTIP_VERTICAL_GAP,
+      alignX: '0',
+      alignY: '-100%',
+    }
+  }
+
+  const leftNeighborDistance = point.index > 0
+    ? Math.abs(point.x - points[point.index - 1].x)
+    : Number.POSITIVE_INFINITY
+  const rightNeighborDistance = point.index < points.length - 1
+    ? Math.abs(points[point.index + 1].x - point.x)
+    : Number.POSITIVE_INFINITY
+  const minNeighborDistance = Math.min(leftNeighborDistance, rightNeighborDistance)
+
+  const horizontalGap = minNeighborDistance < TOOLTIP_NEIGHBOR_DENSE_THRESHOLD
+    ? TOOLTIP_DENSE_HORIZONTAL_GAP
+    : TOOLTIP_HORIZONTAL_GAP
+
+  const placeOnLeft = point.x > CHART_WIDTH * 0.58
+  const placeAbove = point.y > CHART_HEIGHT * 0.45
+
+  const forceRight = point.x < 72
+  const forceLeft = point.x > CHART_WIDTH - 72
+  const forceBelow = point.y < 28
+  const forceAbove = point.y > CHART_HEIGHT - 28
+
+  return {
+    translateX: forceRight ? horizontalGap : forceLeft ? -horizontalGap : (placeOnLeft ? -horizontalGap : horizontalGap),
+    translateY: forceBelow ? TOOLTIP_VERTICAL_GAP : forceAbove ? -TOOLTIP_VERTICAL_GAP : (placeAbove ? -TOOLTIP_VERTICAL_GAP : TOOLTIP_VERTICAL_GAP),
+    alignX: forceRight ? '0' : forceLeft ? '-100%' : (placeOnLeft ? '-100%' : '0'),
+    alignY: forceBelow ? '0' : forceAbove ? '-100%' : (placeAbove ? '-100%' : '0'),
+  }
 }
 
 function formatCompactPricePerLiter(value: number): string {
@@ -54,48 +128,56 @@ function overlaps(
 
 export default function ItemPriceReport({ purchases, returnTo }: Props) {
   const router = useRouter()
-  const [hoveredPoint, setHoveredPoint] = useState<HoveredPoint | null>(null)
-  const [tappedPointId, setTappedPointId] = useState<string | null>(null)
-  const ignoreNextClickRef = useRef(false)
+  const svgRef = useRef<SVGSVGElement | null>(null)
+  const activeTouchPointerIdRef = useRef<number | null>(null)
+  const ignoreClickUntilRef = useRef(0)
+  const [activePointId, setActivePointId] = useState<string | null>(null)
+  const [isCoarsePointer, setIsCoarsePointer] = useState(false)
 
-  const sortedByDateAsc = [...purchases].sort((a, b) => {
-    if (a.purchased_at === b.purchased_at) {
-      return a.created_at.localeCompare(b.created_at)
-    }
-    return a.purchased_at.localeCompare(b.purchased_at)
-  })
+  useEffect(() => {
+    const media = window.matchMedia('(pointer: coarse)')
+    const update = () => setIsCoarsePointer(media.matches)
+    update()
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [])
 
-  const historyPoints: HistoryPoint[] = sortedByDateAsc
-    .map((purchase) => {
-      const ppl = computePricePerLiter(purchase.unit_price_eur, purchase.unit_volume_ml)
-      if (ppl === null) {
-        return null
-      }
+  const labelFontSize = isCoarsePointer ? 14 : 12
+  const labelCharWidth = isCoarsePointer ? 9 : 8
+  const labelBasePadding = isCoarsePointer ? 16 : 14
 
-      return {
-        id: purchase.id,
-        date: purchase.purchased_at,
-        store: purchase.store?.name ?? 'Unknown store',
-        quantity: purchase.quantity,
-        ppl,
-      }
-    })
-    .filter((point): point is HistoryPoint => point !== null)
+  const chartPoints: HistoryPoint[] = useMemo(() => {
+    return [...purchases]
+      .sort((a, b) => {
+        if (a.purchased_at === b.purchased_at) {
+          return a.created_at.localeCompare(b.created_at)
+        }
+        return a.purchased_at.localeCompare(b.purchased_at)
+      })
+      .map((purchase) => {
+        const ppl = computePricePerLiter(purchase.unit_price_eur, purchase.unit_volume_ml)
+        if (ppl === null) {
+          return null
+        }
 
-  const chartPoints = historyPoints
+        return {
+          id: purchase.id,
+          date: purchase.purchased_at,
+          store: purchase.store?.name ?? 'Unknown store',
+          quantity: purchase.quantity,
+          ppl,
+        }
+      })
+      .filter((point): point is HistoryPoint => point !== null)
+  }, [purchases])
+
   const hasChartPoints = chartPoints.length > 0
   const hasTrendPoints = chartPoints.length > 1
   const minPpl = hasChartPoints ? Math.min(...chartPoints.map((point) => point.ppl)) : 0
   const maxPpl = hasChartPoints ? Math.max(...chartPoints.map((point) => point.ppl)) : 0
 
-  const sparkWidth = 420
-  const sparkHeight = 140
-  const edgePadding = 10
-  const verticalPadding = 10
-  const yAxisWidth = 0
-  const rightPadding = 0
-  const plotWidth = sparkWidth - yAxisWidth - rightPadding - edgePadding * 2
-  const plotHeight = sparkHeight - verticalPadding * 2
+  const plotWidth = CHART_WIDTH - Y_AXIS_WIDTH - RIGHT_PADDING - EDGE_PADDING * 2
+  const plotHeight = CHART_HEIGHT - VERTICAL_PADDING * 2
   const yRange = Math.max(maxPpl - minPpl, 0.01)
   const minDate = hasChartPoints ? Math.min(...chartPoints.map((p) => new Date(p.date).getTime())) : 0
   const maxDate = hasChartPoints ? Math.max(...chartPoints.map((p) => new Date(p.date).getTime())) : 0
@@ -104,28 +186,27 @@ export default function ItemPriceReport({ purchases, returnTo }: Props) {
   const dateRange = Math.max(rawDateRange, 1)
   const xStep = chartPoints.length > 1 ? plotWidth / (chartPoints.length - 1) : 0
   const yTicks = useMemo(() => {
-    const tickCount = 5
-    return Array.from({ length: tickCount }, (_, idx) => {
-      const ratio = idx / (tickCount - 1)
-      const y = verticalPadding + ratio * plotHeight
+    return Array.from({ length: GRID_TICK_COUNT }, (_, idx) => {
+      const ratio = idx / (GRID_TICK_COUNT - 1)
+      const y = VERTICAL_PADDING + ratio * plotHeight
       return {
         y,
       }
     })
-  }, [plotHeight, verticalPadding])
+  }, [plotHeight])
 
   const isFlat = minPpl === maxPpl
   const positionedPoints: ChartPoint[] = useMemo(
     () => chartPoints.map((point, idx) => {
       const t = new Date(point.date).getTime()
       const x = isDateFlat
-        ? yAxisWidth + edgePadding + idx * xStep
-        : yAxisWidth + edgePadding + ((t - minDate) / dateRange) * plotWidth
+        ? Y_AXIS_WIDTH + EDGE_PADDING + idx * xStep
+        : Y_AXIS_WIDTH + EDGE_PADDING + ((t - minDate) / dateRange) * plotWidth
       const yRatio = isFlat ? 0.5 : (1 - (point.ppl - minPpl) / yRange)
-      const y = verticalPadding + yRatio * plotHeight
+      const y = VERTICAL_PADDING + yRatio * plotHeight
       return { ...point, x, y, index: idx }
     }),
-    [chartPoints, dateRange, edgePadding, isDateFlat, isFlat, minDate, minPpl, plotHeight, plotWidth, verticalPadding, xStep, yAxisWidth, yRange]
+    [chartPoints, dateRange, isDateFlat, isFlat, minDate, minPpl, plotHeight, plotWidth, xStep, yRange]
   )
 
   const polyline = positionedPoints.map((point) => `${point.x},${point.y}`).join(' ')
@@ -148,7 +229,7 @@ export default function ItemPriceReport({ purchases, returnTo }: Props) {
       return []
     }
 
-    const maxLabels = Math.min(count, 16)
+    const maxLabels = Math.min(count, MAX_VISIBLE_LABELS)
     const selected = new Set<number>([0, count - 1])
 
     // Keep turning points (local peaks/troughs) because they carry trend meaning.
@@ -168,7 +249,7 @@ export default function ItemPriceReport({ purchases, returnTo }: Props) {
       delta: Math.abs(positionedPoints[i + 1].ppl - positionedPoints[i].ppl),
     }))
       .sort((a, b) => b.delta - a.delta)
-      .slice(0, Math.min(4, count - 1))
+      .slice(0, Math.min(MAX_JUMP_LABELS, count - 1))
 
     for (const jump of jumps) {
       selected.add(jump.idx)
@@ -196,11 +277,11 @@ export default function ItemPriceReport({ purchases, returnTo }: Props) {
         continue
       }
 
-      const textWidth = text.length * 6 + 10
-      const centerX = Math.max(textWidth / 2 + 1, Math.min(sparkWidth - textWidth / 2 - 1, point.x))
-      const highPoint = point.y < sparkHeight * 0.45
-      const primaryY = highPoint ? Math.min(sparkHeight - 4, point.y + 14) : Math.max(10, point.y - 10)
-      const secondaryY = highPoint ? Math.max(10, point.y - 10) : Math.min(sparkHeight - 4, point.y + 14)
+      const textWidth = text.length * labelCharWidth + labelBasePadding
+      const centerX = Math.max(textWidth / 2 + 1, Math.min(CHART_WIDTH - textWidth / 2 - 1, point.x))
+      const highPoint = point.y < CHART_HEIGHT * 0.45
+      const primaryY = highPoint ? Math.min(CHART_HEIGHT - 4, point.y + 14) : Math.max(10, point.y - 10)
+      const secondaryY = highPoint ? Math.max(10, point.y - 10) : Math.min(CHART_HEIGHT - 4, point.y + 14)
 
       const pick = (labelY: number) => {
         const top = labelY - 9
@@ -235,7 +316,7 @@ export default function ItemPriceReport({ purchases, returnTo }: Props) {
     }
 
     return labels
-  }, [pointColor, positionedPoints, sparkHeight, sparkWidth])
+  }, [labelBasePadding, labelCharWidth, positionedPoints])
 
   const pointById = useMemo(() => {
     const lookup = new Map<string, ChartPoint>()
@@ -245,8 +326,32 @@ export default function ItemPriceReport({ purchases, returnTo }: Props) {
     return lookup
   }, [positionedPoints])
 
-  const activePointId = hoveredPoint?.pointId ?? tappedPointId ?? null
-  const tooltipPoint = hoveredPoint ? (pointById.get(hoveredPoint.pointId) ?? null) : null
+  const tooltipPoint = activePointId ? (pointById.get(activePointId) ?? null) : null
+  const tooltipPlacement = useMemo(
+    () => getTooltipPlacement(tooltipPoint, positionedPoints),
+    [tooltipPoint, positionedPoints]
+  )
+
+  const setClosestPointFromClientPosition = (clientX: number, clientY: number) => {
+    const svg = svgRef.current
+    if (!svg || positionedPoints.length === 0) {
+      return
+    }
+
+    const rect = svg.getBoundingClientRect()
+    if (rect.width === 0) {
+      return
+    }
+
+    const relativeX = ((clientX - rect.left) / rect.width) * CHART_WIDTH
+    const relativeY = ((clientY - rect.top) / rect.height) * CHART_HEIGHT
+    setActivePointId(findClosestPoint(positionedPoints, relativeX, relativeY).id)
+  }
+
+  const openPurchaseEditor = (pointId: string) => {
+    setActivePointId(pointId)
+    router.push(route.purchaseEdit(pointId, returnTo))
+  }
 
   if (!hasTrendPoints) {
     return null
@@ -256,16 +361,48 @@ export default function ItemPriceReport({ purchases, returnTo }: Props) {
     <section className="mt-3 mb-4">
       <div className="mb-1 relative">
         <svg
-          viewBox={`0 0 ${sparkWidth} ${sparkHeight}`}
+          ref={svgRef}
+          viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
           className="block w-full h-28"
+          style={{ touchAction: 'none' }}
           preserveAspectRatio="none"
           role="img"
           aria-label="Item price per liter trend line"
-          onMouseLeave={() => setHoveredPoint(null)}
-          onTouchStart={(e) => {
-            if (e.target === e.currentTarget) {
-              setHoveredPoint(null)
-              setTappedPointId(null)
+          onPointerDown={(e) => {
+            if (e.pointerType === 'touch') {
+              activeTouchPointerIdRef.current = e.pointerId
+              e.currentTarget.setPointerCapture(e.pointerId)
+              e.preventDefault()
+            }
+            setClosestPointFromClientPosition(e.clientX, e.clientY)
+          }}
+          onPointerMove={(e) => {
+            if (e.pointerType === 'touch') {
+              if (activeTouchPointerIdRef.current !== e.pointerId) {
+                return
+              }
+              e.preventDefault()
+            }
+            setClosestPointFromClientPosition(e.clientX, e.clientY)
+          }}
+          onPointerUp={(e) => {
+            if (e.pointerType === 'touch' && activeTouchPointerIdRef.current === e.pointerId) {
+              activeTouchPointerIdRef.current = null
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                e.currentTarget.releasePointerCapture(e.pointerId)
+              }
+              setActivePointId(null)
+            }
+          }}
+          onPointerCancel={(e) => {
+            if (e.pointerType === 'touch' && activeTouchPointerIdRef.current === e.pointerId) {
+              activeTouchPointerIdRef.current = null
+              setActivePointId(null)
+            }
+          }}
+          onPointerLeave={(e) => {
+            if (e.pointerType === 'mouse') {
+              setActivePointId(null)
             }
           }}
         >
@@ -279,9 +416,9 @@ export default function ItemPriceReport({ purchases, returnTo }: Props) {
           {yTicks.map((tick, idx) => (
             <g key={`tick-${idx}`}>
               <line
-                x1={yAxisWidth}
+                x1={Y_AXIS_WIDTH}
                 y1={tick.y}
-                x2={sparkWidth - rightPadding}
+                x2={CHART_WIDTH - RIGHT_PADDING}
                 y2={tick.y}
                 stroke="#dbeafe"
                 strokeWidth="1"
@@ -308,17 +445,30 @@ export default function ItemPriceReport({ purchases, returnTo }: Props) {
               points={polyline}
             />
           )}
+          {tooltipPoint && (
+            <line
+              x1={tooltipPoint.x}
+              y1={VERTICAL_PADDING}
+              x2={tooltipPoint.x}
+              y2={CHART_HEIGHT - VERTICAL_PADDING}
+              stroke="#1e40af"
+              strokeOpacity="0.25"
+              strokeWidth="1"
+              strokeDasharray="2 3"
+              pointerEvents="none"
+            />
+          )}
           {visibleLabels.map((label) => (
             <text
               key={`label-${label.id}`}
               x={label.x}
               y={label.y}
               textAnchor="middle"
-              fontSize="9"
+              fontSize={labelFontSize}
               fontWeight="700"
               fill="#0f172a"
               stroke="rgba(255, 255, 255, 0.95)"
-              strokeWidth="2.5"
+              strokeWidth="3"
               paintOrder="stroke"
               pointerEvents="none"
             >
@@ -331,44 +481,45 @@ export default function ItemPriceReport({ purchases, returnTo }: Props) {
             return (
               <g
                 key={`${point.id}-${idx}`}
-                onMouseEnter={() => setHoveredPoint({ pointId: point.id, inRightHalf: point.x > sparkWidth / 2 })}
+                onMouseEnter={() => setActivePointId(point.id)}
                 onClick={() => {
-                  if (ignoreNextClickRef.current) {
-                    ignoreNextClickRef.current = false
+                  if (Date.now() < ignoreClickUntilRef.current) {
                     return
                   }
-                  router.push(route.purchaseEdit(point.id, returnTo))
+                  openPurchaseEditor(point.id)
                 }}
-                onTouchStart={(e) => {
+                onPointerUp={(e) => {
+                  if (e.pointerType !== 'touch') {
+                    return
+                  }
                   e.preventDefault()
                   e.stopPropagation()
-                  ignoreNextClickRef.current = true
-
-                  if (tappedPointId === point.id) {
-                    router.push(route.purchaseEdit(point.id, returnTo))
-                    return
-                  }
-
-                  setTappedPointId(point.id)
-                  setHoveredPoint({ pointId: point.id, inRightHalf: point.x > sparkWidth / 2 })
+                  ignoreClickUntilRef.current = Date.now() + 1000
+                  openPurchaseEditor(point.id)
                 }}
                 className="cursor-pointer"
               >
-                <circle cx={point.x} cy={point.y} r={isActive ? 10 : 8} fill={isActive ? 'rgba(30, 64, 175, 0.16)' : 'rgba(2, 6, 23, 0.08)'} />
-                <circle cx={point.x} cy={point.y} r={isActive ? 6 : 5} fill={fill} stroke="white" strokeWidth="1.5" />
+                <circle cx={point.x} cy={point.y} r={isActive ? 12 : 8} fill={isActive ? 'rgba(30, 64, 175, 0.2)' : 'rgba(2, 6, 23, 0.08)'} />
+                <circle cx={point.x} cy={point.y} r={isActive ? 8 : 5} fill={fill} stroke="white" strokeWidth={isActive ? '2.5' : '1.5'} />
+                {isActive && (
+                  <circle cx={point.x} cy={point.y} r={5} fill="none" stroke="#1e40af" strokeWidth="1.5" />
+                )}
               </g>
             )
           })}
         </svg>
         {tooltipPoint && (
           <div
-            className={`absolute top-0 pointer-events-none rounded border border-gray-200 bg-white/90 px-2 py-1.5 text-xs shadow-sm ${
-              hoveredPoint!.inRightHalf ? 'left-0' : 'right-0'
-            }`}
+            className="absolute pointer-events-none rounded border border-gray-200 bg-white/90 px-2 py-1.5 text-xs shadow-sm"
+            style={{
+              left: `${(tooltipPoint.x / CHART_WIDTH) * 100}%`,
+              top: `${(tooltipPoint.y / CHART_HEIGHT) * 100}%`,
+              transform: `translate(${tooltipPlacement.translateX}px, ${tooltipPlacement.translateY}px) translate(${tooltipPlacement.alignX}, ${tooltipPlacement.alignY})`,
+            }}
           >
-            <p className="font-semibold text-gray-800 max-w-[130px] truncate">{tooltipPoint.store}</p>
-            <p className="text-gray-500">{tooltipPoint.date}</p>
-            <p className="text-gray-500 tabular-nums">{formatPricePerLiter(tooltipPoint.ppl)}</p>
+            <p className="font-semibold text-gray-800 max-w-[130px] truncate whitespace-nowrap">{tooltipPoint.store}</p>
+            <p className="text-gray-500 tabular-nums whitespace-nowrap">{formatPricePerLiter(tooltipPoint.ppl)}</p>
+            <p className="text-gray-500 whitespace-nowrap">{tooltipPoint.date}</p>
           </div>
         )}
       </div>
