@@ -13,6 +13,7 @@ import GeoStoreLink from './GeoStoreLink'
 import { Suspense } from 'react'
 import SearchResults from './SearchResults'
 import HideWhenSearching from './HideWhenSearching'
+import { buildItemPplRanges, getPurchasePplColor } from '@/lib/types'
 import { ROUTES, route } from '@/lib/routes'
 
 export const metadata: Metadata = {
@@ -40,6 +41,16 @@ export default async function DashboardPage() {
         .limit(20),
     ])
   const purchases = recentPurchases ?? []
+  const itemIds = [...new Set(purchases.map((purchase) => purchase.item_id).filter(Boolean))]
+
+  let itemPplRanges = {}
+  if (itemIds.length > 0) {
+    const { data: rangeRows } = await supabase
+      .from('purchases')
+      .select('item_id, unit_price_eur, unit_volume_ml')
+      .in('item_id', itemIds)
+    itemPplRanges = buildItemPplRanges(rangeRows ?? [])
+  }
 
   return (
     <div className="min-h-screen pb-bottom-nav">
@@ -81,7 +92,12 @@ export default async function DashboardPage() {
                 ) : (
                   <div className="space-y-3">
                     {purchases.map((purchase) => (
-                      <PurchaseCard key={purchase.id} purchase={purchase} returnTo={ROUTES.home} />
+                      <PurchaseCard
+                        key={purchase.id}
+                        purchase={purchase}
+                        returnTo={ROUTES.home}
+                        pplColor={getPurchasePplColor(purchase, itemPplRanges)}
+                      />
                     ))}
                   </div>
                 )}

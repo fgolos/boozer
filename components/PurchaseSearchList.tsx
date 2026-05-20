@@ -4,8 +4,8 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import type { ReactNode } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import type { Purchase } from '@/lib/types'
-import { computePricePerLiter, getPurchaseDisplayName } from '@/lib/types'
+import type { ItemPplRange, Purchase } from '@/lib/types'
+import { buildItemPplRanges, computePricePerLiter, getPurchaseDisplayName, getPurchasePplColor } from '@/lib/types'
 import PurchaseCard from '@/components/PurchaseCard'
 import PurchaseTable from '@/components/PurchaseTable'
 import type { PurchaseTableSortDir, PurchaseTableSortKey } from '@/components/PurchaseTable'
@@ -66,6 +66,7 @@ export default function PurchaseSearchList({
   const [results, setResults] = useState<Purchase[]>(() => (hasQuery ? [] : initialPurchases))
   const [resolvedQuery, setResolvedQuery] = useState('')
   const [loading, setLoading] = useState(() => hasQuery)
+  const [itemPplRanges, setItemPplRanges] = useState<Record<string, ItemPplRange>>({})
   const [viewMode, setViewMode] = useState<ViewMode>(() => {
     if (typeof window === 'undefined') {
       return 'card'
@@ -147,6 +148,41 @@ export default function PurchaseSearchList({
     }
   }, [viewMode])
 
+  useEffect(() => {
+    if (viewMode !== 'card') {
+      setItemPplRanges({})
+      return
+    }
+
+    const itemIds = [...new Set(results.map((purchase) => purchase.item_id).filter(Boolean))]
+
+    if (itemIds.length === 0) {
+      setItemPplRanges({})
+      return
+    }
+
+    let isCancelled = false
+
+    const loadItemRanges = async () => {
+      const { data } = await supabase
+        .from('purchases')
+        .select('item_id, unit_price_eur, unit_volume_ml')
+        .in('item_id', itemIds)
+
+      if (isCancelled) {
+        return
+      }
+
+      setItemPplRanges(buildItemPplRanges(data ?? []))
+    }
+
+    loadItemRanges()
+
+    return () => {
+      isCancelled = true
+    }
+  }, [results, supabase, viewMode])
+
   const sortedResults = useMemo(() => {
     if (!sortKey) {
       return results
@@ -191,6 +227,17 @@ export default function PurchaseSearchList({
 
     return sorted
   }, [results, sortDir, sortKey])
+
+  const purchasePplColorsById = useMemo(() => {
+    const colors: Record<string, string> = {}
+    for (const purchase of sortedResults) {
+      const color = getPurchasePplColor(purchase, itemPplRanges)
+      if (color) {
+        colors[purchase.id] = color
+      }
+    }
+    return colors
+  }, [itemPplRanges, sortedResults])
 
   const toggleViewMode = (nextMode: ViewMode) => {
     setViewMode(nextMode)
@@ -303,6 +350,7 @@ export default function PurchaseSearchList({
                   purchase={purchase}
                   context={purchaseContext}
                   returnTo={returnTo}
+                  pplColor={purchasePplColorsById[purchase.id]}
                 />
               ))}
             </div>

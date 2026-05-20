@@ -60,6 +60,13 @@ const eurFormatter = new Intl.NumberFormat('en-IE', {
 
 export type PricePerLiter = number | null
 
+export type ItemPplRange = {
+  min: number
+  max: number
+}
+
+export type PurchasePplInput = Pick<Purchase, 'item_id' | 'unit_price_eur' | 'unit_volume_ml'>
+
 export function computePricePerLiter(
   unit_price_eur: string | number,
   unit_volume_ml: number | null
@@ -72,6 +79,56 @@ export function computePricePerLiter(
 export function formatPricePerLiter(ppl: PricePerLiter): string {
   if (ppl === null) return '—'
   return `€${ppl.toFixed(2)}/L`
+}
+
+export function getPricePerLiterColor(ppl: number, range: ItemPplRange): string {
+  const spread = Math.max(range.max - range.min, 0.01)
+  const normalized = (ppl - range.min) / spread
+  if (normalized <= 0.25) return '#16a34a'
+  if (normalized <= 0.5) return '#65a30d'
+  if (normalized <= 0.75) return '#f59e0b'
+  return '#dc2626'
+}
+
+export function buildItemPplRanges(rows: PurchasePplInput[]): Record<string, ItemPplRange> {
+  const ranges: Record<string, ItemPplRange> = {}
+
+  for (const row of rows) {
+    const ppl = computePricePerLiter(row.unit_price_eur, row.unit_volume_ml)
+    if (ppl === null) {
+      continue
+    }
+
+    const existing = ranges[row.item_id]
+    if (!existing) {
+      ranges[row.item_id] = { min: ppl, max: ppl }
+      continue
+    }
+
+    ranges[row.item_id] = {
+      min: Math.min(existing.min, ppl),
+      max: Math.max(existing.max, ppl),
+    }
+  }
+
+  return ranges
+}
+
+export function getPurchasePplColor(
+  purchase: PurchasePplInput,
+  ranges: Record<string, ItemPplRange>
+): string | undefined {
+  const ppl = computePricePerLiter(purchase.unit_price_eur, purchase.unit_volume_ml)
+  if (ppl === null) {
+    return undefined
+  }
+
+  const range = ranges[purchase.item_id]
+  if (!range) {
+    return undefined
+  }
+
+  return getPricePerLiterColor(ppl, range)
 }
 
 export function formatPrice(price: string | number): string {

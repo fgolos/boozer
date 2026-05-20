@@ -8,9 +8,10 @@ type Props = {
   purchase: Purchase
   context?: 'default' | 'store' | 'item'
   returnTo?: string
+  pplColor?: string
 }
 
-export default function PurchaseCard({ purchase, context = 'default', returnTo }: Props) {
+export default function PurchaseCard({ purchase, context = 'default', returnTo, pplColor }: Props) {
   const ppl = computePricePerLiter(purchase.unit_price_eur, purchase.unit_volume_ml)
   const hostname = getHostname(purchase.product_url)
   const itemCategory = purchase.item?.category ?? null
@@ -36,7 +37,7 @@ export default function PurchaseCard({ purchase, context = 'default', returnTo }
             <span className="text-gray-500">{' · '}{itemCategory}</span>
           ) : null}
         </div>
-        <span className="text-sm font-mono font-semibold text-gray-900 shrink-0">
+        <span className="text-sm font-mono font-semibold shrink-0" style={{ color: pplColor ?? '#111827' }}>
           {formatPricePerLiter(ppl)}
         </span>
       </div>
