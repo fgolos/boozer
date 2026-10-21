@@ -328,7 +328,7 @@ export default function ItemPriceReport({ purchases, returnTo }: Props) {
     [tooltipPoint, positionedPoints]
   )
 
-  const setClosestPointFromClientPosition = (clientX: number, clientY: number) => {
+  const setClosestPointFromClientPosition = (clientX: number) => {
     const svg = svgRef.current
     if (!svg || positionedPoints.length === 0) {
       return
@@ -369,7 +369,7 @@ export default function ItemPriceReport({ purchases, returnTo }: Props) {
               e.currentTarget.setPointerCapture(e.pointerId)
               e.preventDefault()
             }
-            setClosestPointFromClientPosition(e.clientX, e.clientY)
+            setClosestPointFromClientPosition(e.clientX)
           }}
           onPointerMove={(e) => {
             if (e.pointerType === 'touch') {
@@ -378,7 +378,7 @@ export default function ItemPriceReport({ purchases, returnTo }: Props) {
               }
               e.preventDefault()
             }
-            setClosestPointFromClientPosition(e.clientX, e.clientY)
+            setClosestPointFromClientPosition(e.clientX)
           }}
           onPointerUp={(e) => {
             if (e.pointerType === 'touch' && activeTouchPointerIdRef.current === e.pointerId) {

@@ -150,14 +150,12 @@ export default function PurchaseSearchList({
 
   useEffect(() => {
     if (viewMode !== 'card') {
-      setItemPplRanges({})
       return
     }
 
     const itemIds = [...new Set(results.map((purchase) => purchase.item_id).filter(Boolean))]
 
     if (itemIds.length === 0) {
-      setItemPplRanges({})
       return
     }
 
