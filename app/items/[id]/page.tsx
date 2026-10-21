@@ -2,6 +2,7 @@ import { redirect, notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import { createClient } from '@/lib/supabase/server'
 import PageHeader from '@/components/PageHeader'
+import CancelLink from '@/components/CancelLink'
 import BottomNav from '@/components/BottomNav'
 import ItemDetailHeader from './ItemDetailHeader'
 import { Suspense } from 'react'
@@ -9,7 +10,7 @@ import ItemPurchasesSearchList from './ItemPurchasesSearchList'
 import { ROUTES } from '@/lib/routes'
 
 export const metadata: Metadata = {
-  title: 'Item Details',
+  title: 'Edit Item',
 }
 
 export default async function ItemDetailPage({
@@ -39,7 +40,7 @@ export default async function ItemDetailPage({
 
   return (
     <div className="min-h-screen pb-bottom-nav">
-      <PageHeader title="Item Details" />
+      <PageHeader title="Edit Item" leadingAction={<CancelLink href={returnTo ?? ROUTES.items} />} />
 
       <ItemDetailHeader item={item} returnTo={returnTo ?? null} />
 

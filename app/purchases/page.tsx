@@ -8,7 +8,7 @@ import PurchasesSearchList from './PurchasesSearchList'
 import { ROUTES } from '@/lib/routes'
 
 export const metadata: Metadata = {
-  title: 'Purchase History',
+  title: 'Purchases',
 }
 
 export default async function PurchasesPage() {
@@ -24,7 +24,7 @@ export default async function PurchasesPage() {
 
   return (
     <div className="min-h-screen pb-bottom-nav">
-      <PageHeader title="Purchase History" />
+      <PageHeader title="Purchases" />
 
       <main className="max-w-lg mx-auto px-4 pt-4">
         <Suspense>

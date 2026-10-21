@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation'
 import type { Metadata } from 'next'
 import { createClient } from '@/lib/supabase/server'
 import PageHeader from '@/components/PageHeader'
-import BottomNav from '@/components/BottomNav'
+import CancelLink from '@/components/CancelLink'
 import NewItemForm from './NewItemForm'
 import { ROUTES } from '@/lib/routes'
 
@@ -19,14 +19,13 @@ export default async function NewItemPage({
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect(ROUTES.login)
   const { returnTo } = await searchParams
+  const cancelHref = returnTo ?? ROUTES.items
 
   return (
     <div className="min-h-screen pb-bottom-nav">
-      <PageHeader title="Add Item" />
+      <PageHeader title="Add Item" leadingAction={<CancelLink href={cancelHref} />} />
 
       <NewItemForm returnTo={returnTo ?? null} />
-
-      <BottomNav />
     </div>
   )
 }

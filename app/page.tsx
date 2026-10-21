@@ -17,7 +17,7 @@ import { buildItemPplRanges, getPurchasePplColor } from '@/lib/types'
 import { ROUTES, route } from '@/lib/routes'
 
 export const metadata: Metadata = {
-  title: 'Dashboard',
+  title: 'Home',
 }
 
 export default async function DashboardPage() {
@@ -54,7 +54,7 @@ export default async function DashboardPage() {
 
   return (
     <div className="min-h-screen pb-bottom-nav">
-      <PageHeader title="Dashboard" />
+      <PageHeader title="Home" />
 
       <main className="max-w-lg mx-auto px-4 pt-4 space-y-5">
         <GeoLocator stores={stores ?? []} />

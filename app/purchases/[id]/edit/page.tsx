@@ -2,12 +2,12 @@ import { redirect, notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import { createClient } from '@/lib/supabase/server'
 import PageHeader from '@/components/PageHeader'
-import BottomNav from '@/components/BottomNav'
+import CancelLink from '@/components/CancelLink'
 import PurchaseForm from '@/app/purchases/_components/PurchaseForm'
 import { ROUTES } from '@/lib/routes'
 
 export const metadata: Metadata = {
-  title: 'Edit Purchase Details',
+  title: 'Edit Purchase',
 }
 
 export default async function EditPurchasePage({
@@ -19,6 +19,7 @@ export default async function EditPurchasePage({
 }) {
   const { id } = await params
   const { returnTo } = await searchParams
+  const cancelHref = returnTo ?? ROUTES.purchases
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect(ROUTES.login)
@@ -40,7 +41,7 @@ export default async function EditPurchasePage({
 
   return (
     <div className="min-h-screen pb-bottom-nav">
-      <PageHeader title="Edit Purchase Details" />
+      <PageHeader title="Edit Purchase" leadingAction={<CancelLink href={cancelHref} />} />
 
       <PurchaseForm
         mode="edit"
@@ -48,8 +49,6 @@ export default async function EditPurchasePage({
         lastStoreId={latestPurchase?.store_id ?? null}
         returnTo={returnTo ?? null}
       />
-
-      <BottomNav />
     </div>
   )
 }

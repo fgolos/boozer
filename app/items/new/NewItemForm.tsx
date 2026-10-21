@@ -20,6 +20,7 @@ export default function NewItemForm({ returnTo = null }: Props) {
       onSuccess={() => {
         router.push(returnTo ?? ROUTES.items)
       }}
+      sticky
     />
   )
 }

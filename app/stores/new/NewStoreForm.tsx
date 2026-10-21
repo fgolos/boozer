@@ -20,6 +20,7 @@ export default function NewStoreForm({ returnTo = null }: Props) {
       onSuccess={() => {
         router.push(returnTo ?? ROUTES.stores)
       }}
+      sticky
     />
   )
 }

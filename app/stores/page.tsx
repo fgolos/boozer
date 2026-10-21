@@ -8,7 +8,7 @@ import type { Store } from '@/lib/types'
 import { ROUTES } from '@/lib/routes'
 
 export const metadata: Metadata = {
-  title: 'Store Directory',
+  title: 'Stores',
 }
 
 export default async function StoresPage() {
@@ -41,7 +41,7 @@ export default async function StoresPage() {
 
   return (
     <div className="min-h-screen pb-bottom-nav">
-      <PageHeader title="Store Directory" />
+      <PageHeader title="Stores" />
 
       <StoresList stores={storesWithCounts} />
 

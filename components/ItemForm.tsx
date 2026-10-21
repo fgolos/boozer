@@ -21,6 +21,7 @@ type Props = {
   onSubmit: (values: ItemFormValues) => Promise<ActionResult<Item>>
   onSuccess?: (item: Item) => void
   secondaryAction?: SecondaryAction
+  sticky?: boolean
 }
 
 export default function ItemForm({
@@ -30,6 +31,7 @@ export default function ItemForm({
   onSubmit,
   onSuccess,
   secondaryAction,
+  sticky,
 }: Props) {
   const [name, setName] = useState(initialValues?.name ?? '')
   const [category, setCategory] = useState(initialValues?.category ?? '')
@@ -102,6 +104,7 @@ export default function ItemForm({
         submittingLabel={submittingLabel}
         saving={saving}
         secondaryAction={secondaryAction}
+        sticky={sticky}
       />
     </form>
   )

@@ -24,6 +24,7 @@ type Props = {
   onSubmit: (values: StoreFormValues) => Promise<ActionResult<Store>>
   onSuccess?: (store: Store) => void
   secondaryAction?: SecondaryAction
+  sticky?: boolean
 }
 
 export default function StoreForm({
@@ -33,6 +34,7 @@ export default function StoreForm({
   onSubmit,
   onSuccess,
   secondaryAction,
+  sticky,
 }: Props) {
   const [name, setName] = useState(initialValues?.name ?? '')
   const [coordInput, setCoordInput] = useState(
@@ -243,6 +245,7 @@ export default function StoreForm({
         submittingLabel={submittingLabel}
         saving={saving}
         secondaryAction={secondaryAction}
+        sticky={sticky}
       />
     </form>
   )

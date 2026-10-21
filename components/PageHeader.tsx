@@ -1,36 +1,32 @@
-import Link from 'next/link'
 import { ROUTES } from '@/lib/routes'
 
 type Props = {
   title?: string
-  action?: React.ReactNode
+  leadingAction?: React.ReactNode
 }
 
 export default function PageHeader({
   title,
-  action,
+  leadingAction,
 }: Props) {
   return (
-    <header className="sticky top-0 z-40 bg-white border-b border-gray-200 px-4 py-3 shadow-sm">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Link href={ROUTES.home} className="font-bold text-lg text-indigo-600 hover:text-indigo-700 shrink-0">
-            🍾
-          </Link>
+    <header className="sticky top-0 z-40 bg-white border-b border-gray-200 px-4 py-2 shadow-sm">
+      <div className="grid min-h-11 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+        <div className="flex items-center justify-self-start">
+          {leadingAction}
         </div>
 
-        {title && (
-          <h1 className="font-bold text-lg absolute left-1/2 -translate-x-1/2">
+        {title ? (
+          <h1 className="min-w-0 font-bold text-base sm:text-lg text-center">
             {title}
           </h1>
-        )}
+        ) : <div />}
 
-        <div className="flex items-center gap-3">
-          {action}
+        <div className="flex items-center gap-3 justify-self-end">
           <form action={ROUTES.authSignout} method="POST">
             <button
               type="submit"
-              className="text-xs text-gray-400 hover:text-gray-600"
+              className="min-h-11 text-xs text-gray-400 hover:text-gray-600 whitespace-nowrap"
             >
               Sign out
             </button>

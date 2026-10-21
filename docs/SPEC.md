@@ -125,17 +125,17 @@ Root metadata title template:
 - `%s | Boozer` (default title: `Boozer`).
 
 Route metadata currently implemented:
-- `/` -> Dashboard
+- `/` -> Home
 - `/login` -> Sign In to Boozer (UI heading; route has no explicit metadata export)
-- `/purchases` -> Purchase History
+- `/purchases` -> Purchases
 - `/purchases/new` -> Add Purchase
-- `/purchases/[id]/edit` -> Edit Purchase Details
-- `/stores` -> Store Directory
+- `/purchases/[id]/edit` -> Edit Purchase
+- `/stores` -> Stores
 - `/stores/new` -> Add Store
-- `/stores/[id]` -> Store Details
-- `/items` -> Item Catalog
+- `/stores/[id]` -> Edit Store
+- `/items` -> Items
 - `/items/new` -> Add Item
-- `/items/[id]` -> Item Details
+- `/items/[id]` -> Edit Item
 
 ## 6. Core UX Patterns
 
@@ -175,8 +175,11 @@ Type-ahead/select inputs use aligned action-language placeholders:
 
 ### 6.5 Header and navigation behavior
 
-- `PageHeader` always shows brand, centered title, and sign-out action on authenticated pages.
-- Custom back links are not rendered; mobile/desktop browser back behavior is used instead.
+- `PageHeader` shows a centered title and a right-aligned sign-out action on authenticated pages, with equal-width side columns to keep the title balanced.
+- Create/edit pages show `Cancel` on the left, returning to `returnTo` when supplied or the corresponding list otherwise (Home for purchases created from the wishlist).
+- Item/store detail pages are editable forms, so their titles are `Edit Item` and `Edit Store`.
+- The redundant header home icon is removed; Home remains available in bottom navigation.
+- Full-page purchase forms and new item/store forms replace bottom navigation with docked save/delete actions. Item/store detail pages retain inline actions and bottom navigation for browsing related purchases.
 - The bottom navigation FAB is route-aware but not geo-aware.
 - Default FAB destination is `/purchases/new`; field prefill is resolved by the destination form.
 

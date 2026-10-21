@@ -7,6 +7,7 @@ import { createPurchase, updatePurchase, deletePurchase } from '@/lib/actions/pu
 import { getItemVolumeHistory } from '@/lib/actions/items'
 import { deleteWishlistEntry } from '@/lib/actions/wishlist'
 import ErrorAlert from '@/components/ErrorAlert'
+import FormActions from '@/components/FormActions'
 import StoreTypeaheadInput from '@/components/StoreTypeaheadInput'
 import ItemTypeaheadInput from '@/components/ItemTypeaheadInput'
 import CategoryTypeaheadInput from '@/components/CategoryTypeaheadInput'
@@ -721,33 +722,22 @@ export default function PurchaseForm(props: Props) {
         </label>
       ) : null}
 
-      {isEdit ? (
-        <div className="flex gap-3">
-          <button
-            type="submit"
-            disabled={saving}
-            className="flex-1 py-3 bg-indigo-600 text-white rounded-xl font-semibold text-sm disabled:opacity-50"
-          >
-            {saving ? 'Saving…' : 'Save changes'}
-          </button>
-          <button
-            type="button"
-            onClick={handleDelete}
-            disabled={deleting}
-            className="px-5 py-3 border border-red-300 text-red-600 rounded-xl text-sm font-semibold disabled:opacity-50"
-          >
-            {deleting ? '…' : 'Delete'}
-          </button>
-        </div>
-      ) : (
-        <button
-          type="submit"
-          disabled={saving}
-          className="w-full py-3 bg-indigo-600 text-white rounded-xl font-semibold text-sm disabled:opacity-50 hover:bg-indigo-700 active:bg-indigo-800 transition-colors"
-        >
-          {saving ? 'Saving…' : 'Save purchase'}
-        </button>
-      )}
+      <FormActions
+        submitLabel={isEdit ? 'Save changes' : 'Save purchase'}
+        submittingLabel="Saving…"
+        saving={saving}
+        secondaryAction={
+          isEdit
+            ? {
+                label: 'Delete',
+                busyLabel: 'Deleting…',
+                busy: deleting,
+                onClick: handleDelete,
+              }
+            : undefined
+        }
+        sticky
+      />
     </form>
   )
 }

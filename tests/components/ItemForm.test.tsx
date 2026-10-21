@@ -53,13 +53,21 @@ vi.mock('@/components/FormActions', () => ({
 }))
 
 describe('ItemForm', () => {
+  const mockItem: Item = {
+    id: '1',
+    user_id: 'user-1',
+    name: 'Test Item',
+    category: 'Test Category',
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+  }
+
   const mockOnSubmit = vi.fn<
-    [{ name: string; category: string }],
-    Promise<ActionResult<Item>>
+    (values: { name: string; category: string }) => Promise<ActionResult<Item>>
   >(() =>
     Promise.resolve({
       success: true,
-      data: { id: '1', name: 'Test Item', category: 'Test Category' },
+      data: mockItem,
     })
   )
 
@@ -213,11 +221,7 @@ describe('ItemForm', () => {
 
       // Should call onSuccess with returned data
       await waitFor(() => {
-        expect(mockOnSuccess).toHaveBeenCalledWith({
-          id: '1',
-          name: 'Test Item',
-          category: 'Test Category',
-        })
+        expect(mockOnSuccess).toHaveBeenCalledWith(mockItem)
       })
     })
 
