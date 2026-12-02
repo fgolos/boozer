@@ -29,6 +29,36 @@ begin
     jsonb_build_object('store_name',marker||'_new_store','item_name',marker||'_new_item','category','Test','purchased_at',current_date,
       'quantity',2,'unit_volume_ml',700,'unit_price_eur',10,'fx_currency','USD','fx_unit_price',11.10)),
     'wishlist_ids',jsonb_build_array(w1),'receipt_key',marker,'receipt_total_eur',50.99,'adjustment_eur',-1,'adjustment_note','Synthetic discount');
+  -- A second real auth identity is required for this cross-owner DEV test.
+  begin
+   declare other uuid; foreign_item uuid; foreign_store uuid; foreign_wish uuid;
+   begin
+    select u.id into other from auth.users u left join public.profiles p on p.id=u.id where p.id is null order by u.id limit 1;
+    if other is null then raise exception 'Cross-owner test requires a second DEV auth identity'; end if;
+    insert into public.profiles(id) values(other);
+    insert into public.stores(user_id,name) values(other,marker||'_foreign') returning id into foreign_store;
+    insert into public.items(user_id,name,category) values(other,marker||'_foreign','Test') returning id into foreign_item;
+    insert into public.wishlist_entries(user_id,text) values(other,marker||'_foreign') returning id into foreign_wish;
+    begin
+     perform boozer_import.bound_owner('dev');
+     raise exception 'Ambiguous owner accepted' using errcode='ZX001';
+    exception when raise_exception then null; end;
+    begin
+     perform boozer_import.validate_payload(o,jsonb_set(payload,'{lines,0,item_id}',to_jsonb(foreign_item)));
+     raise exception 'Foreign item accepted' using errcode='ZX001';
+    exception when raise_exception then null; end;
+    begin
+     perform boozer_import.validate_payload(o,jsonb_set(payload,'{lines,0,store_id}',to_jsonb(foreign_store)));
+     raise exception 'Foreign store accepted' using errcode='ZX001';
+    exception when raise_exception then null; end;
+    begin
+     perform boozer_import.validate_payload(o,jsonb_set(payload,'{wishlist_ids}',jsonb_build_array(foreign_wish)));
+     raise exception 'Foreign wishlist accepted' using errcode='ZX001';
+    exception when raise_exception then null; end;
+    raise exception 'Rollback second owner fixtures' using errcode='ZX003';
+   end;
+  exception when sqlstate 'ZX003' then null;
+  end;
   x:=boozer_import.prepare_import('dev',payload);
   if (x->'preview'->>'purchase_total_eur')::numeric<>51.99 or (x->>'revision')::int<>1 then raise exception 'Preview total/revision'; end if;
   if (select count(*) from public.purchases)<>c_before then raise exception 'Prepare wrote purchases'; end if;
