@@ -113,16 +113,33 @@ export default function ItemForm({
       </div>
 
       {([
-        { key: 'manufacturer-url', label: 'Manufacturer URL', value: manufacturerUrl, setValue: setManufacturerUrl, saved: initialValues?.manufacturer_url },
-        { key: 'diffords-url', label: "Difford's Guide URL", value: diffordsUrl, setValue: setDiffordsUrl, saved: initialValues?.diffords_url },
-      ]).map(({ key, label, value, setValue, saved }) => {
-        const link = getProductUrlLink(saved ?? null)
+        { key: 'manufacturer-url', label: 'Manufacturer URL', value: manufacturerUrl, setValue: setManufacturerUrl },
+        { key: 'diffords-url', label: "Difford's Guide URL", value: diffordsUrl, setValue: setDiffordsUrl },
+      ]).map(({ key, label, value, setValue }) => {
+        const link = getProductUrlLink(value)
         return (
           <div key={key}>
             <label htmlFor={key} className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
-            <input id={key} type="url" value={value} onChange={(e) => setValue(e.target.value)}
-              placeholder="https://…" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-            {link && <a className="inline-block text-sm text-indigo-600 mt-1 break-all" href={link.href} target="_blank" rel="noopener noreferrer">Open {label.replace(' URL', '')} ↗</a>}
+            <div className="relative">
+              <input
+                id={key}
+                type="url"
+                value={value}
+                onChange={(e) => setValue(e.target.value)}
+                placeholder="https://example.com"
+                className={`w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 ${link ? 'pr-[48%]' : ''}`}
+              />
+              {link ? (
+                <a
+                  href={link.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-xs truncate max-w-[45%] text-indigo-500 hover:underline"
+                >
+                  {link.label}
+                </a>
+              ) : null}
+            </div>
           </div>
         )
       })}

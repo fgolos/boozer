@@ -326,6 +326,35 @@ describe('ItemForm', () => {
     }))
   })
 
+  it('renders the current URL domain inside each input and updates links as URLs change', async () => {
+    const user = userEvent.setup()
+    render(<ItemForm initialValues={{
+      name: 'Jameson', category: 'Whiskey',
+      manufacturer_url: 'https://www.example.com/products/jameson',
+      diffords_url: 'https://www.diffordsguide.com/beer-wine-spirits/123/example',
+    }} submitLabel="Save" submittingLabel="Saving" onSubmit={mockOnSubmit} />)
+
+    const manufacturer = screen.getByLabelText('Manufacturer URL')
+    const diffords = screen.getByLabelText("Difford's Guide URL")
+    const makerLink = screen.getByRole('link', { name: 'example.com', exact: true })
+    const diffordsLink = screen.getByRole('link', { name: 'diffordsguide.com', exact: true })
+    expect(makerLink.parentElement).toBe(manufacturer.parentElement)
+    expect(diffordsLink.parentElement).toBe(diffords.parentElement)
+    expect(makerLink.classList.contains('right-3')).toBe(true)
+    expect(makerLink.getAttribute('href')).toBe('https://www.example.com/products/jameson')
+    expect(diffordsLink.getAttribute('target')).toBe('_blank')
+    expect(diffordsLink.getAttribute('rel')).toBe('noopener noreferrer')
+
+    await user.clear(manufacturer)
+    expect(screen.queryByRole('link', { name: 'example.com', exact: true })).toBeNull()
+    await user.type(manufacturer, 'https://new.example/product')
+    expect(screen.getByRole('link', { name: 'new.example', exact: true }).getAttribute('href')).toBe('https://new.example/product')
+
+    await user.clear(diffords)
+    await user.type(diffords, 'not-a-url')
+    expect(screen.queryByRole('link', { name: 'diffordsguide.com', exact: true })).toBeNull()
+  })
+
   describe('Initial values', () => {
     it('populates form with initial values', () => {
       render(
