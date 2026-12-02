@@ -32,8 +32,7 @@ Owner-facing UAT: in normal ChatGPT select private Boozer Protocol with Supabase
 
 ## Backups
 
-New backup archives include both public and boozer_import where present, in a single consistent custom-format dump. Legacy restore script deliberately refuses any archive/target containing boozer_import until an import-aware restore is rehearsed; see SUPABASE_BACKUP_RUNBOOK.md. A full DEV restore rehearsal (including grants, owner/environment binding and remapped IDs) is required before production rollout; do not use a public-only dump as the sole backup.
-
+New backup archives use one custom-format snapshot of both schemas, verified by a full archive read and SHA-256 manifest. The supported restore is transactional data recovery into a matching pre-provisioned schema; it preserves Auth, platform objects, RLS and grants. See SUPABASE_BACKUP_RUNBOOK.md. A restore rehearsal on disposable databases and a verified fresh PROD backup remain release gates. Never copy DEV data into PROD.
 
 ## Maximum Enrichment (contract version 2)
 

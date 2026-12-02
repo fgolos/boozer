@@ -1,448 +1,150 @@
 [CmdletBinding()]
 param(
-  [Parameter(Mandatory = $true)]
-  [string]$BackupPath,
+  [Parameter(Mandatory=$true)][string]$BackupPath,
   [string]$TargetConnectionString = $env:SUPABASE_TARGET_DB_URL,
   [string]$TargetHost = $env:SUPABASE_TARGET_DB_HOST,
-  [int]$TargetPort = $(if ($env:SUPABASE_TARGET_DB_PORT) { [int]$env:SUPABASE_TARGET_DB_PORT } else { 5432 }),
-  [string]$TargetDatabase = $(if ($env:SUPABASE_TARGET_DB_NAME) { $env:SUPABASE_TARGET_DB_NAME } else { 'postgres' }),
+  [int]$TargetPort = 5432,
+  [string]$TargetDatabase = 'postgres',
   [string]$TargetUser = $env:SUPABASE_TARGET_DB_USER,
   [string]$TargetPassword = $env:SUPABASE_TARGET_DB_PASSWORD,
-  [string]$TargetSslMode = $(if ($env:SUPABASE_TARGET_DB_SSLMODE) { $env:SUPABASE_TARGET_DB_SSLMODE } else { 'require' }),
-  [ValidateSet('full', 'data-only')]
-  [string]$Mode = 'full',
+  [string]$TargetSslMode = 'require',
   [string]$RemapFromAuthUserId,
-  [string]$RemapToAuthUserId = $env:SUPABASE_TARGET_AUTH_USER_ID,
+  [string]$RemapToAuthUserId,
+  [Parameter(Mandatory=$true)][ValidateSet('dev','prod')][string]$TargetEnvironment,
+  [string]$SafetyBackupRoot = 'backups',
+  [switch]$AllowProductionRestore,
+  [switch]$AllowLocalTest,
   [switch]$Force,
   [switch]$DryRun
 )
-
 $ErrorActionPreference = 'Stop'
-
-# Auto-load config file if it exists (before consuming env vars)
-$configPath = Join-Path $PSScriptRoot '.backup-config.ps1'
-if (-not (Test-Path -LiteralPath $configPath)) {
-  $configPath = Join-Path (Split-Path $PSScriptRoot -Parent) '.backup-config.ps1'
-}
-if (Test-Path -LiteralPath $configPath) {
-  . $configPath
-}
-
-# Apply env vars to any params that were not passed explicitly
-if (-not $TargetHost)     { $TargetHost     = $env:SUPABASE_TARGET_DB_HOST }
-if (-not $TargetUser)     { $TargetUser     = $env:SUPABASE_TARGET_DB_USER }
-if (-not $TargetPassword) { $TargetPassword = $env:SUPABASE_TARGET_DB_PASSWORD }
+. (Join-Path $PSScriptRoot 'supabase-backup-common.ps1')
+$config = Join-Path $PSScriptRoot '.backup-config.ps1'
+if (-not (Test-Path -LiteralPath $config)) { $config = Join-Path (Split-Path $PSScriptRoot -Parent) '.backup-config.ps1' }
+if (Test-Path -LiteralPath $config) { . $config }
 if (-not $TargetConnectionString) { $TargetConnectionString = $env:SUPABASE_TARGET_DB_URL }
-if (-not $RemapFromAuthUserId) { $RemapFromAuthUserId = $env:SUPABASE_SOURCE_AUTH_USER_ID }
-if (-not $RemapToAuthUserId) { $RemapToAuthUserId = $env:SUPABASE_TARGET_AUTH_USER_ID }
-if ($TargetPort -eq 0 -and $env:SUPABASE_TARGET_DB_PORT) { $TargetPort = [int]$env:SUPABASE_TARGET_DB_PORT }
-if (-not $TargetDatabase -and $env:SUPABASE_TARGET_DB_NAME) { $TargetDatabase = $env:SUPABASE_TARGET_DB_NAME }
-if (-not $TargetSslMode -and $env:SUPABASE_TARGET_DB_SSLMODE) { $TargetSslMode = $env:SUPABASE_TARGET_DB_SSLMODE }
-
-function Require-Command {
-  param([Parameter(Mandatory = $true)][string]$Name)
-
-  if (-not (Get-Command $Name -ErrorAction SilentlyContinue)) {
-    throw "Required command '$Name' was not found in PATH. Install PostgreSQL client tools and try again."
-  }
+if (-not $TargetHost) { $TargetHost = $env:SUPABASE_TARGET_DB_HOST }
+if (-not $TargetUser) { $TargetUser = $env:SUPABASE_TARGET_DB_USER }
+if (-not $TargetPassword) { $TargetPassword = $env:SUPABASE_TARGET_DB_PASSWORD }
+if (-not $PSBoundParameters.ContainsKey('TargetPort') -and $env:SUPABASE_TARGET_DB_PORT) { $TargetPort = [int]$env:SUPABASE_TARGET_DB_PORT }
+if (-not $PSBoundParameters.ContainsKey('TargetDatabase') -and $env:SUPABASE_TARGET_DB_NAME) { $TargetDatabase = $env:SUPABASE_TARGET_DB_NAME }
+if (-not $PSBoundParameters.ContainsKey('TargetSslMode') -and $env:SUPABASE_TARGET_DB_SSLMODE) { $TargetSslMode = $env:SUPABASE_TARGET_DB_SSLMODE }
+if (-not $TargetHost -and -not $TargetConnectionString) { throw 'Target connection missing.' }
+if ($TargetHost -and (-not $TargetUser -or -not $TargetPassword)) { throw 'Target credentials missing.' }
+$identity = Get-BoozerConnectionIdentity -DbHost $TargetHost -DbUser $TargetUser -DbName $TargetDatabase -ConnectionString $TargetConnectionString -AllowLocalTest:$AllowLocalTest
+if ($identity.environment -ne $TargetEnvironment) { throw 'Target environment does not match the connection.' }
+if ($TargetEnvironment -eq 'prod' -and -not $AllowProductionRestore) { throw 'Production recovery requires -AllowProductionRestore.' }
+foreach ($cmd in @('psql','pg_restore','pg_dump')) { if (-not (Get-Command $cmd -ErrorAction SilentlyContinue)) { throw "Missing $cmd." } }
+$conn = if ($TargetHost) { @("--host=$TargetHost","--port=$TargetPort","--username=$TargetUser","--dbname=$TargetDatabase") } else { @("--dbname=$TargetConnectionString") }
+$dir = (Resolve-Path -LiteralPath $BackupPath).Path
+if (-not (Test-Path -LiteralPath $dir -PathType Container)) { throw 'Provide a complete version-2 backup directory.' }
+$manifest = Get-Content -LiteralPath (Join-Path $dir 'meta.json') -Raw | ConvertFrom-Json
+if ($manifest.format_version -ne 2 -or $manifest.complete -ne $true -or $manifest.source_environment -notin @('dev','prod')) { throw 'Unverified or unsupported backup.' }
+$validSource = if ($manifest.source_environment -eq 'prod') { 'buvcwmdnvolbfvaypqti' } else { 'frkiqzufgtcmruycajkp' }
+if ($AllowLocalTest -and $identity.project_ref -like 'local-*') { $validSource = "local-boozer_$($manifest.source_environment)_test" }
+if ($manifest.source_project_ref -ne $validSource) { throw 'Backup source project is not recognized.' }
+if ($TargetEnvironment -eq 'prod' -and $manifest.source_environment -ne 'prod') { throw 'DEV data must never be restored into production.' }
+$archivePath = Join-Path $dir 'public.full.dump'
+$expectedHash = $manifest.artifacts_sha256.'public.full.dump'
+if ($expectedHash -notmatch '^[a-f0-9]{64}$' -or (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expectedHash) { throw 'Archive SHA-256 verification failed.' }
+$archive = Get-BoozerArchiveDataList -Archive $archivePath
+if ([bool]$manifest.includes_import -ne $archive.has_import) { throw 'Archive does not match manifest.' }
+$cross = $manifest.source_environment -ne $TargetEnvironment
+if ($cross) {
+  if (-not $RemapFromAuthUserId) { $RemapFromAuthUserId = $env:SUPABASE_SOURCE_AUTH_USER_ID }
+  if (-not $RemapToAuthUserId) { $RemapToAuthUserId = $env:SUPABASE_TARGET_AUTH_USER_ID }
 }
-
-function Show-HostHints {
-  param(
-    [Parameter(Mandatory = $true)][string]$HostName,
-    [string]$SslMode = 'require',
-    [string]$ToolName = 'pg_restore/psql'
-  )
-
-  if ([string]::IsNullOrWhiteSpace($SslMode)) {
-    Write-Warning "Connection string does not specify sslmode=require. Supabase Postgres connections should use SSL."
-  }
-
-  $dbHost = $HostName.Trim('[', ']')
-  if ([string]::IsNullOrWhiteSpace($dbHost)) {
-    return
-  }
-
-  try {
-    $addresses = [System.Net.Dns]::GetHostAddresses($dbHost)
-  } catch {
-    if ($dbHost -like 'db.*.supabase.co') {
-      Write-Warning "Could not resolve direct Supabase host '$dbHost' through the local resolver used by pg_restore/psql. This usually means the direct IPv6-only host is not usable from this machine or network. Use the Session pooler connection string from Supabase Connect instead."
-    }
-    return
-  }
-
-  $hasIpv4 = @($addresses | Where-Object {
-    $_.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork
-  }).Count -gt 0
-  $hasIpv6 = @($addresses | Where-Object {
-    $_.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetworkV6
-  }).Count -gt 0
-
-  if ($dbHost -like 'db.*.supabase.co' -and -not $hasIpv4 -and $hasIpv6) {
-    Write-Warning "Supabase direct host '$dbHost' resolves only to IPv6. If this machine or network does not support IPv6 end-to-end, use the Session pooler connection string from Supabase Connect instead."
-  }
-}
-
-function Show-ConnectionHints {
-  param([Parameter(Mandatory = $true)][string]$ConnectionString)
-
-  if ($ConnectionString -notmatch '(^|[?&])sslmode=') {
-    Write-Warning "Connection string does not specify sslmode=require. Supabase Postgres connections should use SSL."
-  }
-
-  $hostMatch = [regex]::Match(
-    $ConnectionString,
-    '^[a-z]+://(?:[^@/]+@)?(?<host>\[[^\]]+\]|[^:/?]+)'
-  )
-
-  if (-not $hostMatch.Success) {
-    Write-Warning "Could not parse hostname from the connection string. If the password contains reserved URL characters, URL-encode it first or pass -TargetHost/-TargetUser/-TargetPassword instead."
-    return
-  }
-
-  Show-HostHints -HostName $hostMatch.Groups['host'].Value -SslMode 'require' -ToolName 'pg_restore/psql'
-}
-
-function Invoke-Checked {
-  param(
-    [Parameter(Mandatory = $true)][string]$Program,
-    [Parameter(Mandatory = $true)][string[]]$Arguments,
-    [string]$Password,
-    [string]$SslMode
-  )
-
-  if ($DryRun) {
-    Write-Host "$Program " + ($Arguments -join ' ')
-    return
-  }
-
-  $previousPassword = $env:PGPASSWORD
-  $previousSslMode = $env:PGSSLMODE
-  $previousPgOptions = $env:PGOPTIONS
-
-  try {
-    if ($null -ne $Password) {
-      $env:PGPASSWORD = $Password
-    }
-
-    if (-not [string]::IsNullOrWhiteSpace($SslMode)) {
-      $env:PGSSLMODE = $SslMode
-    }
-
-    $env:PGOPTIONS = '-c client_min_messages=warning'
-
-    # Add --quiet for psql to suppress command output
-    $args = @($Arguments)
-    if ($Program -match 'psql(\.exe)?$') {
-      $args = @('--quiet') + $args
-    }
-
-    & $Program @args
-  } finally {
-    $env:PGPASSWORD = $previousPassword
-    $env:PGSSLMODE = $previousSslMode
-    $env:PGOPTIONS = $previousPgOptions
-  }
-
-  if ($LASTEXITCODE -ne 0) {
-    throw "$Program failed with exit code $LASTEXITCODE"
-  }
-}
-$useStructuredConnection = -not [string]::IsNullOrWhiteSpace($TargetHost)
-
-if (-not $useStructuredConnection -and [string]::IsNullOrWhiteSpace($TargetConnectionString)) {
-  throw "Target connection details missing. Pass -TargetConnectionString or set -TargetHost/-TargetUser/-TargetPassword."
-}
-
-if ($useStructuredConnection) {
-  if ([string]::IsNullOrWhiteSpace($TargetUser) -or [string]::IsNullOrWhiteSpace($TargetPassword)) {
-    throw "Structured target connection requires -TargetUser and -TargetPassword."
-  }
-
-  Show-HostHints -HostName $TargetHost -SslMode $TargetSslMode -ToolName 'pg_restore/psql'
-} else {
-  Show-ConnectionHints -ConnectionString $TargetConnectionString
-}
-
-if (-not (Test-Path -LiteralPath $BackupPath)) {
-  throw "BackupPath does not exist: $BackupPath"
-}
-
-Require-Command -Name "pg_restore"
-Require-Command -Name "psql"
-
-$connectionArgs = if ($useStructuredConnection) {
-  @(
-    "--host=$TargetHost",
-    "--port=$TargetPort",
-    "--username=$TargetUser",
-    "--dbname=$TargetDatabase"
-  )
-} else {
-  @("--dbname=$TargetConnectionString")
-}
-
-$resolvedBackupPath = (Resolve-Path -LiteralPath $BackupPath).Path
-$customDumpPath = $null
-$schemaSqlPath = $null
-$dataSqlPath = $null
-
-$item = Get-Item -LiteralPath $resolvedBackupPath
-if ($item.PSIsContainer) {
-  $customCandidate = Join-Path $resolvedBackupPath "public.full.dump"
-  $schemaCandidate = Join-Path $resolvedBackupPath "public.schema.sql"
-  $dataCandidate = Join-Path $resolvedBackupPath "public.data.sql"
-
-  if (Test-Path -LiteralPath $customCandidate) {
-    $customDumpPath = $customCandidate
-  }
-
-  if (Test-Path -LiteralPath $schemaCandidate) {
-    $schemaSqlPath = $schemaCandidate
-  }
-
-  if (Test-Path -LiteralPath $dataCandidate) {
-    $dataSqlPath = $dataCandidate
-  }
-} else {
-  if ($resolvedBackupPath.EndsWith('.dump')) {
-    $customDumpPath = $resolvedBackupPath
-  } elseif ($resolvedBackupPath.EndsWith('.sql')) {
-    $schemaSqlPath = $resolvedBackupPath
-  }
-}
-
-if (-not $customDumpPath -and -not $schemaSqlPath) {
-  throw "No usable backup artifact found. Provide a folder containing public.full.dump/public.schema.sql or a .dump/.sql file."
-}
-
-if ($Mode -eq 'data-only' -and -not $customDumpPath -and -not $dataSqlPath) {
-  throw "Data-only mode requires public.full.dump or public.data.sql."
-}
-
-
-# The legacy restore does not remap or restore private import state safely.
-# Fail closed before any destructive operation if source OR target contains it.
-if ($customDumpPath -and -not $DryRun) {
-  $archiveToc = & pg_restore -l $customDumpPath
-  if ($LASTEXITCODE -ne 0) { throw "Cannot inspect backup archive." }
-  if ($archiveToc -match '\bboozer_import\b') {
-    throw "Backup includes boozer_import. Use the import-aware recovery procedure in docs/SUPABASE_BACKUP_RUNBOOK.md; legacy restore is blocked."
-  }
-}
-foreach ($sqlCandidate in @($schemaSqlPath, $dataSqlPath)) {
-  if ($sqlCandidate -and (Select-String -LiteralPath $sqlCandidate -Pattern '\bboozer_import\b' -Quiet)) {
-    throw "SQL backup includes boozer_import. Legacy restore is blocked."
-  }
-}
-$importGuardSql = @'
-DO $$
+if (-not $RemapToAuthUserId) { throw 'Provide the verified target auth UUID using -RemapToAuthUserId (also for same-environment restores).' }
+[guid]$to = [guid]$RemapToAuthUserId
+[guid]$from = if ($RemapFromAuthUserId) { [guid]$RemapFromAuthUserId } else { $to }
+if ($from -eq [guid]::Empty -or $to -eq [guid]::Empty) { throw 'Invalid owner UUID.' }
+if (-not $cross -and $from -ne $to) { throw 'Same-environment recovery must preserve owner UUID.' }
+if ($cross -and -not $RemapFromAuthUserId) { throw 'Cross-environment recovery requires the source owner UUID.' }
+$hasImport = if ($archive.has_import) { 'true' } else { 'false' }
+$crossSql = if ($cross) { 'true' } else { 'false' }
+$preflight = @'
+DO $restore$
 BEGIN
-  IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'boozer_import') THEN
-    RAISE EXCEPTION 'Target has boozer_import. Legacy restore is blocked.';
-  END IF;
-END
-$$;
+ IF current_user <> 'postgres' THEN RAISE EXCEPTION 'Administrative postgres connection required'; END IF;
+ IF NOT EXISTS (SELECT 1 FROM auth.users WHERE id='__TO__'::uuid) THEN RAISE EXCEPTION 'Target auth identity missing'; END IF;
+ IF EXISTS (SELECT 1 FROM public.profiles WHERE id <> '__TO__'::uuid) THEN RAISE EXCEPTION 'Unexpected target profile'; END IF;
+ IF (to_regnamespace('boozer_import') IS NOT NULL) IS DISTINCT FROM __HAS_IMPORT__ THEN RAISE EXCEPTION 'Target schema does not match archive; provision matching schema first'; END IF;
+ IF __HAS_IMPORT__ THEN
+  IF EXISTS (SELECT 1 FROM boozer_import.owner_binding WHERE owner_id<>'__TO__'::uuid OR environment<>'__ENV__') THEN RAISE EXCEPTION 'Target owner/environment mismatch'; END IF;
+  IF has_schema_privilege('anon','boozer_import','USAGE') OR has_schema_privilege('authenticated','boozer_import','USAGE') OR has_schema_privilege('service_role','boozer_import','USAGE') THEN RAISE EXCEPTION 'Unsafe private schema grants'; END IF;
+ END IF;
+END $restore$;
 '@
-$guardArgs = $connectionArgs + @("--set", "ON_ERROR_STOP=1", "--command", $importGuardSql)
-Invoke-Checked -Program "psql" -Arguments $guardArgs -Password $TargetPassword -SslMode $TargetSslMode
+$preflight = $preflight.Replace('__TO__', $to.ToString()).Replace('__HAS_IMPORT__',$hasImport).Replace('__ENV__',$TargetEnvironment)
+# Parse and validate the target with a read-only query before any writes.
+Invoke-BoozerNative -Program 'psql' -Arguments ($conn + @('-X','--set','ON_ERROR_STOP=1','--command',$preflight)) -Password $TargetPassword -SslMode $TargetSslMode
+if ($DryRun) { Write-Host "Dry run passed: $($manifest.source_environment) -> $TargetEnvironment. No writes."; exit 0 }
+if (-not $Force -and (Read-Host "Type RESTORE $TargetEnvironment to replace application data") -ne "RESTORE $TargetEnvironment") { throw 'Restore cancelled.' }
 
-if (-not $Force -and -not $DryRun) {
-  $confirm = Read-Host "Type RESTORE to continue"
-  if ($confirm -ne 'RESTORE') {
-    throw "Restore cancelled."
-  }
-}
-
-Write-Host "Starting restore in mode: $Mode"
-
-# Determine restore strategy
-$isCombinedMode = -not [string]::IsNullOrWhiteSpace($RemapFromAuthUserId) -and -not [string]::IsNullOrWhiteSpace($RemapToAuthUserId)
-
-if ($customDumpPath -and $isCombinedMode) {
-  # Combined mode: preserve all users, remap one user's data
-  [Guid]$parsedFromId = [Guid]::Empty
-  if (-not [Guid]::TryParse($RemapFromAuthUserId, [ref]$parsedFromId)) {
-    throw "RemapFromAuthUserId must be a valid UUID. Received: $RemapFromAuthUserId"
-  }
-  [Guid]$parsedToId = [Guid]::Empty
-  if (-not [Guid]::TryParse($RemapToAuthUserId, [ref]$parsedToId)) {
-    throw "RemapToAuthUserId must be a valid UUID. Received: $RemapToAuthUserId"
-  }
-
-  Write-Host "Restore mode: combined (preserve all users, remap $RemapFromAuthUserId -> $RemapToAuthUserId)"
-
-  # Reset schema
-  Write-Host "Resetting schema..."
-  $resetArgs = $connectionArgs + @(
-    "--set", "ON_ERROR_STOP=1",
-    "--command", "SET client_min_messages TO warning; DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;"
-  )
-  Invoke-Checked -Program "psql" -Arguments $resetArgs -Password $TargetPassword -SslMode $TargetSslMode
-
-  # Restore pre-data (schema structures)
-  Write-Host "Restoring schema structures..."
-  $preDataArgs = $connectionArgs + @(
-    "--no-owner", "--no-privileges", "--clean", "--if-exists", "--section=pre-data", $customDumpPath
-  )
-  Invoke-Checked -Program "pg_restore" -Arguments $preDataArgs -Password $TargetPassword -SslMode $TargetSslMode
-
-  # Restore data
-  Write-Host "Restoring data..."
-  $dataArgs = $connectionArgs + @(
-    "--no-owner", "--no-privileges", "--clean", "--if-exists", "--section=data", $customDumpPath
-  )
-  Invoke-Checked -Program "pg_restore" -Arguments $dataArgs -Password $TargetPassword -SslMode $TargetSslMode
-
-  # Process post-data constraints, filtering out profiles_id_fkey
-  Write-Host "Processing table constraints..."
-  $tocPath = Join-Path $env:TEMP ("pg_restore_toc_{0}.list" -f ([guid]::NewGuid().ToString('N')))
-  $filteredTocPath = Join-Path $env:TEMP ("pg_restore_toc_filtered_{0}.list" -f ([guid]::NewGuid().ToString('N')))
-  try {
-    if (-not $DryRun) {
-      & pg_restore -l $customDumpPath | Set-Content -LiteralPath $tocPath -Encoding ASCII
-      if ($LASTEXITCODE -ne 0) { throw "pg_restore -l failed with exit code $LASTEXITCODE" }
-      Get-Content -LiteralPath $tocPath | Where-Object { $_ -notmatch '\bprofiles_id_fkey\b' } |
-        Set-Content -LiteralPath $filteredTocPath -Encoding ASCII
-    }
-    $postDataArgs = $connectionArgs + @(
-      "--no-owner", "--no-privileges", "--clean", "--if-exists", "--section=post-data",
-      "-L", $filteredTocPath, $customDumpPath
-    )
-    Invoke-Checked -Program "pg_restore" -Arguments $postDataArgs -Password $TargetPassword -SslMode $TargetSslMode
-
-    # Apply combined remap: stub all other users, remap target user's data
-    Write-Host "Creating stub auth.users and remapping your account..."
-    $combinedSql = @'
--- Create stub auth.users rows for all profiles EXCEPT the one being remapped.
-INSERT INTO auth.users (
-  id, instance_id, aud, role, email, encrypted_password,
-  email_confirmed_at, created_at, updated_at,
-  raw_app_meta_data, raw_user_meta_data, is_super_admin
-)
-SELECT
-  p.id,
-  '00000000-0000-0000-0000-000000000000'::uuid,
-  'authenticated', 'authenticated',
-  'devstub+' || left(p.id::text, 8) || '@dev.local',
-  '',
-  NOW(), NOW(), NOW(),
-  '{"provider":"email","providers":["email"]}'::jsonb,
-  '{}'::jsonb,
-  FALSE
-FROM public.profiles p
-WHERE p.id <> '__FROM_UUID__'::uuid
-  AND NOT EXISTS (SELECT 1 FROM auth.users u WHERE u.id = p.id)
-ON CONFLICT (id) DO NOTHING;
-
-DO $$
+# Before replacement, make an independently verified snapshot of the target.
+& (Join-Path $PSScriptRoot 'supabase-backup.ps1') -SourceHost $TargetHost -SourceUser $TargetUser -SourcePassword $TargetPassword -SourcePort $TargetPort -SourceDatabase $TargetDatabase -SourceConnectionString $TargetConnectionString -SourceSslMode $TargetSslMode -Label "pre-restore-$TargetEnvironment" -OutputRoot $SafetyBackupRoot -SkipPortableSql -AllowLocalTest:$AllowLocalTest
+$tmp = Join-Path ([IO.Path]::GetTempPath()) ("boozer-restore-"+[guid]::NewGuid().ToString('N'))
+New-Item -Path $tmp -ItemType Directory | Out-Null
+try {
+ $list = Join-Path $tmp 'data.list'
+ $data = Join-Path $tmp 'data.sql'
+ $before = Join-Path $tmp 'before.sql'
+ $after = Join-Path $tmp 'after.sql'
+ $archive.entries | Set-Content -LiteralPath $list -Encoding ASCII
+ Invoke-BoozerNative -Program 'pg_restore' -Arguments @('--data-only','--no-owner','--no-privileges','--use-list',$list,"--file=$data",$archivePath)
+ $tables = 'public.profiles,public.stores,public.items,public.purchases,public.wishlist_entries'
+ if ($archive.has_import) { $tables += ',boozer_import.owner_binding,boozer_import.drafts,boozer_import.aliases' }
+ # Lock, recheck, and replace only these tables; no CASCADE or schema reset.
+ # The profile FK is restored in the same transaction after owner remapping.
+ $start = "LOCK TABLE $tables IN ACCESS EXCLUSIVE MODE;"+[Environment]::NewLine+$preflight+[Environment]::NewLine+"TRUNCATE TABLE $tables;"+[Environment]::NewLine+'ALTER TABLE public.profiles DROP CONSTRAINT profiles_id_fkey;'
+ Set-Content -LiteralPath $before -Value $start -Encoding UTF8
+ $finish = @'
+DO $restore$
+DECLARE source_owner uuid := '__FROM__'::uuid; target_owner uuid := '__TO__'::uuid;
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM auth.users WHERE id = '__TO_UUID__'::uuid) THEN
-    RAISE EXCEPTION 'Target auth.users id % does not exist in DEV. Log in at least once before restoring.', '__TO_UUID__';
+ IF (SELECT count(*) FROM public.profiles)<>1 OR NOT EXISTS(SELECT 1 FROM public.profiles WHERE id=source_owner) THEN RAISE EXCEPTION 'Backup source owner mismatch'; END IF;
+ IF EXISTS(SELECT 1 FROM public.stores WHERE user_id<>source_owner) OR EXISTS(SELECT 1 FROM public.items WHERE user_id<>source_owner) OR EXISTS(SELECT 1 FROM public.purchases WHERE user_id<>source_owner) OR EXISTS(SELECT 1 FROM public.wishlist_entries WHERE user_id<>source_owner) THEN RAISE EXCEPTION 'Foreign source data'; END IF;
+ IF __HAS_IMPORT__ THEN
+  IF (SELECT count(*) FROM boozer_import.owner_binding)<>1 OR NOT EXISTS(SELECT 1 FROM boozer_import.owner_binding WHERE owner_id=source_owner AND environment='__SOURCE_ENV__') OR EXISTS(SELECT 1 FROM boozer_import.drafts WHERE owner_id<>source_owner) OR EXISTS(SELECT 1 FROM boozer_import.aliases WHERE owner_id<>source_owner) THEN RAISE EXCEPTION 'Backup import owner/environment mismatch'; END IF;
+ END IF;
+ IF source_owner<>target_owner THEN
+  INSERT INTO public.profiles(id,created_at) SELECT target_owner,created_at FROM public.profiles WHERE id=source_owner;
+  -- Disable only the four known timestamp triggers while changing owner IDs.
+  ALTER TABLE public.stores DISABLE TRIGGER stores_updated_at;
+  ALTER TABLE public.items DISABLE TRIGGER items_updated_at;
+  ALTER TABLE public.purchases DISABLE TRIGGER purchases_updated_at;
+  ALTER TABLE public.wishlist_entries DISABLE TRIGGER wishlist_updated_at;
+  UPDATE public.stores SET user_id=target_owner;
+  UPDATE public.items SET user_id=target_owner;
+  UPDATE public.purchases SET user_id=target_owner;
+  UPDATE public.wishlist_entries SET user_id=target_owner;
+  ALTER TABLE public.stores ENABLE TRIGGER stores_updated_at;
+  ALTER TABLE public.items ENABLE TRIGGER items_updated_at;
+  ALTER TABLE public.purchases ENABLE TRIGGER purchases_updated_at;
+  ALTER TABLE public.wishlist_entries ENABLE TRIGGER wishlist_updated_at;
+  IF __HAS_IMPORT__ THEN
+   UPDATE boozer_import.drafts SET owner_id=target_owner;
+   UPDATE boozer_import.aliases SET owner_id=target_owner;
+   UPDATE boozer_import.owner_binding SET owner_id=target_owner;
   END IF;
-END
-$$;
-
--- Ensure a profile row exists for the DEV UUID.
-INSERT INTO public.profiles (id)
-VALUES ('__TO_UUID__'::uuid)
-ON CONFLICT (id) DO NOTHING;
-
--- Remap all user_id columns from the PROD UUID to the DEV UUID.
-UPDATE public.stores           SET user_id = '__TO_UUID__'::uuid WHERE user_id = '__FROM_UUID__'::uuid;
-UPDATE public.items            SET user_id = '__TO_UUID__'::uuid WHERE user_id = '__FROM_UUID__'::uuid;
-UPDATE public.purchases        SET user_id = '__TO_UUID__'::uuid WHERE user_id = '__FROM_UUID__'::uuid;
-UPDATE public.wishlist_entries SET user_id = '__TO_UUID__'::uuid WHERE user_id = '__FROM_UUID__'::uuid;
-
--- Remove the PROD profile row now that data belongs to the DEV profile.
-DELETE FROM public.profiles WHERE id = '__FROM_UUID__'::uuid;
-
--- Recreate the FK constraint.
-DO $$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint c
-    JOIN pg_class t ON t.oid = c.conrelid
-    JOIN pg_namespace n ON n.oid = t.relnamespace
-    WHERE c.conname = 'profiles_id_fkey' AND n.nspname = 'public' AND t.relname = 'profiles'
-  ) THEN
-    ALTER TABLE public.profiles
-      ADD CONSTRAINT profiles_id_fkey
-      FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE;
+  DELETE FROM public.profiles WHERE id=source_owner;
+ END IF;
+ IF __HAS_IMPORT__ THEN
+  UPDATE boozer_import.owner_binding SET environment='__TARGET_ENV__';
+  -- A PROD approval must never become an actionable DEV draft.
+  IF __CROSS__ THEN
+   UPDATE boozer_import.drafts SET status='discarded',payload='{}',preview='{}',receipt=NULL,updated_at=now() WHERE status='open';
   END IF;
-END
-$$;
-
-ALTER TABLE public.profiles VALIDATE CONSTRAINT profiles_id_fkey;
-
--- Restore grants.
-GRANT USAGE ON SCHEMA public TO anon, authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authenticated;
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;
-GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO authenticated;
+  IF boozer_import.bound_owner('__TARGET_ENV__') IS DISTINCT FROM target_owner THEN RAISE EXCEPTION 'Restored binding invalid'; END IF;
+  IF EXISTS (SELECT 1 FROM boozer_import.aliases a JOIN public.items i ON i.id=a.item_id JOIN public.stores s ON s.id=a.store_id WHERE i.user_id<>a.owner_id OR s.user_id<>a.owner_id) THEN RAISE EXCEPTION 'Foreign restored alias'; END IF;
+ END IF;
+END $restore$;
+ALTER TABLE public.profiles ADD CONSTRAINT profiles_id_fkey FOREIGN KEY(id) REFERENCES auth.users(id) ON DELETE CASCADE;
 '@
-    $combinedSql = $combinedSql.Replace('__FROM_UUID__', $RemapFromAuthUserId).Replace('__TO_UUID__', $RemapToAuthUserId)
-    $combinedSqlPath = Join-Path $env:TEMP ("pg_combined_{0}.sql" -f ([guid]::NewGuid().ToString('N')))
-    try {
-      Set-Content -LiteralPath $combinedSqlPath -Value $combinedSql -Encoding UTF8
-      $combinedArgs = $connectionArgs + @(
-        "--set", "ON_ERROR_STOP=1",
-        "--single-transaction",
-        "--file", $combinedSqlPath
-      )
-      Invoke-Checked -Program "psql" -Arguments $combinedArgs -Password $TargetPassword -SslMode $TargetSslMode
-    } finally {
-      if (Test-Path -LiteralPath $combinedSqlPath) { Remove-Item -LiteralPath $combinedSqlPath -Force -ErrorAction SilentlyContinue }
-    }
-  } finally {
-    if (Test-Path -LiteralPath $tocPath) { Remove-Item -LiteralPath $tocPath -Force -ErrorAction SilentlyContinue }
-    if (Test-Path -LiteralPath $filteredTocPath) { Remove-Item -LiteralPath $filteredTocPath -Force -ErrorAction SilentlyContinue }
-  }
-
-  Write-Host "Restore complete (combined mode)."
-  exit 0
-}
-
-if ($customDumpPath) {
-  # Simple restore (no remap)
-  $restoreArgs = @(
-    "--no-owner",
-    "--no-privileges",
-    "--single-transaction"
-  )
-
-  if ($Mode -eq 'full') {
-    $restoreArgs += @("--clean", "--if-exists")
-  } else {
-    $restoreArgs += @("--data-only")
-  }
-
-  $restoreArgs = $connectionArgs + $restoreArgs + $customDumpPath
-  Invoke-Checked -Program "pg_restore" -Arguments $restoreArgs -Password $TargetPassword -SslMode $TargetSslMode
-
-  Write-Host "Restore complete from custom dump: $customDumpPath"
-  exit 0
-}
-
-if ($Mode -eq 'full' -and $schemaSqlPath) {
-  $schemaArgs = $connectionArgs + @(
-    "--set", "ON_ERROR_STOP=1",
-    "--single-transaction",
-    "--file", $schemaSqlPath
-  )
-  Invoke-Checked -Program "psql" -Arguments $schemaArgs -Password $TargetPassword -SslMode $TargetSslMode
-}
-
-if ($dataSqlPath) {
-  $dataArgs = $connectionArgs + @(
-    "--set", "ON_ERROR_STOP=1",
-    "--single-transaction",
-    "--file", $dataSqlPath
-  )
-  Invoke-Checked -Program "psql" -Arguments $dataArgs -Password $TargetPassword -SslMode $TargetSslMode
-} elseif ($Mode -eq 'data-only') {
-  throw "No data artifact found (public.data.sql)."
-}
-
-Write-Host "Restore complete from SQL artifacts."
+ $finish = $finish.Replace('__FROM__',$from.ToString()).Replace('__TO__',$to.ToString()).Replace('__HAS_IMPORT__',$hasImport).Replace('__SOURCE_ENV__',$manifest.source_environment).Replace('__TARGET_ENV__',$TargetEnvironment).Replace('__CROSS__',$crossSql)
+ Set-Content -LiteralPath $after -Value $finish -Encoding UTF8
+ # All three files share one psql session AND one transaction. Any COPY,
+ # reference, owner check, or final FK failure rolls back the replacement.
+ Invoke-BoozerNative -Program 'psql' -Arguments ($conn + @('-X','--set','ON_ERROR_STOP=1','--single-transaction','--file',$before,'--file',$data,'--file',$after)) -Password $TargetPassword -SslMode $TargetSslMode
+ Write-Host "Restore committed: $TargetEnvironment. Target schema, grants and Auth retained."
+} finally { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }

@@ -1,128 +1,26 @@
-# Supabase Backup & Restore Runbook
+# Boozer Backup & Restore
 
-## Prerequisites
+## Scope and requirements
 
-- PostgreSQL client tools (`pg_dump`, `pg_restore`, `psql`) installed and in PATH
-- `.backup-config.ps1` configured (run `npm run db:init` to generate it)
-
----
-
-## Setup
-
-```powershell
-npm run db:init
-```
-
-Interactive wizard that creates `.backup-config.ps1` with:
-- PROD source connection details
-- DEV target connection details
-- Your PROD and DEV `auth.users` UUIDs (optional, needed for combined restore)
-
-The config file is gitignored. Never commit it.
-
----
+PostgreSQL client tools (pg_dump, pg_restore, psql), PowerShell, and the existing local .backup-config.ps1 (npm run db:init). Use the Supabase session pooler and SSL. Keep backups private, outside Git. Only the Boozer application schemas public and boozer_import are backed up; Supabase Auth, storage objects, platform settings and roles are outside this logical backup. Retain the matching Git revision/migrations and use Supabase platform backups for whole-project recovery.
 
 ## Backup
 
-```powershell
-npm run db:backup
-```
+`npm run db:backup` creates a unique backup directory, with public.full.dump (one consistent snapshot), optional public.schema.sql and public.data.sql extracted from that same archive, and a version-2 meta.json with verified source identity, schema coverage and SHA-256 digests. The manifest is written only after all archive blocks can be read. An incomplete directory is not a usable backup. No database writes occur.
 
-Creates a timestamped folder under `backups/`, e.g. `backups/prod-20260424-143000/`, containing:
+## Restore rehearsal and actual recovery
 
-| File | Contents |
-|------|----------|
-| `public.full.dump` | Custom-format pg_dump (used for restore) |
-| `public.schema.sql` | Schema-only SQL (reference) |
-| `public.data.sql` | Data-only SQL (reference) |
+The restore is intentionally a **data restore into a pre-provisioned matching schema**, not a platform/schema reset. Provision the target schema/RLS/import migrations using the exact matching release first, and create the intended target Auth account through Supabase. For an existing target verify its schema matches the source release; never drop public CASCADE. Both schema versions (with or without private tables) require matching target schema. Existing legacy archives remain available for manual recovery; they lack the verified v2 manifest and are not accepted by the automated restore.
 
----
-
-## Restore
-
-### Simple restore (same environment)
+Use explicit target connection and environment. The configured DEV target is the usual destination. For a PROD-to-DEV rehearsal:
 
 ```powershell
-npm run db:restore -- -BackupPath .\backups\prod-20260424-143000\ -Force
+npm run db:restore -- -BackupPath .\backups\prod-... -TargetEnvironment dev -RemapFromAuthUserId <PROD-UUID> -RemapToAuthUserId <DEV-UUID> -DryRun
+npm run db:restore -- -BackupPath .\backups\prod-... -TargetEnvironment dev -RemapFromAuthUserId <PROD-UUID> -RemapToAuthUserId <DEV-UUID> -Force
 ```
 
-Restores `public.full.dump` into the target DB with `--clean --if-exists`.
+For same-environment recovery omit -RemapFromAuthUserId and provide the verified target Auth UUID. Production recovery additionally requires -AllowProductionRestore and an explicit production connection, never just -Force. DEV-to-PROD is rejected. DryRun verifies archive and target read-only; it does not prove COPY/restore will succeed. Only the actual disposable restore test does.
 
-### Combined restore (PROD → DEV, multiple users)
+Before any actual replacement, restore creates a new verified safety backup of the target. It locks and truncates only the known application tables, restores data in FK dependency order and validates ownership, source/target binding and the Auth FK within a single transaction. No schema reset, no CASCADE, no auth user stubs. Same-environment recovery preserves owner IDs and draft state. PROD-to-DEV remaps the single owner across all application tables; preserves committed receipt history and aliases, closes open drafts to prevent reuse of PROD approvals. Committed receipts retain historical environment as provenance. No source auth credentials transferred. Non-null URL metadata is included with Items. Failed restore rolls back all database changes. Private schema access remains restricted.
 
-When both `SUPABASE_SOURCE_AUTH_USER_ID` and `SUPABASE_TARGET_AUTH_USER_ID` are set in `.backup-config.ps1`, combined mode activates automatically:
-
-```powershell
-npm run db:restore -- -BackupPath .\backups\prod-20260424-143000\ -Force
-```
-
-What it does:
-1. Resets the `public` schema
-2. Restores schema structures, data, and constraints (excluding `profiles_id_fkey`)
-3. Creates stub `auth.users` entries (`devstub+<8chars>@dev.local`) for all profiles whose UUID doesn't already exist in the target — preserving their data under original UUIDs
-4. Remaps your PROD UUID → DEV UUID across all `user_id` columns so you can log in normally
-5. Recreates `profiles_id_fkey` and reapplies grants
-
-Result: you log in with your email on DEV and see all your PROD data. Other users' data is present under their original UUIDs (accessible via SQL/admin, but those accounts have no password).
-
-### Override UUIDs at the command line
-
-```powershell
-npm run db:restore -- -BackupPath .\backups\prod-20260424-143000\ `
-  -RemapFromAuthUserId <prod-uuid> `
-  -RemapToAuthUserId <dev-uuid> `
-  -Force
-```
-
-### Dry run (no DB writes)
-
-```powershell
-npm run db:restore -- -BackupPath .\backups\prod-20260424-143000\ -DryRun -Force
-```
-
----
-
-## `.backup-config.ps1` reference
-
-```powershell
-# Source (PROD)
-$env:SUPABASE_SOURCE_DB_HOST     = "aws-0-eu-west-1.pooler.supabase.com"
-$env:SUPABASE_SOURCE_DB_PORT     = "5432"
-$env:SUPABASE_SOURCE_DB_NAME     = "postgres"
-$env:SUPABASE_SOURCE_DB_USER     = "postgres.<project-ref>"
-$env:SUPABASE_SOURCE_DB_PASSWORD = "<password>"
-$env:SUPABASE_SOURCE_DB_SSLMODE  = "require"
-
-# Target (DEV)
-$env:SUPABASE_TARGET_DB_HOST     = "aws-1-eu-west-2.pooler.supabase.com"
-$env:SUPABASE_TARGET_DB_PORT     = "5432"
-$env:SUPABASE_TARGET_DB_NAME     = "postgres"
-$env:SUPABASE_TARGET_DB_USER     = "postgres.<project-ref>"
-$env:SUPABASE_TARGET_DB_PASSWORD = "<password>"
-$env:SUPABASE_TARGET_DB_SSLMODE  = "require"
-
-# Auth UUIDs (needed for combined restore mode)
-$env:SUPABASE_SOURCE_AUTH_USER_ID = "<your-prod-auth-uuid>"
-$env:SUPABASE_TARGET_AUTH_USER_ID = "<your-dev-auth-uuid>"
-```
-
-> Use the **Session Pooler** host from Supabase Dashboard → Connect. The direct `db.*.supabase.co` host is IPv6-only and won't work from most local machines.
-
----
-
-## Troubleshooting
-
-| Symptom | Fix |
-|---------|-----|
-| `pg_restore: command not found` | Install PostgreSQL client tools and ensure they're in PATH |
-| Connection refused / timeout | Check you're using the Session Pooler host, not the direct host |
-| `Target auth.users id % does not exist` | Log in to DEV at least once before restoring so your DEV UUID exists in `auth.users` |
-| FK violation on restore | Combined mode handles `profiles_id_fkey` automatically; simple restore may fail cross-env if FK references missing `auth.users` rows |
-
-## ChatGPT import schema (Issue #12)
-
-Backups made after this change include both `public` and `boozer_import` (if present) in one custom-format dump. The existing filenames are unchanged. Check `pg_restore -l` for the private tables, functions, indexes, and data. A pre-import backup legitimately has no such entries.
-
-The old public-only restore workflow is intentionally blocked if the archive or destination has the private schema: its public schema reset/remap would otherwise lose referential integrity or leave stale drafts/bindings. Do not bypass the guard by dropping the private schema. Before enabling production import, rehearse a full import-aware recovery on a disposable DEV target. Use the custom-format archive to restore both schemas together, verify the auth profile exists, preserve/remap owner IDs in public tables and all three private tables consistently, set the verified target environment binding, and reapply the private-schema grants/revokes from the import migration (the archive uses --no-privileges). Verify RLS, function search_path/security mode, exact data counts and cross-reference integrity, then run the DEV import regression test. Do not expose the private schema to Data API roles. Never restore DEV data into production as an import deployment. Keep a verified full backup before any destructive operation.
-
-This rehearsal has not yet been run; the legacy restore guard is a safety stop, not a claim that import-aware restore is automated or validated.
+Check counts and IDs, price totals, Item links, aliases, committed receipt keys, open drafts (same-env), and RLS/grants; run DEV import regression after restore. A test with local disposable PostgreSQL validates the data pipeline, not the hosted Supabase platform; perform a hosted disposable rehearsal before live release. Keep the target safety backup until verified. Production deployment is separately authorized.
