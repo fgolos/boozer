@@ -17,10 +17,10 @@ jobs:
           node-version: '22'
       - run: npm ci
       - name: Production dependency audit
-        continue-on-error: true
         run: |
           npm audit --omit=dev --json > /tmp/boozer-audit.json || true
           node -e 'const a=require("/tmp/boozer-audit.json"); if(a.error) {console.error(a.error);process.exit(1)} console.log(JSON.stringify({summary:a.metadata?.vulnerabilities,packages:Object.entries(a.vulnerabilities??{}).map(([name,v])=>({name,severity:v.severity,isDirect:v.isDirect,range:v.range,fixAvailable:v.fixAvailable,via:v.via.map(x=>typeof x==="string"?x:{title:x.title,url:x.url,range:x.range})}))},null,2))'
+          npm audit --omit=dev --audit-level=high
       - run: npm test
       - run: npm run lint
         if: always()
@@ -59,33 +59,3 @@ jobs:
         shell: pwsh
         run: ./scripts/test-backup-restore.ps1
 
-  dependency-proposal:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 8
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '22'
-      - name: Resolve compatible security fixes without publishing changes
-        run: |
-          cp package-lock.json /tmp/boozer-original-lock.json
-          npm update next eslint-config-next --package-lock-only --ignore-scripts --no-audit --no-fund
-          npm audit fix --package-lock-only --ignore-scripts --omit=dev --no-fund || true
-          npm audit --omit=dev --json > /tmp/boozer-proposed-audit.json || true
-          node <<'NODE'
-          const fs = require('fs')
-          const old = require('/tmp/boozer-original-lock.json')
-          const next = require(process.cwd() + '/package-lock.json')
-          const audit = require('/tmp/boozer-proposed-audit.json')
-          if (audit.error || next.lockfileVersion !== old.lockfileVersion) throw Error('Proposal unavailable')
-          console.log('BOOZER_AUDIT ' + JSON.stringify({summary:audit.metadata.vulnerabilities,packages:Object.keys(audit.vulnerabilities??{})}))
-          console.log('BOOZER_MANIFEST ' + JSON.stringify(require(process.cwd() + '/package.json')))
-          for(const [key,value] of Object.entries(next.packages)) {
-            if(JSON.stringify(old.packages[key])!==JSON.stringify(value)) console.log('BOOZER_UPSERT '+JSON.stringify([key,value]))
-          }
-          for(const key of Object.keys(old.packages)) if(!(key in next.packages)) console.log('BOOZER_DELETE '+JSON.stringify(key))
-          console.log('BOOZER_PROPOSAL_COMPLETE')
-          NODE
