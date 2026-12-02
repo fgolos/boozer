@@ -120,21 +120,23 @@ export default function ItemForm({
         return (
           <div key={key}>
             <label htmlFor={key} className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
-            <div className="relative">
+            <div className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 focus-within:ring-2 focus-within:ring-indigo-500">
               <input
                 id={key}
                 type="url"
                 value={value}
                 onChange={(e) => setValue(e.target.value)}
                 placeholder="https://example.com"
-                className={`w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 ${link ? 'pr-[48%]' : ''}`}
+                title={value || undefined}
+                className="min-w-0 w-0 flex-1 truncate bg-transparent py-2 text-sm focus:text-clip focus:outline-none"
               />
               {link ? (
                 <a
                   href={link.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-xs truncate max-w-[45%] text-indigo-500 hover:underline"
+                  title={link.label}
+                  className="ml-auto shrink-0 max-w-[45%] truncate text-xs text-indigo-500 hover:underline"
                 >
                   {link.label}
                 </a>
