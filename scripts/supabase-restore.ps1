@@ -237,13 +237,13 @@ foreach ($sqlCandidate in @($schemaSqlPath, $dataSqlPath)) {
   }
 }
 $importGuardSql = @'
-DO $
+DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'boozer_import') THEN
     RAISE EXCEPTION 'Target has boozer_import. Legacy restore is blocked.';
   END IF;
 END
-$;
+$$;
 '@
 $guardArgs = $connectionArgs + @("--set", "ON_ERROR_STOP=1", "--command", $importGuardSql)
 Invoke-Checked -Program "psql" -Arguments $guardArgs -Password $TargetPassword -SslMode $TargetSslMode
