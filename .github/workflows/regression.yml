@@ -16,10 +16,18 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci
+      - name: Production dependency audit
+        continue-on-error: true
+        run: |
+          npm audit --omit=dev --json > /tmp/boozer-audit.json || true
+          node -e 'const a=require("/tmp/boozer-audit.json"); if(a.error) {console.error(a.error);process.exit(1)} console.log(JSON.stringify({summary:a.metadata?.vulnerabilities,packages:Object.entries(a.vulnerabilities??{}).map(([name,v])=>({name,severity:v.severity,isDirect:v.isDirect,range:v.range,fixAvailable:v.fixAvailable,via:v.via.map(x=>typeof x==="string"?x:{title:x.title,url:x.url,range:x.range})}))},null,2))'
       - run: npm test
       - run: npm run lint
+        if: always()
       - run: npx --no-install tsc --noEmit
+        if: always()
       - run: npm run build
+        if: always()
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://fixture.example
           NEXT_PUBLIC_SUPABASE_ANON_KEY: fixture-only
