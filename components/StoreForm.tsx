@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import InlineField, { inlineFieldTrailingClass } from '@/components/InlineField'
 import { parseGoogleMapsUrl } from '@/lib/actions/stores'
 import ErrorAlert from '@/components/ErrorAlert'
 import FormActions, { type SecondaryAction } from '@/components/FormActions'
@@ -182,33 +183,25 @@ export default function StoreForm({
             {resolvingCurrentLocation ? 'Detecting…' : 'Use current location'}
           </button>
         </div>
-        <div className="relative">
-          <input
-            type="text"
-            value={coordInput}
-            onChange={(e) => {
-              setCoordInput(e.target.value)
-              setLocationError(null)
-              setCurrentLocationError(null)
-            }}
-            placeholder="e.g. 48.8566,2.3522"
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 pr-20 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            autoComplete="off"
-          />
-          {(() => {
+        <InlineField
+          type="text"
+          value={coordInput}
+          onChange={(e) => {
+            setCoordInput(e.target.value)
+            setLocationError(null)
+            setCurrentLocationError(null)
+          }}
+          placeholder="e.g. 48.8566,2.3522"
+          autoComplete="off"
+          trailing={(() => {
             const parsed = parseCoordinates(coordInput)
             return parsed ? (
-              <Link
-                href={`https://www.google.com/maps?q=${parsed.geo_lat},${parsed.geo_lng}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-indigo-600 hover:underline"
-              >
-                Map
-              </Link>
+              <Link href={`https://www.google.com/maps?q=${parsed.geo_lat},${parsed.geo_lng}`}
+                target="_blank" rel="noopener noreferrer"
+                className={`${inlineFieldTrailingClass} text-indigo-600 hover:underline`}>Map</Link>
             ) : null
           })()}
-        </div>
+        />
         {currentLocationError ? (
           <p className="text-xs text-amber-700 mt-1">{currentLocationError}</p>
         ) : null}

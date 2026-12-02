@@ -2,13 +2,12 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
+import InlineField, { inlineFieldTrailingClass } from '@/components/InlineField'
 
 type Props<T> = {
   value: string
   onChange: (value: string) => void
   placeholder?: string
-  /** Extra classes added to the input element (e.g. 'pr-24' when a status badge is shown). */
-  inputClassName?: string
 
   options: T[]
   getOptionKey: (option: T) => string
@@ -28,7 +27,6 @@ export default function TypeaheadInput<T>({
   value,
   onChange,
   placeholder,
-  inputClassName,
   options,
   getOptionKey,
   renderOption,
@@ -88,7 +86,7 @@ export default function TypeaheadInput<T>({
 
   return (
     <div ref={containerRef} className="relative">
-      <input
+      <InlineField
         type="text"
         value={value}
         onChange={(e) => {
@@ -152,34 +150,32 @@ export default function TypeaheadInput<T>({
           }
         }}
         placeholder={placeholder}
-        className={`w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500${inputClassName ? ` ${inputClassName}` : ''}`}
         autoComplete="off"
         role="combobox"
         aria-autocomplete="list"
         aria-expanded={open}
         aria-controls={listboxId}
         aria-activedescendant={activeDescendantId}
-      />
-
-      {statusText ? (
+        trailing={statusText ? (
         statusTone === 'muted' && statusLink ? (
           <Link
             href={statusLink}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-xs truncate max-w-[45%] text-indigo-500 hover:underline"
+            className={`${inlineFieldTrailingClass} text-indigo-500 hover:underline`}
             onClick={(e) => e.stopPropagation()}
           >
             {statusText}
           </Link>
         ) : (
           <span
-            className={`pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs truncate max-w-[45%] ${
+            className={`pointer-events-none ${inlineFieldTrailingClass} ${
               statusTone === 'new' ? 'text-amber-600' : 'text-gray-400'
             }`}
           >
             {statusText}
           </span>
         )
-      ) : null}
+        ) : null}
+      />
 
       {showDropdown ? (
         <div

@@ -11,7 +11,8 @@ import FormActions from '@/components/FormActions'
 import StoreTypeaheadInput from '@/components/StoreTypeaheadInput'
 import ItemTypeaheadInput from '@/components/ItemTypeaheadInput'
 import CategoryTypeaheadInput from '@/components/CategoryTypeaheadInput'
-import { getProductUrlLink } from '@/lib/types'
+import InlineUrlField from '@/components/InlineUrlField'
+import InlineField, { inlineFieldTrailingClass } from '@/components/InlineField'
 import type { Store, Item, Purchase } from '@/lib/types'
 import { useGeo } from '@/lib/context/GeoContext'
 import { GEO_THRESHOLD_METRES, haversineDistance } from '@/lib/geo'
@@ -88,7 +89,6 @@ export default function PurchaseForm(props: Props) {
       : null
 
   const selectedStore = store ?? effectiveNearbyStore
-  const productUrlLink = getProductUrlLink(productUrl)
 
   useEffect(() => {
     if (isEdit || !preStoreId) return
@@ -417,31 +417,23 @@ export default function PurchaseForm(props: Props) {
               {storeResolvingLocation ? 'Locating…' : 'Use current location'}
             </button>
           </div>
-          <div className="relative">
-            <input
-              type="text"
-              value={newStoreCoords}
-              onChange={(e) => {
-                setNewStoreCoords(e.target.value)
-                setStoreLocationError(null)
-              }}
-              placeholder="e.g. 48.8566,2.3522"
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 pr-20 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-            {(() => {
+          <InlineField
+            type="text"
+            value={newStoreCoords}
+            onChange={(e) => {
+              setNewStoreCoords(e.target.value)
+              setStoreLocationError(null)
+            }}
+            placeholder="e.g. 48.8566,2.3522"
+            trailing={(() => {
               const parsed = parseCoords(newStoreCoords)
               return parsed ? (
-                <a
-                  href={`https://www.google.com/maps?q=${parsed.geo_lat},${parsed.geo_lng}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-indigo-600 underline"
-                >
-                  Map
-                </a>
+                <a href={`https://www.google.com/maps?q=${parsed.geo_lat},${parsed.geo_lng}`}
+                  target="_blank" rel="noopener noreferrer"
+                  className={`${inlineFieldTrailingClass} text-indigo-600 hover:underline`}>Map</a>
               ) : null
             })()}
-          </div>
+          />
           {storeLocationError ? (
             <p className="mt-1 text-xs text-red-600">{storeLocationError}</p>
           ) : null}
@@ -626,27 +618,7 @@ export default function PurchaseForm(props: Props) {
 
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">Product URL <span className="font-normal">(optional)</span></label>
-        <div className="relative">
-          <input
-            type="url"
-            value={productUrl}
-            onChange={(e) => {
-              setProductUrl(e.target.value)
-            }}
-            placeholder="https://example.com"
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 pr-24 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-          />
-          {productUrlLink ? (
-            <a
-              href={productUrlLink.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-xs truncate max-w-[45%] text-indigo-500 hover:underline"
-            >
-              {productUrlLink.label}
-            </a>
-          ) : null}
-        </div>
+        <InlineUrlField value={productUrl} onChange={setProductUrl} />
       </div>
 
       <div>

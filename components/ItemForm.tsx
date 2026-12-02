@@ -5,7 +5,7 @@ import ErrorAlert from '@/components/ErrorAlert'
 import CategoryTypeaheadInput from '@/components/CategoryTypeaheadInput'
 import FormActions, { type SecondaryAction } from '@/components/FormActions'
 import type { ActionResult, Item } from '@/lib/types'
-import { getProductUrlLink } from '@/lib/types'
+import InlineUrlField from '@/components/InlineUrlField'
 import { normalizeItemLink, type ItemLinks } from '@/lib/item-links'
 
 type ItemFormValues = {
@@ -116,32 +116,10 @@ export default function ItemForm({
         { key: 'manufacturer-url', label: 'Manufacturer URL', value: manufacturerUrl, setValue: setManufacturerUrl },
         { key: 'diffords-url', label: "Difford's Guide URL", value: diffordsUrl, setValue: setDiffordsUrl },
       ]).map(({ key, label, value, setValue }) => {
-        const link = getProductUrlLink(value)
         return (
           <div key={key}>
             <label htmlFor={key} className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
-            <div className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 focus-within:ring-2 focus-within:ring-indigo-500">
-              <input
-                id={key}
-                type="url"
-                value={value}
-                onChange={(e) => setValue(e.target.value)}
-                placeholder="https://example.com"
-                title={value || undefined}
-                className="min-w-0 w-0 flex-1 truncate bg-transparent py-2 text-sm focus:text-clip focus:outline-none"
-              />
-              {link ? (
-                <a
-                  href={link.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title={link.label}
-                  className="ml-auto shrink-0 max-w-[45%] truncate text-xs text-indigo-500 hover:underline"
-                >
-                  {link.label}
-                </a>
-              ) : null}
-            </div>
+            <InlineUrlField id={key} value={value} onChange={setValue} />
           </div>
         )
       })}
