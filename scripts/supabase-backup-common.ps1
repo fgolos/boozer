@@ -15,6 +15,7 @@ function Get-BoozerConnectionIdentity {
   } elseif ($DbHost -match '\.pooler\.supabase\.com$' -and $DbUser -match '^postgres\.([a-z0-9]+)$') {
     $ref = $Matches[1]
   }
+  if ($ref -and $DbName -ne 'postgres') { throw 'Hosted Boozer database must be postgres.' }
   if ($ref -eq 'buvcwmdnvolbfvaypqti') { return @{ environment = 'prod'; project_ref = $ref } }
   if ($ref -eq 'frkiqzufgtcmruycajkp') { return @{ environment = 'dev'; project_ref = $ref } }
   if ($AllowLocalTest -and $DbHost -in @('localhost','127.0.0.1','::1') -and $DbUser -eq 'postgres' -and $DbName -match '^boozer_(prod|dev)_test$') {

@@ -23,9 +23,16 @@ $config = Join-Path $PSScriptRoot '.backup-config.ps1'
 if (-not (Test-Path -LiteralPath $config)) { $config = Join-Path (Split-Path $PSScriptRoot -Parent) '.backup-config.ps1' }
 if (Test-Path -LiteralPath $config) { . $config }
 if (-not $TargetConnectionString) { $TargetConnectionString = $env:SUPABASE_TARGET_DB_URL }
-if (-not $TargetHost) { $TargetHost = $env:SUPABASE_TARGET_DB_HOST }
-if (-not $TargetUser) { $TargetUser = $env:SUPABASE_TARGET_DB_USER }
-if (-not $TargetPassword) { $TargetPassword = $env:SUPABASE_TARGET_DB_PASSWORD }
+if ($PSBoundParameters.ContainsKey('TargetConnectionString') -and $TargetConnectionString) {
+  if ($PSBoundParameters.ContainsKey('TargetHost') -and $TargetHost) { throw 'Choose explicit URI or structured host, not both.' }
+  $TargetHost = $null
+  $TargetUser = $null
+  $TargetPassword = $null
+} else {
+  if (-not $TargetHost) { $TargetHost = $env:SUPABASE_TARGET_DB_HOST }
+  if (-not $TargetUser) { $TargetUser = $env:SUPABASE_TARGET_DB_USER }
+  if (-not $TargetPassword) { $TargetPassword = $env:SUPABASE_TARGET_DB_PASSWORD }
+}
 if (-not $PSBoundParameters.ContainsKey('TargetPort') -and $env:SUPABASE_TARGET_DB_PORT) { $TargetPort = [int]$env:SUPABASE_TARGET_DB_PORT }
 if (-not $PSBoundParameters.ContainsKey('TargetDatabase') -and $env:SUPABASE_TARGET_DB_NAME) { $TargetDatabase = $env:SUPABASE_TARGET_DB_NAME }
 if (-not $PSBoundParameters.ContainsKey('TargetSslMode') -and $env:SUPABASE_TARGET_DB_SSLMODE) { $TargetSslMode = $env:SUPABASE_TARGET_DB_SSLMODE }
@@ -68,9 +75,11 @@ BEGIN
  IF current_user <> 'postgres' THEN RAISE EXCEPTION 'Administrative postgres connection required'; END IF;
  IF NOT EXISTS (SELECT 1 FROM auth.users WHERE id='__TO__'::uuid) THEN RAISE EXCEPTION 'Target auth identity missing'; END IF;
  IF EXISTS (SELECT 1 FROM public.profiles WHERE id <> '__TO__'::uuid) THEN RAISE EXCEPTION 'Unexpected target profile'; END IF;
+ IF (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relname IN ('profiles','stores','items','purchases','wishlist_entries') AND c.relrowsecurity)<>5 THEN RAISE EXCEPTION 'Missing public row security'; END IF;
  IF (to_regnamespace('boozer_import') IS NOT NULL) IS DISTINCT FROM __HAS_IMPORT__ THEN RAISE EXCEPTION 'Target schema does not match archive; provision matching schema first'; END IF;
  IF __HAS_IMPORT__ THEN
   IF EXISTS (SELECT 1 FROM boozer_import.owner_binding WHERE owner_id<>'__TO__'::uuid OR environment<>'__ENV__') THEN RAISE EXCEPTION 'Target owner/environment mismatch'; END IF;
+  IF (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='boozer_import' AND c.relname IN ('owner_binding','drafts','aliases') AND c.relrowsecurity)<>3 THEN RAISE EXCEPTION 'Missing private row security'; END IF;
   IF has_schema_privilege('anon','boozer_import','USAGE') OR has_schema_privilege('authenticated','boozer_import','USAGE') OR has_schema_privilege('service_role','boozer_import','USAGE') THEN RAISE EXCEPTION 'Unsafe private schema grants'; END IF;
  END IF;
 END $restore$;
@@ -82,7 +91,11 @@ if ($DryRun) { Write-Host "Dry run passed: $($manifest.source_environment) -> $T
 if (-not $Force -and (Read-Host "Type RESTORE $TargetEnvironment to replace application data") -ne "RESTORE $TargetEnvironment") { throw 'Restore cancelled.' }
 
 # Before replacement, make an independently verified snapshot of the target.
-& (Join-Path $PSScriptRoot 'supabase-backup.ps1') -SourceHost $TargetHost -SourceUser $TargetUser -SourcePassword $TargetPassword -SourcePort $TargetPort -SourceDatabase $TargetDatabase -SourceConnectionString $TargetConnectionString -SourceSslMode $TargetSslMode -Label "pre-restore-$TargetEnvironment" -OutputRoot $SafetyBackupRoot -SkipPortableSql -AllowLocalTest:$AllowLocalTest
+$safetyArgs = @{ Label = "pre-restore-$TargetEnvironment"; OutputRoot = $SafetyBackupRoot; SkipPortableSql = $true; AllowLocalTest = [bool]$AllowLocalTest; SourceSslMode = $TargetSslMode }
+if ($TargetHost) {
+  $safetyArgs += @{ SourceHost=$TargetHost; SourceUser=$TargetUser; SourcePassword=$TargetPassword; SourcePort=$TargetPort; SourceDatabase=$TargetDatabase; SourceConnectionString='' }
+} else { $safetyArgs += @{ SourceConnectionString=$TargetConnectionString; SourceHost='' } }
+& (Join-Path $PSScriptRoot 'supabase-backup.ps1') @safetyArgs
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ("boozer-restore-"+[guid]::NewGuid().ToString('N'))
 New-Item -Path $tmp -ItemType Directory | Out-Null
 try {
@@ -92,6 +105,33 @@ try {
  $after = Join-Path $tmp 'after.sql'
  $archive.entries | Set-Content -LiteralPath $list -Encoding ASCII
  Invoke-BoozerNative -Program 'pg_restore' -Arguments @('--data-only','--no-owner','--no-privileges','--use-list',$list,"--file=$data",$archivePath)
+ # Ensure COPY headers exactly match the target columns (order may differ).
+ $copyTables = @{}
+ $inCopy = $false
+ foreach ($line in [IO.File]::ReadLines($data)) {
+   if ($inCopy) {
+     if ($line -eq '\.') { $inCopy = $false }
+     continue
+   }
+   if ($line -match '^COPY (public|boozer_import)\.([a-z_]+) \(([^)]+)\) FROM stdin;$') {
+     $table = "$($Matches[1]).$($Matches[2])"
+     if ($copyTables.ContainsKey($table)) { throw "Repeated COPY header: $table" }
+     $copyTables[$table] = (($Matches[3] -split ',\s*' | Sort-Object) -join ',')
+     $inCopy = $true
+   }
+ }
+ $columnSql = "SELECT table_schema||'.'||table_name||'|'||string_agg(column_name,',' ORDER BY column_name) FROM information_schema.columns WHERE table_schema IN ('public','boozer_import') GROUP BY table_schema,table_name;"
+ $targetColumns = @(Invoke-BoozerNative -Program 'psql' -Arguments ($conn + @('-X','-A','-t','--set','ON_ERROR_STOP=1','--command',$columnSql)) -Password $TargetPassword -SslMode $TargetSslMode)
+ $expectedTables = if ($archive.has_import) { 8 } else { 5 }
+ if ($copyTables.Count -ne $expectedTables) { throw 'Archive COPY coverage mismatch.' }
+ foreach ($row in $targetColumns) {
+   $parts = $row -split '\|',2
+   if ($copyTables.ContainsKey($parts[0])) {
+     if ($copyTables[$parts[0]] -ne (($parts[1] -split ',' | Sort-Object) -join ',')) { throw "Schema columns differ for $($parts[0])." }
+     $copyTables.Remove($parts[0])
+   }
+ }
+ if ($copyTables.Count -ne 0) { throw 'Missing matching target tables.' }
  $tables = 'public.profiles,public.stores,public.items,public.purchases,public.wishlist_entries'
  if ($archive.has_import) { $tables += ',boozer_import.owner_binding,boozer_import.drafts,boozer_import.aliases' }
  # Lock, recheck, and replace only these tables; no CASCADE or schema reset.

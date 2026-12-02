@@ -25,14 +25,21 @@ if (Test-Path -LiteralPath $configPath) {
   . $configPath
 }
 
-# Apply env vars to any params that were not passed explicitly
-if (-not $SourceHost)     { $SourceHost     = $env:SUPABASE_SOURCE_DB_HOST }
-if (-not $SourceUser)     { $SourceUser     = $env:SUPABASE_SOURCE_DB_USER }
-if (-not $SourcePassword) { $SourcePassword = $env:SUPABASE_SOURCE_DB_PASSWORD }
+# Explicit URI must not fall back to a configured source host.
+if ($PSBoundParameters.ContainsKey('SourceConnectionString') -and $SourceConnectionString) {
+  if ($PSBoundParameters.ContainsKey('SourceHost') -and $SourceHost) { throw 'Choose explicit URI or structured host, not both.' }
+  $SourceHost = $null
+  $SourceUser = $null
+  $SourcePassword = $null
+} else {
+  if (-not $SourceHost) { $SourceHost = $env:SUPABASE_SOURCE_DB_HOST }
+  if (-not $SourceUser) { $SourceUser = $env:SUPABASE_SOURCE_DB_USER }
+  if (-not $SourcePassword) { $SourcePassword = $env:SUPABASE_SOURCE_DB_PASSWORD }
+}
 if (-not $SourceConnectionString) { $SourceConnectionString = $env:SUPABASE_SOURCE_DB_URL }
-if ($SourcePort -eq 0 -and $env:SUPABASE_SOURCE_DB_PORT) { $SourcePort = [int]$env:SUPABASE_SOURCE_DB_PORT }
-if (-not $SourceDatabase -and $env:SUPABASE_SOURCE_DB_NAME) { $SourceDatabase = $env:SUPABASE_SOURCE_DB_NAME }
-if (-not $SourceSslMode -and $env:SUPABASE_SOURCE_DB_SSLMODE) { $SourceSslMode = $env:SUPABASE_SOURCE_DB_SSLMODE }
+if (-not $PSBoundParameters.ContainsKey('SourcePort') -and $env:SUPABASE_SOURCE_DB_PORT) { $SourcePort = [int]$env:SUPABASE_SOURCE_DB_PORT }
+if (-not $PSBoundParameters.ContainsKey('SourceDatabase') -and $env:SUPABASE_SOURCE_DB_NAME) { $SourceDatabase = $env:SUPABASE_SOURCE_DB_NAME }
+if (-not $PSBoundParameters.ContainsKey('SourceSslMode') -and $env:SUPABASE_SOURCE_DB_SSLMODE) { $SourceSslMode = $env:SUPABASE_SOURCE_DB_SSLMODE }
 
 function Require-Command {
   param([Parameter(Mandatory = $true)][string]$Name)
