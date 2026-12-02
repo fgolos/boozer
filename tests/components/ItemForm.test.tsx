@@ -58,6 +58,8 @@ describe('ItemForm', () => {
     user_id: 'user-1',
     name: 'Test Item',
     category: 'Test Category',
+    manufacturer_url: null,
+    diffords_url: null,
     created_at: '2026-01-01T00:00:00Z',
     updated_at: '2026-01-01T00:00:00Z',
   }
@@ -216,6 +218,8 @@ describe('ItemForm', () => {
         expect(mockOnSubmit).toHaveBeenCalledWith({
           name: 'Jameson',
           category: 'Whiskey',
+          manufacturer_url: null,
+          diffords_url: null,
         })
       })
 
@@ -254,6 +258,8 @@ describe('ItemForm', () => {
         expect(mockOnSubmit).toHaveBeenCalledWith({
           name: 'Jameson',
           category: 'Whiskey',
+          manufacturer_url: null,
+          diffords_url: null,
         })
       })
     })
@@ -297,6 +303,27 @@ describe('ItemForm', () => {
       // Should not call onSuccess
       expect(mockOnSuccess).not.toHaveBeenCalled()
     })
+  })
+
+  it('submits direct item links and rejects other Difford pages', async () => {
+    const user = userEvent.setup()
+    mockOnSubmit.mockClear()
+    render(<ItemForm initialValues={{ name: 'Jameson', category: 'Whiskey' }}
+      submitLabel="Save" submittingLabel="Saving" onSubmit={mockOnSubmit} />)
+    const manufacturer = screen.getByLabelText('Manufacturer URL')
+    const diffords = screen.getByLabelText("Difford's Guide URL")
+    await user.type(manufacturer, 'https://example.com/products/jameson')
+    await user.type(diffords, 'https://example.com/product')
+    await user.click(screen.getByTestId('submit-button'))
+    expect(mockOnSubmit).not.toHaveBeenCalled()
+    await user.clear(diffords)
+    await user.type(diffords, 'https://www.diffordsguide.com/beer-wine-spirits/123/example')
+    await user.click(screen.getByTestId('submit-button'))
+    await waitFor(() => expect(mockOnSubmit).toHaveBeenCalledWith({
+      name: 'Jameson', category: 'Whiskey',
+      manufacturer_url: 'https://example.com/products/jameson',
+      diffords_url: 'https://www.diffordsguide.com/beer-wine-spirits/123/example',
+    }))
   })
 
   describe('Initial values', () => {

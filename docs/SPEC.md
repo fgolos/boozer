@@ -447,3 +447,8 @@ ChatGPT Plus handles multimodal extraction, web enrichment and conversational re
 ---
 
 If implementation changes again, update this spec in the same PR to keep docs and behavior synchronized.
+
+
+### Maximum Enrichment (PR #13)
+
+Items have optional manufacturer_url and diffords_url for direct official product and Difford's Guide product cards. Purchases.product_url is the direct exact product/volume page of the actual seller only; other retailers may be research evidence, never saved as links. Item forms edit/open the two optional links. Imports search all missing fields and propose fill-only enrichment of existing Items in the same approved draft, or standalone enrichment of existing Items and purchases without creating duplicate purchases. Existing non-null URLs are never automatically overwritten. See CHATGPT_IMPORT.md.

@@ -34,6 +34,8 @@ create table public.items (
   user_id           uuid not null references public.profiles(id) on delete cascade,
   name              text not null,
   category          text not null check (btrim(category) <> ''),
+  manufacturer_url  text constraint items_manufacturer_url_check check (manufacturer_url is null or (length(manufacturer_url)<=2000 and manufacturer_url ~* '^https?://[a-z0-9][a-z0-9.-]*(:[0-9]+)?/[^[:space:]]+$')),
+  diffords_url      text constraint items_diffords_url_check check (diffords_url is null or (length(diffords_url)<=2000 and diffords_url ~* '^https://(www[.])?diffordsguide[.]com/beer-wine-spirits/[0-9]+/[^[:space:]]+$')),
   created_at        timestamptz not null default now(),
   updated_at        timestamptz not null default now()
 );

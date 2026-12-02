@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import type { ActionResult, Item } from '@/lib/types'
 import { ROUTES, route } from '@/lib/routes'
+import { normalizeItemLink, type ItemLinks } from '@/lib/item-links'
 
 type ItemVolumeHistory = {
   previousVolumes: number[]
@@ -11,7 +12,8 @@ type ItemVolumeHistory = {
 
 export async function createItem(
   name: string,
-  category: string
+  category: string,
+  links: Partial<ItemLinks> = {}
 ): Promise<ActionResult<Item>> {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -25,6 +27,16 @@ export async function createItem(
   const trimmedCategory = category.trim()
   if (!trimmedCategory) {
     return { success: false, error: 'Category is required.' }
+  }
+
+  let normalizedLinks: ItemLinks
+  try {
+    normalizedLinks = {
+      manufacturer_url: normalizeItemLink(links.manufacturer_url),
+      diffords_url: normalizeItemLink(links.diffords_url, true),
+    }
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : 'Invalid URL' }
   }
 
   // Check for duplicate item name (case-insensitive)
@@ -44,6 +56,7 @@ export async function createItem(
       user_id: user.id,
       name: trimmedName,
       category: trimmedCategory,
+      ...normalizedLinks,
     })
     .select()
     .single()
@@ -56,7 +69,7 @@ export async function createItem(
 
 export async function updateItem(
   id: string,
-  updates: Partial<Pick<Item, 'name' | 'category'>>
+  updates: Partial<Pick<Item, 'name' | 'category' | 'manufacturer_url' | 'diffords_url'>>
 ): Promise<ActionResult<Item>> {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -68,6 +81,13 @@ export async function updateItem(
       return { success: false, error: 'Category is required.' }
     }
     updates = { ...updates, category: normalizedCategory }
+  }
+
+  try {
+    if ('manufacturer_url' in updates) updates = { ...updates, manufacturer_url: normalizeItemLink(updates.manufacturer_url) }
+    if ('diffords_url' in updates) updates = { ...updates, diffords_url: normalizeItemLink(updates.diffords_url, true) }
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : 'Invalid URL' }
   }
 
   const { data, error } = await supabase

@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "boozer-protocol",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Private Boozer purchase import and catalog workflow through the connected Supabase app. DEV only.",
   "extensions": {
     "com.openai": {

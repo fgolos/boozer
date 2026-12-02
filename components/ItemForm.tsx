@@ -5,16 +5,20 @@ import ErrorAlert from '@/components/ErrorAlert'
 import CategoryTypeaheadInput from '@/components/CategoryTypeaheadInput'
 import FormActions, { type SecondaryAction } from '@/components/FormActions'
 import type { ActionResult, Item } from '@/lib/types'
+import { getProductUrlLink } from '@/lib/types'
+import { normalizeItemLink, type ItemLinks } from '@/lib/item-links'
 
 type ItemFormValues = {
   name: string
   category: string
-}
+} & ItemLinks
 
 type Props = {
   initialValues?: {
     name?: string
     category?: string
+    manufacturer_url?: string | null
+    diffords_url?: string | null
   }
   submitLabel: string
   submittingLabel: string
@@ -35,6 +39,8 @@ export default function ItemForm({
 }: Props) {
   const [name, setName] = useState(initialValues?.name ?? '')
   const [category, setCategory] = useState(initialValues?.category ?? '')
+  const [manufacturerUrl, setManufacturerUrl] = useState(initialValues?.manufacturer_url ?? '')
+  const [diffordsUrl, setDiffordsUrl] = useState(initialValues?.diffords_url ?? '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -51,11 +57,20 @@ export default function ItemForm({
       return
     }
 
+    let links: ItemLinks
+    try {
+      links = { manufacturer_url: normalizeItemLink(manufacturerUrl), diffords_url: normalizeItemLink(diffordsUrl, true) }
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Invalid URL')
+      return
+    }
+
     setSaving(true)
     setError(null)
     const result = await onSubmit({
       name: name.trim(),
       category: category.trim(),
+      ...links,
     })
     setSaving(false)
 
@@ -96,6 +111,21 @@ export default function ItemForm({
           placeholder="e.g. Whiskey, Wine, Beer"
         />
       </div>
+
+      {([
+        { key: 'manufacturer-url', label: 'Manufacturer URL', value: manufacturerUrl, setValue: setManufacturerUrl, saved: initialValues?.manufacturer_url },
+        { key: 'diffords-url', label: "Difford's Guide URL", value: diffordsUrl, setValue: setDiffordsUrl, saved: initialValues?.diffords_url },
+      ]).map(({ key, label, value, setValue, saved }) => {
+        const link = getProductUrlLink(saved ?? null)
+        return (
+          <div key={key}>
+            <label htmlFor={key} className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
+            <input id={key} type="url" value={value} onChange={(e) => setValue(e.target.value)}
+              placeholder="https://…" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            {link && <a className="inline-block text-sm text-indigo-600 mt-1 break-all" href={link.href} target="_blank" rel="noopener noreferrer">Open {label.replace(' URL', '')} ↗</a>}
+          </div>
+        )
+      })}
 
       {error ? <ErrorAlert message={error} /> : null}
 
