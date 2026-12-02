@@ -26,7 +26,7 @@ function MustFail([scriptblock]$action,[string]$expected) {
 $backupScript=Join-Path $PSScriptRoot 'supabase-backup.ps1'
 $restoreScript=Join-Path $PSScriptRoot 'supabase-restore.ps1'
 $repo=Split-Path $PSScriptRoot -Parent
-$source=@{SourceHost='127.0.0.1';SourceUser='postgres';SourcePassword='fixture-only';SourceSslMode='disable';SourceDatabase=$prod;OutputRoot=$root;AllowLocalTest=$true}
+$source=@{SourceHost='127.0.0.1';SourceUser='postgres';SourcePassword='fixture-only';SourceSslMode='disable';SourceDatabase=$prod;OutputRoot=(Join-Path $root 'current');AllowLocalTest=$true}
 $target=@{TargetHost='127.0.0.1';TargetUser='postgres';TargetPassword='fixture-only';TargetSslMode='disable';TargetDatabase=$dev;TargetEnvironment='dev';RemapFromAuthUserId=$from;RemapToAuthUserId=$to;SafetyBackupRoot=(Join-Path $root 'safety');AllowLocalTest=$true;Force=$true}
 $sentinel=@'
 DO $$ BEGIN
@@ -44,11 +44,27 @@ try {
     # Latest baseline schema includes the new columns; reproduce the earlier
     # schema in this fixture to exercise the exact release migrations.
     Sql $db 'ALTER TABLE public.items DROP COLUMN manufacturer_url, DROP COLUMN diffords_url;'
+  }
+  Sql $prod "INSERT INTO auth.users VALUES ('$from'); INSERT INTO public.items(user_id,name,category) VALUES ('$from','pre-import fixture','Test');"
+  Sql $dev "INSERT INTO auth.users VALUES ('$to'); INSERT INTO public.items(user_id,name,category) VALUES ('$to','target sentinel','Test');"
+  # Rehearse the exact pre-release state: public only, no import schema.
+  $oldSource=$source.Clone(); $oldSource.OutputRoot=Join-Path $root 'pre-import'
+  & $backupScript @oldSource
+  $oldSnapshot=(Get-ChildItem -LiteralPath $oldSource.OutputRoot -Directory | Select-Object -First 1).FullName
+  & $restoreScript @target -BackupPath $oldSnapshot
+  $oldVerify=@'
+DO $$ BEGIN
+ IF to_regnamespace('boozer_import') IS NOT NULL OR (SELECT count(*) FROM public.items)<>1 OR NOT EXISTS(SELECT 1 FROM public.items WHERE name='pre-import fixture' AND user_id='22222222-2222-4222-8222-222222222222') THEN RAISE EXCEPTION 'Pre-import recovery failed'; END IF;
+END $$;
+'@
+  Sql $dev $oldVerify
+  foreach ($db in @($prod,$dev)) {
+    Sql $db 'DELETE FROM public.items;'
     SqlFile $db (Join-Path $repo 'supabase/migrations/20261202191424_chatgpt_import.sql')
     SqlFile $db (Join-Path $repo 'supabase/migrations/20261202204751_maximum_enrichment.sql')
   }
-  Sql $prod "INSERT INTO auth.users VALUES ('$from'); INSERT INTO boozer_import.owner_binding(owner_id,environment) VALUES ('$from','prod');"
-  Sql $dev "INSERT INTO auth.users VALUES ('$to'); INSERT INTO boozer_import.owner_binding(owner_id,environment) VALUES ('$to','dev'); INSERT INTO public.items(user_id,name,category) VALUES ('$to','target sentinel','Test');"
+  Sql $prod "INSERT INTO boozer_import.owner_binding(owner_id,environment) VALUES ('$from','prod');"
+  Sql $dev "INSERT INTO boozer_import.owner_binding(owner_id,environment) VALUES ('$to','dev'); INSERT INTO public.items(user_id,name,category) VALUES ('$to','target sentinel','Test');"
   Sql $dev "INSERT INTO auth.users VALUES ('33333333-3333-4333-8333-333333333333'); DELETE FROM public.profiles WHERE id='33333333-3333-4333-8333-333333333333';"
   $seed=@'
 DO $fixture$
@@ -62,7 +78,7 @@ END $fixture$;
 '@
   Sql $prod $seed
   & $backupScript @source
-  $snapshot=(Get-ChildItem -LiteralPath $root -Directory | Select-Object -First 1).FullName
+  $snapshot=(Get-ChildItem -LiteralPath $source.OutputRoot -Directory | Select-Object -First 1).FullName
   & $restoreScript @target -BackupPath $snapshot -DryRun
   Sql $dev $sentinel
   $bad=Join-Path $root 'bad'
@@ -101,7 +117,7 @@ SELECT boozer_import.prepare_import('dev','{"lines":[{"store_name":"Another Stor
   if ($draftState -ne $afterState -or -not $afterState) { throw 'Same-environment open draft lost' }
   SqlFile $dev (Join-Path $repo 'supabase/tests/chatgpt_import.sql')
   SqlFile $dev (Join-Path $repo 'supabase/tests/maximum_enrichment.sql')
-  Write-Host 'PASS: backup, checksum, dry run, rollback, remap, history, links, same-env draft and import regressions'
+  Write-Host 'PASS: pre-import and current backup, checksum, dry run, rollback, remap, history, links, same-env draft and import regressions'
 } finally {
   Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
 }

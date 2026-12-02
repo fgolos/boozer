@@ -5,9 +5,19 @@ function Get-BoozerConnectionIdentity {
   if (-not $DbHost) {
     $uri = [Uri]$ConnectionString
     if ($uri.Scheme -notin @('postgres', 'postgresql') -or -not $uri.Host) { throw 'Expected a PostgreSQL connection URI.' }
+    # libpq URI query options such as host, hostaddr, user or dbname can
+    # override the authority/path. Reject them before trusting the identity.
+    $seen = @{}
+    foreach ($pair in ($uri.Query.TrimStart('?') -split '&')) {
+      if (-not $pair) { continue }
+      $key = [Uri]::UnescapeDataString(($pair -split '=',2)[0])
+      if ($key -notin @('sslmode','connect_timeout','application_name') -or $seen.ContainsKey($key)) { throw 'Unsupported or repeated connection URI option.' }
+      $seen[$key] = $true
+    }
+    if ($uri.Fragment) { throw 'Connection URI must not include a fragment.' }
     $DbHost = $uri.Host
     $DbUser = [Uri]::UnescapeDataString(($uri.UserInfo -split ':', 2)[0])
-    $DbName = $uri.AbsolutePath.TrimStart('/')
+    $DbName = [Uri]::UnescapeDataString($uri.AbsolutePath.TrimStart('/'))
   }
   $ref = $null
   if ($DbHost -match '^db\.([a-z0-9]+)\.supabase\.co$' -and $DbUser -eq 'postgres') {
