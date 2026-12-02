@@ -221,6 +221,33 @@ if ($Mode -eq 'data-only' -and -not $customDumpPath -and -not $dataSqlPath) {
   throw "Data-only mode requires public.full.dump or public.data.sql."
 }
 
+
+# The legacy restore does not remap or restore private import state safely.
+# Fail closed before any destructive operation if source OR target contains it.
+if ($customDumpPath -and -not $DryRun) {
+  $archiveToc = & pg_restore -l $customDumpPath
+  if ($LASTEXITCODE -ne 0) { throw "Cannot inspect backup archive." }
+  if ($archiveToc -match '\bboozer_import\b') {
+    throw "Backup includes boozer_import. Use the import-aware recovery procedure in docs/SUPABASE_BACKUP_RUNBOOK.md; legacy restore is blocked."
+  }
+}
+foreach ($sqlCandidate in @($schemaSqlPath, $dataSqlPath)) {
+  if ($sqlCandidate -and (Select-String -LiteralPath $sqlCandidate -Pattern '\bboozer_import\b' -Quiet)) {
+    throw "SQL backup includes boozer_import. Legacy restore is blocked."
+  }
+}
+$importGuardSql = @'
+DO $
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'boozer_import') THEN
+    RAISE EXCEPTION 'Target has boozer_import. Legacy restore is blocked.';
+  END IF;
+END
+$;
+'@
+$guardArgs = $connectionArgs + @("--set", "ON_ERROR_STOP=1", "--command", $importGuardSql)
+Invoke-Checked -Program "psql" -Arguments $guardArgs -Password $TargetPassword -SslMode $TargetSslMode
+
 if (-not $Force -and -not $DryRun) {
   $confirm = Read-Host "Type RESTORE to continue"
   if ($confirm -ne 'RESTORE') {

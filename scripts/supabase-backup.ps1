@@ -178,7 +178,7 @@ $meta = [ordered]@{
   created_at_utc = (Get-Date).ToUniversalTime().ToString("o")
   label = $Label
   output_directory = $backupDir
-  schema_scope = "public"
+  schema_scope = "public + boozer_import (when present)"
   includes_portable_sql = (-not $SkipPortableSql)
   tool_versions = [ordered]@{
     pg_dump = (& pg_dump --version)
@@ -192,6 +192,7 @@ Invoke-PgDump `
   -ConnectionArgs $connectionArgs `
   -AdditionalArgs @(
     "--schema=public",
+    "--schema=boozer_import",
     "--format=custom",
     "--no-owner",
     "--no-privileges",
@@ -205,6 +206,7 @@ Invoke-PgDump `
   -ConnectionArgs $connectionArgs `
   -AdditionalArgs @(
     "--schema=public",
+    "--schema=boozer_import",
     "--schema-only",
     "--no-owner",
     "--no-privileges",
@@ -219,6 +221,7 @@ if (-not $SkipPortableSql) {
     -ConnectionArgs $connectionArgs `
     -AdditionalArgs @(
       "--schema=public",
+    "--schema=boozer_import",
       "--data-only",
       "--no-owner",
       "--no-privileges",

@@ -118,3 +118,11 @@ $env:SUPABASE_TARGET_AUTH_USER_ID = "<your-dev-auth-uuid>"
 | Connection refused / timeout | Check you're using the Session Pooler host, not the direct host |
 | `Target auth.users id % does not exist` | Log in to DEV at least once before restoring so your DEV UUID exists in `auth.users` |
 | FK violation on restore | Combined mode handles `profiles_id_fkey` automatically; simple restore may fail cross-env if FK references missing `auth.users` rows |
+
+## ChatGPT import schema (Issue #12)
+
+Backups made after this change include both `public` and `boozer_import` (if present) in one custom-format dump. The existing filenames are unchanged. Check `pg_restore -l` for the private tables, functions, indexes, and data. A pre-import backup legitimately has no such entries.
+
+The old public-only restore workflow is intentionally blocked if the archive or destination has the private schema: its public schema reset/remap would otherwise lose referential integrity or leave stale drafts/bindings. Do not bypass the guard by dropping the private schema. Before enabling production import, rehearse a full import-aware recovery on a disposable DEV target. Use the custom-format archive to restore both schemas together, verify the auth profile exists, preserve/remap owner IDs in public tables and all three private tables consistently, set the verified target environment binding, and reapply the private-schema grants/revokes from the import migration (the archive uses --no-privileges). Verify RLS, function search_path/security mode, exact data counts and cross-reference integrity, then run the DEV import regression test. Do not expose the private schema to Data API roles. Never restore DEV data into production as an import deployment. Keep a verified full backup before any destructive operation.
+
+This rehearsal has not yet been run; the legacy restore guard is a safety stop, not a claim that import-aware restore is automated or validated.

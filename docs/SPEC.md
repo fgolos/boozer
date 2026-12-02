@@ -440,6 +440,10 @@ Metadata and titles:
 - [ ] Route titles map correctly to page intent.
 - [ ] Root title template applies on all routes.
 
+## 16. ChatGPT purchase import (Issue #12)
+
+ChatGPT Plus handles multimodal extraction, web enrichment and conversational review; the existing Supabase connector invokes an admin-only private `boozer_import` schema. The existing PWA UI and public domain tables are unchanged. Persistent drafts, explicit revision/hash approval, atomic commit, exact replay receipts, confirmed aliases and optional selected wishlist removal are provided by the migration. See [ChatGPT import](CHATGPT_IMPORT.md) for deployment, security boundary, exact plugin contract and DEV UAT. This is DEV-only pending owner acceptance and production approval.
+
 ---
 
 If implementation changes again, update this spec in the same PR to keep docs and behavior synchronized.
