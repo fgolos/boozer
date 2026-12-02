@@ -336,8 +336,8 @@ describe('ItemForm', () => {
 
     const manufacturer = screen.getByLabelText('Manufacturer URL')
     const diffords = screen.getByLabelText("Difford's Guide URL")
-    const makerLink = screen.getByRole('link', { name: 'example.com', exact: true })
-    const diffordsLink = screen.getByRole('link', { name: 'diffordsguide.com', exact: true })
+    const makerLink = screen.getByRole('link', { name: 'example.com' })
+    const diffordsLink = screen.getByRole('link', { name: 'diffordsguide.com' })
     expect(makerLink.parentElement).toBe(manufacturer.parentElement)
     expect(diffordsLink.parentElement).toBe(diffords.parentElement)
     expect(makerLink.classList.contains('ml-auto')).toBe(true)
@@ -352,13 +352,13 @@ describe('ItemForm', () => {
     expect(diffordsLink.getAttribute('rel')).toBe('noopener noreferrer')
 
     await user.clear(manufacturer)
-    expect(screen.queryByRole('link', { name: 'example.com', exact: true })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'example.com' })).toBeNull()
     await user.type(manufacturer, 'https://new.example/product')
-    expect(screen.getByRole('link', { name: 'new.example', exact: true }).getAttribute('href')).toBe('https://new.example/product')
+    expect(screen.getByRole('link', { name: 'new.example' }).getAttribute('href')).toBe('https://new.example/product')
 
     await user.clear(diffords)
     await user.type(diffords, 'not-a-url')
-    expect(screen.queryByRole('link', { name: 'diffordsguide.com', exact: true })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'diffordsguide.com' })).toBeNull()
   })
 
   describe('Initial values', () => {
