@@ -1,0 +1,61 @@
+name: Boozer regression
+on:
+  push:
+    branches: [main, 'feature/**']
+permissions:
+  contents: read
+jobs:
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci
+      - name: Production dependency audit
+        run: |
+          npm audit --omit=dev --json > /tmp/boozer-audit.json || true
+          node -e 'const a=require("/tmp/boozer-audit.json"); if(a.error) {console.error(a.error);process.exit(1)} console.log(JSON.stringify({summary:a.metadata?.vulnerabilities,packages:Object.entries(a.vulnerabilities??{}).map(([name,v])=>({name,severity:v.severity,isDirect:v.isDirect,range:v.range,fixAvailable:v.fixAvailable,via:v.via.map(x=>typeof x==="string"?x:{title:x.title,url:x.url,range:x.range})}))},null,2))'
+          npm audit --omit=dev --audit-level=high
+      - run: npm test
+      - run: npm run lint
+        if: always()
+      - run: npx --no-install tsc --noEmit
+        if: always()
+      - run: npm run build
+        if: always()
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://fixture.example
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: fixture-only
+  recovery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: fixture-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: PostgreSQL client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql-client-16
+          echo /usr/lib/postgresql/16/bin >> "$GITHUB_PATH"
+      - name: Disposable backup and restore rehearsal
+        shell: pwsh
+        run: ./scripts/test-backup-restore.ps1
+

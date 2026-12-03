@@ -119,6 +119,23 @@ describe('PurchaseForm', () => {
     mocks.createPurchase.mockResolvedValue({ success: true, data: { id: 'p-1' } })
   })
 
+  it('shows the purchase URL and inline map link without fixed padding', async () => {
+    const user = userEvent.setup()
+    render(<PurchaseForm mode="create" />)
+    const url = screen.getByPlaceholderText('https://example.com')
+    await user.type(url, 'https://www.example.com/long/product')
+    const link = screen.getByRole('link', { name: 'example.com' })
+    expect(link.parentElement).toBe(url.parentElement)
+    expect(link.getAttribute('href')).toBe('https://www.example.com/long/product')
+    expect(url.classList.contains('truncate')).toBe(true)
+    await user.type(screen.getByTestId('store-input'), 'My Store')
+    const coordinates = screen.getByPlaceholderText('e.g. 48.8566,2.3522')
+    await user.type(coordinates, '54.7,25.3')
+    const map = screen.getByRole('link', { name: 'Map' })
+    expect(map.parentElement).toBe(coordinates.parentElement)
+    expect(map.getAttribute('href')).toBe('https://www.google.com/maps?q=54.7,25.3')
+  })
+
   it('requires an item value before submit', async () => {
     const user = userEvent.setup()
 

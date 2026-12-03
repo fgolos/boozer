@@ -38,6 +38,8 @@ export default function ItemDetailHeader({ item: initialItem, returnTo = null }:
         initialValues={{
           name: item.name,
           category: item.category,
+          manufacturer_url: item.manufacturer_url,
+          diffords_url: item.diffords_url,
         }}
         submitLabel="Save changes"
         submittingLabel="Saving…"
@@ -45,6 +47,8 @@ export default function ItemDetailHeader({ item: initialItem, returnTo = null }:
           const result = await updateItem(item.id, {
             name: values.name,
             category: values.category,
+            manufacturer_url: values.manufacturer_url,
+            diffords_url: values.diffords_url,
           })
           if (result.success) {
             setItem(result.data)

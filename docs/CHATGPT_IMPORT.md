@@ -1,0 +1,43 @@
+# Boozer ChatGPT import
+
+Implemented in Issue #12 / PR #13. ChatGPT is the multimodal UI/AI; existing Supabase connector calls PostgreSQL; Boozer PWA remains the system of record. No Azure service or separate MCP server. Item forms expose the new links.
+
+## Production release — 2026-12-03
+
+Both reviewed migration files were applied to `boozer` (project ref `buvcwmdnvolbfvaypqti`). Supabase recorded `chatgpt_import` as 20261203074341 and `maximum_enrichment` as 20261203074350; the DEV history retains the original repository migration filenames. Do not replay already applied migrations merely because recorded versions differ between projects. Production single-owner binding was verified against the sole Auth-linked profile and all existing domain ownership. Original 421 purchases, 269 Items, 65 Stores and 7 wishlist entries, EUR 7169.04 total, are unchanged; original five-table data SHA-256 before/after migrations is `a5c8aa1f0e95522d4fbc526146597a6b4e2b01afb4bc410fea4c2d2c0317438c` (excludes the two newly added nullable Item columns). No DEV data, drafts, aliases or approval transferred. Owner-approved Production release only; no purchases imported as part of release. Boozer Protocol 0.2.0 source is Production-only. DEV remains for separately authorized maintenance and tests.
+
+## Deploy safely
+
+Apply `supabase/migrations/20261202191424_chatgpt_import.sql` once to the intended project. DEV application was recorded by Supabase as version 20261202191424. The baseline DEV schema already exists (older baseline migration history was empty; do not blindly replay old migrations). The migration creates a private schema only. No public domain data/schema change. Explicitly verify the intended project and single actual profile against auth.users and existing domain ownership before binding. For DEV only, using the admin connector:
+
+```sql
+insert into boozer_import.owner_binding(singleton,owner_id,environment)
+select true,p.id,'dev' from public.profiles p join auth.users u on u.id=p.id
+where (select count(*) from public.profiles)=1
+and not exists (select 1 from public.purchases x where x.user_id<>p.id)
+and not exists (select 1 from public.items x where x.user_id<>p.id)
+and not exists (select 1 from public.stores x where x.user_id<>p.id)
+and not exists (select 1 from public.wishlist_entries x where x.user_id<>p.id)
+returning environment;
+```
+Require exactly one returned binding; if already bound verify, do not overwrite. DEV ref frkiqzufgtcmruycajkp. Production deployment, owner binding ('prod') and production plugin switch were explicitly authorized for PR #13. For any future release obtain explicit authorization and verify the actual target separately. Never transfer DEV binding or test data to production. Use a separately verified production profile and actual project.
+
+## Contract
+
+Canonical plugin source and SQL signatures/examples: [Boozer Protocol](../plugins/boozer-protocol/skills/boozer-protocol/SKILL.md). Package directory `plugins/boozer-protocol` as one plugin archive; private instructions-only plugin relies on the already connected Supabase app. App dependency ID was not independently exposed by discovery; no fabricated binding, no new server. Verify it works with the installed connector in an ordinary chat. No secrets in package.
+
+All functions SECURITY INVOKER, fixed pg_catalog search_path, private schema privileges revoked from public/anon/authenticated/service_role; import requires postgres. All three tables have RLS enabled with deliberately no end-user policies. The connector itself retains full administrative SQL capabilities. The protocol cannot technically constrain it. Bound owner rejects unexpected multiple profiles. Read context is owner-scoped; commit checks references, matches and wishlist again under write-conflicting locks, validates draft revision/hash, and uses one transaction with a stored receipt for exact idempotent retry. Confirming in chat is procedural; a hash is not a cryptographic proof of a user's approval. Draft expiry is 30 days, extended on revisions; expired drafts cannot be used and can be discarded. Receipt keys prevent duplicate documents; same-day store/item candidates require explicit review for genuinely separate purchases. No automatic deletion or cleanup of original attachments in ChatGPT; Boozer never stores those originals. Purchase totals exclude explicitly noted separate adjustments.
+
+## Tests / UAT
+
+DEV-only `supabase/tests/chatgpt_import.sql` uses rollback-only synthetic fixtures, including an actual foreign-owner fixture from an unused DEV auth identity. A successful DO completion means all assertions passed. Requires single bound profile plus second DEV auth identity. Includes a transient trigger injecting a failure on the second purchase, then verifies complete rollback. Run only on an isolated DEV, not production or concurrently with other tests. Verify counts after execution and inspect Supabase security advisors. Existing private-schema RLS-without-policy INFO is intentional; other public/auth warnings are pre-existing, not changed by this migration.
+
+Owner-facing UAT: in normal ChatGPT select private Boozer Protocol with Supabase connected; upload Baltic XL receipt (5 prices 31.99,29.99,21.99,15.99,14.49; EUR 114.45) and inspect/revise proposal. Confirm missing Chinola volume and category choices; wishlist removals opt-in. Save, resume, approve exact revision once in DEV; verify records and idempotent retry. Original receipt not stored in repo/database. Check DEV PWA if configured. No production data changes until explicit approval.
+
+## Backups
+
+New backup archives use one custom-format snapshot of both schemas, verified by a full archive read and SHA-256 manifest. The supported restore is transactional data recovery into a matching pre-provisioned schema; it preserves Auth, platform objects, RLS and grants. See SUPABASE_BACKUP_RUNBOOK.md. The disposable CI restore rehearsal and hosted DEV-to-DEV recovery passed; the owner supplied verified fresh pre-release PROD backup logs on 2026-12-03. After schema releases create a new matching-schema backup. Full project recovery also requires Auth, storage and platform recovery. Never copy DEV data into PROD.
+
+## Maximum Enrichment (contract version 2)
+
+Migration 20261202204751_maximum_enrichment.sql adds nullable Item manufacturer_url and diffords_url. get_import_context exposes these fields and history.product_url. For new Items, supply optional manufacturer_url and diffords_url on the purchase line; identical new Items must use consistent metadata across lines. For existing Items use top-level item_enrichments: [{item_id,manufacturer_url?,diffords_url?}]. For missing purchase links use purchase_enrichments: [{purchase_id,product_url}]. An enrichment-only draft uses lines: [] and one or both enrichment arrays, with no receipt/wishlist fields. All links are fill-only; ownership, stale preview and exact approval are checked; existing non-null URLs require separately authorized manual correction. commit_import returns enriched_items/enriched_purchases and normal purchase counts. SQL validates URL syntax and Difford product-card domain/path; actual merchant/manufacturer identity is verified by the protocol and owner, not inferred from arbitrary URLs in SQL (stores have no verified domain field). Old open drafts need revision before approval; committed receipts remain replayable. Original receipt and existing domain records are preserved. Other retailers are research evidence, never product_url or Item link values. No autonomous backfill without owner approval.

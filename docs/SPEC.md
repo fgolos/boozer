@@ -440,6 +440,15 @@ Metadata and titles:
 - [ ] Route titles map correctly to page intent.
 - [ ] Root title template applies on all routes.
 
+## 16. ChatGPT purchase import (Issue #12)
+
+ChatGPT Plus handles multimodal extraction, web enrichment and conversational review; the existing Supabase connector invokes an admin-only private `boozer_import` schema. The PWA has optional manufacturer and Difford URL fields on Items; existing purchase data remains unchanged by the migration. Persistent drafts, explicit revision/hash approval, atomic commit, exact replay receipts, confirmed aliases and optional selected wishlist removal are provided by the migration. See [ChatGPT import](CHATGPT_IMPORT.md) for deployment, security boundary, exact plugin contract and DEV UAT. Production release was explicitly authorized on 2026-12-03 after DEV UAT, regression, verified backup and hosted restore. The normal protocol is Production-only; synthetic tests stay in DEV.
+
 ---
 
 If implementation changes again, update this spec in the same PR to keep docs and behavior synchronized.
+
+
+### Maximum Enrichment (PR #13)
+
+Items have optional manufacturer_url and diffords_url for direct official product and Difford's Guide product cards. Purchases.product_url is the direct exact product/volume page of the actual seller only; other retailers may be research evidence, never saved as links. Item forms edit/open the two optional links. Imports search all missing fields and propose fill-only enrichment of existing Items in the same approved draft, or standalone enrichment of existing Items and purchases without creating duplicate purchases. Existing non-null URLs are never automatically overwritten. See CHATGPT_IMPORT.md.

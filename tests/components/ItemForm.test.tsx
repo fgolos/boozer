@@ -58,6 +58,8 @@ describe('ItemForm', () => {
     user_id: 'user-1',
     name: 'Test Item',
     category: 'Test Category',
+    manufacturer_url: null,
+    diffords_url: null,
     created_at: '2026-01-01T00:00:00Z',
     updated_at: '2026-01-01T00:00:00Z',
   }
@@ -216,6 +218,8 @@ describe('ItemForm', () => {
         expect(mockOnSubmit).toHaveBeenCalledWith({
           name: 'Jameson',
           category: 'Whiskey',
+          manufacturer_url: null,
+          diffords_url: null,
         })
       })
 
@@ -254,6 +258,8 @@ describe('ItemForm', () => {
         expect(mockOnSubmit).toHaveBeenCalledWith({
           name: 'Jameson',
           category: 'Whiskey',
+          manufacturer_url: null,
+          diffords_url: null,
         })
       })
     })
@@ -297,6 +303,62 @@ describe('ItemForm', () => {
       // Should not call onSuccess
       expect(mockOnSuccess).not.toHaveBeenCalled()
     })
+  })
+
+  it('submits direct item links and rejects other Difford pages', async () => {
+    const user = userEvent.setup()
+    mockOnSubmit.mockClear()
+    render(<ItemForm initialValues={{ name: 'Jameson', category: 'Whiskey' }}
+      submitLabel="Save" submittingLabel="Saving" onSubmit={mockOnSubmit} />)
+    const manufacturer = screen.getByLabelText('Manufacturer URL')
+    const diffords = screen.getByLabelText("Difford's Guide URL")
+    await user.type(manufacturer, 'https://example.com/products/jameson')
+    await user.type(diffords, 'https://example.com/product')
+    await user.click(screen.getByTestId('submit-button'))
+    expect(mockOnSubmit).not.toHaveBeenCalled()
+    await user.clear(diffords)
+    await user.type(diffords, 'https://www.diffordsguide.com/beer-wine-spirits/123/example')
+    await user.click(screen.getByTestId('submit-button'))
+    await waitFor(() => expect(mockOnSubmit).toHaveBeenCalledWith({
+      name: 'Jameson', category: 'Whiskey',
+      manufacturer_url: 'https://example.com/products/jameson',
+      diffords_url: 'https://www.diffordsguide.com/beer-wine-spirits/123/example',
+    }))
+  })
+
+  it('renders the current URL domain inside each input and updates links as URLs change', async () => {
+    const user = userEvent.setup()
+    render(<ItemForm initialValues={{
+      name: 'Jameson', category: 'Whiskey',
+      manufacturer_url: 'https://www.example.com/products/jameson',
+      diffords_url: 'https://www.diffordsguide.com/beer-wine-spirits/123/example',
+    }} submitLabel="Save" submittingLabel="Saving" onSubmit={mockOnSubmit} />)
+
+    const manufacturer = screen.getByLabelText('Manufacturer URL')
+    const diffords = screen.getByLabelText("Difford's Guide URL")
+    const makerLink = screen.getByRole('link', { name: 'example.com' })
+    const diffordsLink = screen.getByRole('link', { name: 'diffordsguide.com' })
+    expect(makerLink.parentElement).toBe(manufacturer.parentElement)
+    expect(diffordsLink.parentElement).toBe(diffords.parentElement)
+    expect(makerLink.classList.contains('ml-auto')).toBe(true)
+    expect(makerLink.classList.contains('shrink-0')).toBe(true)
+    expect(manufacturer.classList.contains('min-w-0')).toBe(true)
+    expect(manufacturer.classList.contains('truncate')).toBe(true)
+    expect(manufacturer.classList.contains('focus:text-clip')).toBe(true)
+    expect((manufacturer as HTMLInputElement).value).toBe('https://www.example.com/products/jameson')
+    expect((diffords as HTMLInputElement).value).toBe('https://www.diffordsguide.com/beer-wine-spirits/123/example')
+    expect(makerLink.getAttribute('href')).toBe('https://www.example.com/products/jameson')
+    expect(diffordsLink.getAttribute('target')).toBe('_blank')
+    expect(diffordsLink.getAttribute('rel')).toBe('noopener noreferrer')
+
+    await user.clear(manufacturer)
+    expect(screen.queryByRole('link', { name: 'example.com' })).toBeNull()
+    await user.type(manufacturer, 'https://new.example/product')
+    expect(screen.getByRole('link', { name: 'new.example' }).getAttribute('href')).toBe('https://new.example/product')
+
+    await user.clear(diffords)
+    await user.type(diffords, 'not-a-url')
+    expect(screen.queryByRole('link', { name: 'diffordsguide.com' })).toBeNull()
   })
 
   describe('Initial values', () => {

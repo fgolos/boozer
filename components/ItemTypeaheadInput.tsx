@@ -58,7 +58,6 @@ export default function ItemTypeaheadInput({
       value={value}
       onChange={onChange}
       placeholder={placeholder}
-      inputClassName="pr-24"
       options={options}
       getOptionKey={(s) => s.item.id}
       renderOption={(s) => (

@@ -9,10 +9,12 @@ param(
   [string]$SourceSslMode = $(if ($env:SUPABASE_SOURCE_DB_SSLMODE) { $env:SUPABASE_SOURCE_DB_SSLMODE } else { 'require' }),
   [string]$OutputRoot = "backups",
   [string]$Label = "prod",
-  [switch]$SkipPortableSql
+  [switch]$SkipPortableSql,
+  [switch]$AllowLocalTest
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'supabase-backup-common.ps1')
 
 # Auto-load config file if it exists (before consuming env vars)
 $configPath = Join-Path $PSScriptRoot '.backup-config.ps1'
@@ -23,14 +25,21 @@ if (Test-Path -LiteralPath $configPath) {
   . $configPath
 }
 
-# Apply env vars to any params that were not passed explicitly
-if (-not $SourceHost)     { $SourceHost     = $env:SUPABASE_SOURCE_DB_HOST }
-if (-not $SourceUser)     { $SourceUser     = $env:SUPABASE_SOURCE_DB_USER }
-if (-not $SourcePassword) { $SourcePassword = $env:SUPABASE_SOURCE_DB_PASSWORD }
+# Explicit URI must not fall back to a configured source host.
+if ($PSBoundParameters.ContainsKey('SourceConnectionString') -and $SourceConnectionString) {
+  if ($PSBoundParameters.ContainsKey('SourceHost') -and $SourceHost) { throw 'Choose explicit URI or structured host, not both.' }
+  $SourceHost = $null
+  $SourceUser = $null
+  $SourcePassword = $null
+} else {
+  if (-not $SourceHost) { $SourceHost = $env:SUPABASE_SOURCE_DB_HOST }
+  if (-not $SourceUser) { $SourceUser = $env:SUPABASE_SOURCE_DB_USER }
+  if (-not $SourcePassword) { $SourcePassword = $env:SUPABASE_SOURCE_DB_PASSWORD }
+}
 if (-not $SourceConnectionString) { $SourceConnectionString = $env:SUPABASE_SOURCE_DB_URL }
-if ($SourcePort -eq 0 -and $env:SUPABASE_SOURCE_DB_PORT) { $SourcePort = [int]$env:SUPABASE_SOURCE_DB_PORT }
-if (-not $SourceDatabase -and $env:SUPABASE_SOURCE_DB_NAME) { $SourceDatabase = $env:SUPABASE_SOURCE_DB_NAME }
-if (-not $SourceSslMode -and $env:SUPABASE_SOURCE_DB_SSLMODE) { $SourceSslMode = $env:SUPABASE_SOURCE_DB_SSLMODE }
+if (-not $PSBoundParameters.ContainsKey('SourcePort') -and $env:SUPABASE_SOURCE_DB_PORT) { $SourcePort = [int]$env:SUPABASE_SOURCE_DB_PORT }
+if (-not $PSBoundParameters.ContainsKey('SourceDatabase') -and $env:SUPABASE_SOURCE_DB_NAME) { $SourceDatabase = $env:SUPABASE_SOURCE_DB_NAME }
+if (-not $PSBoundParameters.ContainsKey('SourceSslMode') -and $env:SUPABASE_SOURCE_DB_SSLMODE) { $SourceSslMode = $env:SUPABASE_SOURCE_DB_SSLMODE }
 
 function Require-Command {
   param([Parameter(Mandatory = $true)][string]$Name)
@@ -163,78 +172,45 @@ $connectionArgs = if ($useStructuredConnection) {
   @("--dbname=$SourceConnectionString")
 }
 
+$identity = Get-BoozerConnectionIdentity -DbHost $SourceHost -DbUser $SourceUser -DbName $SourceDatabase -ConnectionString $SourceConnectionString -AllowLocalTest:$AllowLocalTest
+Require-Command -Name 'pg_restore'
 $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
-$backupDirName = "$Label-$timestamp"
-$backupDir = Join-Path $OutputRoot $backupDirName
+$backupDir = Join-Path $OutputRoot "$Label-$timestamp-$([guid]::NewGuid().ToString('N').Substring(0,8))"
+New-Item -Path $backupDir -ItemType Directory | Out-Null
+$customDumpPath = Join-Path $backupDir 'public.full.dump'
+$metaPath = Join-Path $backupDir 'meta.json'
 
-New-Item -Path $backupDir -ItemType Directory -Force | Out-Null
-
-$customDumpPath = Join-Path $backupDir "public.full.dump"
-$schemaSqlPath = Join-Path $backupDir "public.schema.sql"
-$dataSqlPath = Join-Path $backupDir "public.data.sql"
-$metaPath = Join-Path $backupDir "meta.json"
-
-$meta = [ordered]@{
-  created_at_utc = (Get-Date).ToUniversalTime().ToString("o")
-  label = $Label
-  output_directory = $backupDir
-  schema_scope = "public"
-  includes_portable_sql = (-not $SkipPortableSql)
-  tool_versions = [ordered]@{
-    pg_dump = (& pg_dump --version)
+# The archive is the single snapshot. SQL references are derived from it, not
+# from additional live dumps that could observe different database states.
+Invoke-PgDump -ConnectionArgs $connectionArgs -AdditionalArgs @(
+  '--schema=public','--schema=boozer_import','--format=custom','--no-owner','--no-privileges',"--file=$customDumpPath"
+) -Password $SourcePassword -SslMode $SourceSslMode
+$archive = Get-BoozerArchiveDataList -Archive $customDumpPath
+# Read all archive blocks, not merely its table of contents.
+$verifyFile = Join-Path $backupDir 'verify.tmp.sql'
+try {
+  Invoke-BoozerNative -Program 'pg_restore' -Arguments @('--no-owner','--no-privileges',"--file=$verifyFile",$customDumpPath)
+} finally { if (Test-Path -LiteralPath $verifyFile) { Remove-Item -LiteralPath $verifyFile -Force } }
+$artifacts = @('public.full.dump')
+if (-not $SkipPortableSql) {
+  foreach ($part in @('schema','data')) {
+    $file = "public.$part.sql"
+    $path = Join-Path $backupDir $file
+    Invoke-BoozerNative -Program 'pg_restore' -Arguments @("--$part-only",'--no-owner','--no-privileges',"--file=$path",$customDumpPath)
+    $artifacts += $file
   }
 }
-
-$meta | ConvertTo-Json -Depth 4 | Set-Content -Path $metaPath -Encoding UTF8
-
-Write-Host "Creating custom-format backup: $customDumpPath"
-Invoke-PgDump `
-  -ConnectionArgs $connectionArgs `
-  -AdditionalArgs @(
-    "--schema=public",
-    "--format=custom",
-    "--no-owner",
-    "--no-privileges",
-    "--file=$customDumpPath"
-  ) `
-  -Password $SourcePassword `
-  -SslMode $SourceSslMode
-
-Write-Host "Creating schema-only SQL backup: $schemaSqlPath"
-Invoke-PgDump `
-  -ConnectionArgs $connectionArgs `
-  -AdditionalArgs @(
-    "--schema=public",
-    "--schema-only",
-    "--no-owner",
-    "--no-privileges",
-    "--file=$schemaSqlPath"
-  ) `
-  -Password $SourcePassword `
-  -SslMode $SourceSslMode
-
-if (-not $SkipPortableSql) {
-  Write-Host "Creating data-only SQL backup: $dataSqlPath"
-  Invoke-PgDump `
-    -ConnectionArgs $connectionArgs `
-    -AdditionalArgs @(
-      "--schema=public",
-      "--data-only",
-      "--no-owner",
-      "--no-privileges",
-      "--file=$dataSqlPath"
-    ) `
-    -Password $SourcePassword `
-    -SslMode $SourceSslMode
+$hashes = [ordered]@{}
+foreach ($file in $artifacts) { $hashes[$file] = (Get-FileHash -LiteralPath (Join-Path $backupDir $file) -Algorithm SHA256).Hash.ToLowerInvariant() }
+$meta = [ordered]@{
+  format_version = 2
+  created_at_utc = (Get-Date).ToUniversalTime().ToString('o')
+  source_environment = $identity.environment
+  source_project_ref = $identity.project_ref
+  includes_import = $archive.has_import
+  artifacts_sha256 = $hashes
+  pg_dump_version = (& pg_dump --version)
+  complete = $true
 }
-
-Write-Host ""
-Write-Host "Backup complete."
-Write-Host "Directory: $backupDir"
-Write-Host "Artifacts:"
-Write-Host "  - public.full.dump (recommended for restores)"
-Write-Host "  - public.schema.sql"
-if (-not $SkipPortableSql) {
-  Write-Host "  - public.data.sql"
-}
-Write-Host "  - meta.json"
+$meta | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $metaPath -Encoding UTF8
+Write-Host "Verified backup complete: $backupDir"

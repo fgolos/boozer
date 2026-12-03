@@ -13,6 +13,8 @@ export type Item = {
   user_id: string
   name: string
   category: string
+  manufacturer_url: string | null
+  diffords_url: string | null
   created_at: string
   updated_at: string
 }

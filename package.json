@@ -18,7 +18,7 @@
     "@internationalized/number": "^3.6.6",
     "@supabase/ssr": "^0.10.2",
     "@supabase/supabase-js": "^2.104.0",
-    "next": "^16.2.4",
+    "next": "^16.5.0",
     "react": "^19.2.5",
     "react-dom": "^19.2.5"
   },
@@ -33,9 +33,9 @@
     "autoprefixer": "^10.5.0",
     "csv-parse": "^6.2.1",
     "eslint": "^9.39.4",
-    "eslint-config-next": "^16.2.4",
+    "eslint-config-next": "^16.5.0",
     "jsdom": "^29.1.1",
-    "postcss": "^8.5.10",
+    "postcss": "^8.5.23",
     "tailwindcss": "^4.2.4",
     "typescript": "^6.0.3",
     "vitest": "^4.1.5"

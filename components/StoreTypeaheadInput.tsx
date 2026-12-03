@@ -196,7 +196,6 @@ export default function StoreTypeaheadInput({
         }
       }}
       placeholder={placeholder}
-      inputClassName="pr-24"
       options={visibleResults}
       getOptionKey={({ store }) => store.id}
       renderOption={({ store, distance }) => (
