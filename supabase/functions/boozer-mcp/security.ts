@@ -1,22 +1,20 @@
-// The first implementation is deliberately DEV-only. A production release requires a reviewed change.
 export const DEV_URL = "https://frkiqzufgtcmruycajkp.supabase.co";
-export const ISSUER = DEV_URL + "/auth/v1";
-export const RESOURCE = DEV_URL + "/functions/v1/boozer-mcp";
-export const METADATA = RESOURCE + "/.well-known/oauth-protected-resource";
+export const PROD_URL = "https://buvcwmdnvolbfvaypqti.supabase.co";
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const HASH = /^[a-f0-9]{64}$/;
+export type Environment = "dev" | "prod";
+export interface Target { environment: Environment; url: string; issuer: string; resource: string; metadata: string }
 export interface Binding { clientId: string; ownerId: string }
-export function getBinding(env: (key: string) => string | undefined): Binding | null {
-  const clientId = env("BOOZER_MCP_CLIENT_ID") ?? "";
-  const ownerId = env("BOOZER_MCP_OWNER_ID") ?? "";
-  if (env("BOOZER_MCP_ENABLED") !== "true" || env("SUPABASE_URL") !== DEV_URL ||
-      !UUID.test(clientId) || !UUID.test(ownerId)) return null;
-  return { clientId, ownerId };
+export function resolveTarget(url: string | undefined, prodEnabled: boolean): Target | null {
+  const environment = url === DEV_URL ? "dev" : url === PROD_URL && prodEnabled ? "prod" : null;
+  if (!environment || !url) return null;
+  const resource = url + "/functions/v1/boozer-mcp";
+  return { environment, url, issuer: url + "/auth/v1", resource, metadata: resource + "/.well-known/oauth-protected-resource" };
 }
 // Only pass claims from Supabase auth.getClaims after signature verification.
-export function authorized(claims: Record<string, unknown>, binding: Binding, now = Math.floor(Date.now()/1000)): boolean {
-  return claims.iss === ISSUER &&
-    claims.aud === RESOURCE &&
+export function authorized(claims: Record<string, unknown>, binding: Binding, target: Target, now = Math.floor(Date.now()/1000)): boolean {
+  return claims.iss === target.issuer &&
+    claims.aud === target.resource &&
     claims.sub === binding.ownerId &&
     claims.client_id === binding.clientId &&
     claims.role === "authenticated" &&
@@ -26,17 +24,15 @@ export function authorized(claims: Record<string, unknown>, binding: Binding, no
     typeof claims.exp === "number" && Number.isFinite(claims.exp) && claims.exp > now &&
     (claims.nbf === undefined || (typeof claims.nbf === "number" && Number.isFinite(claims.nbf) && claims.nbf <= now));
 }
-export function allowedOrigin(origin: string | null): boolean {
-  return origin === null || origin === "https://chatgpt.com" || origin === DEV_URL;
+export function allowedOrigin(origin: string | null, target: Target): boolean {
+  return origin === null || origin === "https://chatgpt.com" || origin === target.url;
 }
-export function protectedResource() {
-  return { resource: RESOURCE, authorization_servers: [ISSUER], scopes_supported: ["openid"], bearer_methods_supported: ["header"] };
+export function protectedResource(target: Target) {
+  return { resource: target.resource, authorization_servers: [target.issuer], scopes_supported: ["openid"], bearer_methods_supported: ["header"] };
 }
-
-// Signature, issuer, expiry, audience and claim shape are checked before the
-// database checks the actual owner/client binding and live OAuth session.
-export function validMcpClaims(claims: Record<string, unknown>): boolean {
+// DB independently enforces the registered owner, client and live session.
+export function validMcpClaims(claims: Record<string, unknown>, target: Target): boolean {
   const { sub, client_id } = claims;
   if (typeof sub !== "string" || !UUID.test(sub) || typeof client_id !== "string" || !UUID.test(client_id)) return false;
-  return authorized(claims, { ownerId: sub, clientId: client_id });
+  return authorized(claims, { ownerId: sub, clientId: client_id }, target);
 }
