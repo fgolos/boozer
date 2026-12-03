@@ -132,10 +132,14 @@ declare b boozer_mcp.binding%rowtype; a auth.oauth_authorizations%rowtype; o uui
 begin
   o:=boozer_import.bound_owner('dev');
   if auth.uid() is distinct from o or c->>'role' is distinct from 'authenticated'
-     or c->>'client_id' is not null or c->>'is_anonymous' is distinct from 'false'
+     or c->>'client_id' is not null or c->>'is_anonymous' = 'true'
      or c->>'iss' is distinct from 'https://frkiqzufgtcmruycajkp.supabase.co/auth/v1'
-     or c->>'aud' is distinct from 'authenticated' then
-    raise exception 'MCP consent denied' using errcode='42501';
+     or not coalesce(c->'aud' = '"authenticated"'::jsonb or c->'aud' = '["authenticated"]'::jsonb,false)
+     or not exists(select 1 from auth.sessions s join auth.users u on u.id=s.user_id
+                   where s.id::text=c->>'session_id' and s.user_id=o
+                   and s.oauth_client_id is null and u.is_anonymous is false
+                   and (s.not_after is null or s.not_after>now())) then
+    raise exception 'MCP consent denied: owner session' using errcode='42501';
   end if;
   select * into b from boozer_mcp.binding where singleton and enabled;
   select * into a from auth.oauth_authorizations where authorization_id=p_authorization_id and expires_at>now();
@@ -145,7 +149,7 @@ begin
      or not exists(select 1 from auth.oauth_clients cl where cl.id=b.client_id and cl.deleted_at is null
                    and cl.client_type::text='public' and cl.token_endpoint_auth_method='none')
      or lower(a.code_challenge_method::text) is distinct from 's256'
-  then raise exception 'MCP consent denied' using errcode='42501'; end if;
+  then raise exception 'MCP consent denied: authorization request' using errcode='42501'; end if;
   return jsonb_build_object('client_id',b.client_id,'redirect_uri',b.redirect_uri,'resource',b.resource,'scope',a.scope);
 end $$;
 alter function public.boozer_mcp_consent_check(text) owner to postgres;
