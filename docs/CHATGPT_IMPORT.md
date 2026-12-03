@@ -1,6 +1,6 @@
 # Boozer ChatGPT import
 
-> **Current transport (2026-12-03):** ordinary conversations use the dedicated Boozer Production MCP app; explicitly requested synthetic DEV workflows use Boozer DEV MCP. The former direct-SQL connector workflow below is historical implementation/release evidence, not an authorized conversational transport. The private SQL contract remains behind the fixed MCP gateway. See [plugin release channels](BOOZER_PLUGIN_RELEASE.md) and [MCP deployment](BOOZER_MCP.md).
+> **Current transport (2026-12-03):** ordinary conversations use the dedicated Boozer (Production) app; explicitly requested synthetic DEV workflows use Boozer DEV. The former direct-SQL connector workflow below is historical implementation/release evidence, not an authorized conversational transport. The private SQL contract remains behind the fixed MCP gateway. See [plugin release channels](BOOZER_PLUGIN_RELEASE.md) and [MCP deployment](BOOZER_MCP.md).
 
 Implemented in Issue #12 / PR #13. ChatGPT is the multimodal UI/AI; existing Supabase connector calls PostgreSQL; Boozer PWA remains the system of record. No Azure service or separate MCP server. Item forms expose the new links.
 

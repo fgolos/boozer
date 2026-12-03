@@ -12,8 +12,8 @@ SCHEMA = 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json'
 APP = '.app.json'
 LEGACY = '.codex-plugin/plugin.json'
 ROOT = 'plugin.json'
-CHANNELS = {'prod': ('Boozer Production MCP', 'boozer-protocol'),
-            'dev': ('Boozer DEV MCP', 'boozer-dev-protocol')}
+CHANNELS = {'prod': ('Boozer', 'boozer-protocol'),
+            'dev': ('Boozer DEV', 'boozer-dev-protocol')}
 
 
 def require(condition, message):
@@ -28,22 +28,23 @@ def render(source, channel):
     # Transform explicit environment terms, not shared business rules.
     route = ('If the user requests DEV or a release/maintenance operation, stop this production workflow and use a separately authorized development/maintenance workflow; never reinterpret DEV as PROD.')
     cross = 'Never reuse an approval, draft ID or catalog ID from DEV in Production.'
-    for exact in (route, cross, 'Never use Boozer DEV MCP,', '`boozer`', 'buvcwmdnvolbfvaypqti'):
+    for exact in (route, cross, 'Never use Boozer DEV,', '`boozer`', 'buvcwmdnvolbfvaypqti'):
         require(exact in source, 'Review environment transformation: ' + exact)
     dev = source.replace(route, '__DEV_ROUTE__').replace(cross, '__DEV_CROSS__')
-    dev = dev.replace('Never use Boozer DEV MCP,', '__DEV_DENY__')
+    dev = dev.replace('Never use Boozer DEV,', '__DEV_DENY__')
     dev = dev.replace('name: boozer-protocol\n', 'name: boozer-dev-protocol\n', 1)
-    dev = dev.replace('description: ', 'description: Use ONLY for explicit Boozer DEV requests or deliberate selection of Boozer DEV MCP. Never use for ordinary Boozer requests (those belong to Production). ', 1)
+    dev = dev.replace('description: ', 'description: Use ONLY for explicit Boozer DEV requests or deliberate selection of Boozer DEV. Never use for ordinary Boozer requests (those belong to Production). ', 1)
+    dev = dev.replace('Boozer (Production)', 'Boozer DEV').replace('display name: `Boozer`', 'display name: `Boozer DEV`')
     dev = dev.replace('Production', 'DEV').replace('production project', 'development project')
     # Restore the Production mention in the discovery description.
     dev = dev.replace('those belong to DEV', 'those belong to Production', 1)
     dev = dev.replace('`boozer`', '`boozer-dev`').replace('buvcwmdnvolbfvaypqti', 'frkiqzufgtcmruycajkp')
     dev = dev.replace('"prod"', '"dev"')
-    dev = dev.replace('__DEV_DENY__', 'Never use Boozer Production MCP,')
-    dev = dev.replace('__DEV_ROUTE__', 'Require an explicit DEV request or deliberate selection of Boozer DEV MCP before any call. Ordinary Boozer requests belong to Production and are outside this skill. DEV is for synthetic fixtures, regression and explicitly requested test operations, not real purchase imports. For release/maintenance operations use a separately authorized maintenance workflow; never reinterpret DEV as PROD or silently fall back to Production.')
+    dev = dev.replace('__DEV_DENY__', 'Never use Boozer (Production),')
+    dev = dev.replace('__DEV_ROUTE__', 'Require an explicit DEV request or deliberate selection of Boozer DEV before any call. Ordinary Boozer requests belong to Production and are outside this skill. DEV is for synthetic fixtures, regression and explicitly requested test operations, not real purchase imports. For release/maintenance operations use a separately authorized maintenance workflow; never reinterpret DEV as PROD or silently fall back to Production.')
     dev = dev.replace('__DEV_CROSS__', 'Never reuse an approval, draft ID or catalog ID from Production in DEV. Never transfer DEV data, drafts, IDs or approvals to Production.')
     require('buvcwmdnvolbfvaypqti' not in dev and '"prod"' not in dev, 'DEV routing leak')
-    require('Boozer DEV MCP' in dev and '"dev"' in dev and '__DEV_' not in dev, 'DEV routing incomplete')
+    require('Boozer DEV' in dev and '"dev"' in dev and '__DEV_' not in dev, 'DEV routing incomplete')
     return dev
 
 
@@ -88,7 +89,9 @@ def check(source):
     require(dev.startswith('---\nname: boozer-dev-protocol\n'), 'DEV skill identity mismatch')
     for rule in ('## Maximum Enrichment', '## Store coordinates', '## Full-history Analytics', '## Management', 'explicit human approval', 'Never transfer DEV data', 'Require an explicit DEV request'):
         require(rule in dev, 'Missing DEV rule: ' + rule)
-    require('Never use Boozer DEV MCP,' in prod and 'Never use Boozer Production MCP,' in dev, 'Opposite-channel guard missing')
+    require('Never use Boozer DEV,' in prod and 'Never use Boozer (Production),' in dev, 'Opposite-channel guard missing')
+    require('display name: `Boozer`' in prod and 'display name: `Boozer DEV`' in dev, 'Channel display name mismatch')
+    require(all(old not in text for text in (prod, dev) for old in ('Boozer Production MCP', 'Boozer DEV MCP')), 'Obsolete app name in rendered skill')
     print('Channel rendering checks passed')
 
 
