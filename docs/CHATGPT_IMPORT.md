@@ -1,5 +1,7 @@
 # Boozer ChatGPT import
 
+> **Current transport (2026-12-03):** ordinary conversations use the dedicated Boozer Production MCP app; explicitly requested synthetic DEV workflows use Boozer DEV MCP. The former direct-SQL connector workflow below is historical implementation/release evidence, not an authorized conversational transport. The private SQL contract remains behind the fixed MCP gateway. See [plugin release channels](BOOZER_PLUGIN_RELEASE.md) and [MCP deployment](BOOZER_MCP.md).
+
 Implemented in Issue #12 / PR #13. ChatGPT is the multimodal UI/AI; existing Supabase connector calls PostgreSQL; Boozer PWA remains the system of record. No Azure service or separate MCP server. Item forms expose the new links.
 
 ## Production release — 2026-12-03
@@ -24,7 +26,7 @@ Require exactly one returned binding; if already bound verify, do not overwrite.
 
 ## Contract
 
-Canonical plugin source and SQL signatures/examples: [Boozer Protocol](../plugins/boozer-protocol/skills/boozer-protocol/SKILL.md). Package directory `plugins/boozer-protocol` as one plugin archive; private instructions-only plugin relies on the already connected Supabase app. App dependency ID was not independently exposed by discovery; no fabricated binding, no new server. Verify it works with the installed connector in an ordinary chat. No secrets in package.
+Canonical shared skill: [Boozer Protocol](../plugins/boozer-protocol/skills/boozer-protocol/SKILL.md). It documents the current MCP contract. Build separate App-backed channel update archives with the existing private App manifests as described in [plugin release channels](BOOZER_PLUGIN_RELEASE.md). Direct SQL is not a conversational fallback.
 
 All functions SECURITY INVOKER, fixed pg_catalog search_path, private schema privileges revoked from public/anon/authenticated/service_role; import requires postgres. All three tables have RLS enabled with deliberately no end-user policies. The connector itself retains full administrative SQL capabilities. The protocol cannot technically constrain it. Bound owner rejects unexpected multiple profiles. Read context is owner-scoped; commit checks references, matches and wishlist again under write-conflicting locks, validates draft revision/hash, and uses one transaction with a stored receipt for exact idempotent retry. Confirming in chat is procedural; a hash is not a cryptographic proof of a user's approval. Draft expiry is 30 days, extended on revisions; expired drafts cannot be used and can be discarded. Receipt keys prevent duplicate documents; same-day store/item candidates require explicit review for genuinely separate purchases. No automatic deletion or cleanup of original attachments in ChatGPT; Boozer never stores those originals. Purchase totals exclude explicitly noted separate adjustments.
 

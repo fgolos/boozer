@@ -1,4 +1,6 @@
-# Boozer MCP — Issue #18, DEV verified / Production candidate
+# Boozer MCP — Issue #18, DEV and Production active
+
+> **Current release (2026-12-03):** MCP v0.2.0 / backend contract v4 is deployed in both environments with separate OAuth bindings. Production read, full-history analytics, management draft create/revise/discard and combined plugin UAT passed; live Production commit remains to be verified on a real approved operation. Production plugin 1.1.0 embeds protocol 0.4.0; DEV has its own channel built from the same source. The candidate rollout sections below document the original release gates, not current activation status. See [plugin release channels](BOOZER_PLUGIN_RELEASE.md).
 
 ## Architecture and status
 
