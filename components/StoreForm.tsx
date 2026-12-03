@@ -54,7 +54,9 @@ export default function StoreForm({
   const parseCoordinates = (value: string): { geo_lat: number; geo_lng: number } | null => {
     const trimmed = value.trim()
     if (!trimmed) return null
-    const [latRaw, lngRaw] = trimmed.split(',').map((x) => x.trim())
+    const parts = trimmed.split(',').map((x) => x.trim())
+    if (parts.length !== 2 || parts.some((part) => part === '')) return null
+    const [latRaw, lngRaw] = parts
     const geo_lat = Number(latRaw)
     const geo_lng = Number(lngRaw)
     if (!Number.isFinite(geo_lat) || !Number.isFinite(geo_lng)) return null
