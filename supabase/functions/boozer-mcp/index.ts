@@ -1,7 +1,7 @@
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { createClient } from "@supabase/supabase-js";
 import * as z from "zod/v4";
-import { allowedOrigin, authorized, getBinding, protectedResource, METADATA, UUID, HASH, DEV_URL } from "./security.ts";
+import { allowedOrigin, validMcpClaims, protectedResource, METADATA, UUID, HASH, DEV_URL } from "./security.ts";
 
 const env = (key: string) => Deno.env.get(key);
 const secureHeaders = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
@@ -64,8 +64,7 @@ function makeHandler(client: ReturnType<typeof createClient>) {
 }
 
 export async function handle(request: Request): Promise<Response> {
-  const binding = getBinding(env);
-  if (!binding) return new Response("Boozer MCP DEV is disabled", { status: 503, headers: secureHeaders });
+  if (env("SUPABASE_URL") !== DEV_URL) return new Response("Boozer MCP DEV is disabled", { status: 503, headers: secureHeaders });
   if (!allowedOrigin(request.headers.get("Origin"))) return new Response("Forbidden", { status: 403, headers: secureHeaders });
   const path = new URL(request.url).pathname;
   if (request.method === "GET" && path.endsWith("/.well-known/oauth-protected-resource")) {
@@ -86,7 +85,10 @@ export async function handle(request: Request): Promise<Response> {
     global: { headers: { Authorization: "Bearer " + token } }
   });
   const { data, error } = await client.auth.getClaims(token);
-  if (error || !data?.claims || !authorized(data.claims as unknown as Record<string, unknown>, binding)) return challenge();
+  if (error || !data?.claims || !validMcpClaims(data.claims as unknown as Record<string, unknown>)) return challenge();
+  // The database is the single source of truth for the verified owner/client binding.
+  const access = await client.rpc("boozer_mcp_call", { p_tool: "check_access", p_args: {} });
+  if (access.error || access.data?.authorized !== true) return challenge();
   // Bound memory use, including requests using chunked transfer encoding.
   if (request.method === "POST") {
     const declared = request.headers.get("Content-Length");

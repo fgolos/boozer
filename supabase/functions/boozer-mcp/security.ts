@@ -32,3 +32,11 @@ export function allowedOrigin(origin: string | null): boolean {
 export function protectedResource() {
   return { resource: RESOURCE, authorization_servers: [ISSUER], scopes_supported: ["openid"], bearer_methods_supported: ["header"] };
 }
+
+// Signature, issuer, expiry, audience and claim shape are checked before the
+// database checks the actual owner/client binding and live OAuth session.
+export function validMcpClaims(claims: Record<string, unknown>): boolean {
+  const { sub, client_id } = claims;
+  if (typeof sub !== "string" || !UUID.test(sub) || typeof client_id !== "string" || !UUID.test(client_id)) return false;
+  return authorized(claims, { ownerId: sub, clientId: client_id });
+}
