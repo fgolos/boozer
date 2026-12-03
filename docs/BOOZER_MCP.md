@@ -1,4 +1,6 @@
-# Boozer MCP — Issue #18, DEV verified / Production candidate
+# Boozer MCP — Issue #18, DEV and Production active
+
+> **Current release (2026-12-03):** MCP v0.2.0 / backend contract v4 is deployed in both environments with separate OAuth bindings. Production read, full-history analytics, management draft create/revise/discard and combined plugin UAT passed; live Production commit remains to be verified on a real approved operation. The apps display as Boozer (Production) and Boozer DEV. Both channels are built from the same protocol 0.4.1 source; package versions are managed independently. The candidate rollout sections below document the original release gates, not current activation status. See [plugin release channels](BOOZER_PLUGIN_RELEASE.md).
 
 ## Architecture and status
 
@@ -17,7 +19,7 @@ Both DB setup scripts are review candidates outside automatic migrations. Never 
 
 ## MCP connector setup after verified DEV deployment
 
-Name: Boozer DEV MCP. Server URL: https://frkiqzufgtcmruycajkp.supabase.co/functions/v1/boozer-mcp. Authentication: OAuth, pre-registered client with PKCE. Discovery metadata is public; no tool invocation or tool discovery is available until the OAuth token and enabled DB binding pass checks. The OAuth flow and audience must be verified before handing over UAT.
+Name: Boozer DEV. Server URL: https://frkiqzufgtcmruycajkp.supabase.co/functions/v1/boozer-mcp. Authentication: OAuth, pre-registered client with PKCE. Discovery metadata is public; no tool invocation or tool discovery is available until the OAuth token and enabled DB binding pass checks. The OAuth flow and audience must be verified before handing over UAT.
 
 ## UAT / release gates
 

@@ -1,0 +1,22 @@
+name: Boozer plugin channels
+on:
+  push:
+    paths:
+      - 'plugins/boozer-protocol/**'
+      - 'scripts/build-boozer-plugin.py'
+      - '.github/workflows/boozer-plugin-channels.yml'
+  pull_request:
+    paths:
+      - 'plugins/boozer-protocol/**'
+      - 'scripts/build-boozer-plugin.py'
+      - '.github/workflows/boozer-plugin-channels.yml'
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 scripts/build-boozer-plugin.py --check
