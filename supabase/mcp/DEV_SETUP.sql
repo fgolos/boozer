@@ -127,7 +127,7 @@ grant execute on function public.boozer_mcp_call(text,jsonb) to authenticated;
 -- Gate the consent UI on the real OAuth request before calling the Auth API.
 -- Do not disclose authorization codes, state, PKCE verifier or user records.
 create function public.boozer_mcp_consent_check(p_authorization_id text)
-returns jsonb language plpgsql stable security definer set search_path=pg_catalog as $
+returns jsonb language plpgsql stable security definer set search_path=pg_catalog as $$
 declare b boozer_mcp.binding%rowtype; a auth.oauth_authorizations%rowtype; o uuid; c jsonb:=auth.jwt();
 begin
   o:=boozer_import.bound_owner('dev');
@@ -147,7 +147,7 @@ begin
      or lower(a.code_challenge_method::text) is distinct from 's256'
   then raise exception 'MCP consent denied' using errcode='42501'; end if;
   return jsonb_build_object('client_id',b.client_id,'redirect_uri',b.redirect_uri,'resource',b.resource,'scope',a.scope);
-end $;
+end $$;
 alter function public.boozer_mcp_consent_check(text) owner to postgres;
 revoke all on function public.boozer_mcp_consent_check(text) from public, anon, authenticated, service_role;
 grant execute on function public.boozer_mcp_consent_check(text) to authenticated;
