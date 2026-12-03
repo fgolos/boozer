@@ -28,7 +28,8 @@ jobs:
           if [ -f deno.lock ]; then
             deno check --frozen index.ts
           else
-            deno check index.ts
+            deno cache --lock=deno.lock index.ts
+            deno check --lock=deno.lock index.ts
           fi
       - name: Show generated dependency lock for review
         if: always()

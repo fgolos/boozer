@@ -17,7 +17,14 @@ const security = [{ type: "oauth2", scopes: ["openid"] }];
 const common = { openWorldHint: false };
 type Args = Record<string, unknown>;
 
-function makeHandler(client: ReturnType<typeof createClient>, target: Target) {
+function createGatewayClient(url: string, key: string, token: string) {
+  return createClient(url, key, {
+    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+    global: { headers: { Authorization: "Bearer " + token } }
+  });
+}
+
+function makeHandler(client: ReturnType<typeof createGatewayClient>, target: Target) {
   async function invoke(name: string, args: Args) {
     // All operations are routed through the fixed, owner- and client-bound RPC.
     // The existing private contract remains the sole source of business validation.
@@ -91,10 +98,7 @@ export async function handle(request: Request): Promise<Response> {
   if (!token || token.length > 16384) return challenge(target);
   const key = env("SUPABASE_ANON_KEY");
   if (!key) return new Response("Boozer MCP is disabled", { status: 503, headers: secureHeaders });
-  const client = createClient(target.url, key, {
-    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
-    global: { headers: { Authorization: "Bearer " + token } }
-  });
+  const client = createGatewayClient(target.url, key, token);
   const { data, error } = await client.auth.getClaims(token);
   if (error || !data?.claims || !validMcpClaims(data.claims as unknown as Record<string, unknown>, target)) return challenge(target);
   // The database is the single source of truth for the verified owner/client binding.
