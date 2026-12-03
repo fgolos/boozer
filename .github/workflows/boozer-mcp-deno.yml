@@ -1,0 +1,40 @@
+name: Boozer MCP Deno
+on:
+  push:
+    paths:
+      - 'supabase/functions/boozer-mcp/**'
+      - '.github/workflows/boozer-mcp-deno.yml'
+  pull_request:
+    paths:
+      - 'supabase/functions/boozer-mcp/**'
+      - '.github/workflows/boozer-mcp-deno.yml'
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: supabase/functions/boozer-mcp
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with:
+          deno-version: "2.5.6"
+      - name: Check Deno SDK integration
+        run: |
+          if [ -f deno.lock ]; then
+            deno check --frozen index.ts
+          else
+            deno check index.ts
+          fi
+      - name: Show generated dependency lock for review
+        if: always()
+        run: |
+          if [ -f deno.lock ]; then
+            echo "BEGIN_BOOZER_DENO_LOCK"
+            cat deno.lock
+            echo "END_BOOZER_DENO_LOCK"
+          fi
