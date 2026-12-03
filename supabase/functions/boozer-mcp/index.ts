@@ -37,12 +37,12 @@ function makeHandler(client: ReturnType<typeof createGatewayClient>, target: Tar
     const server = new McpServer({ name: "boozer-" + target.environment, version: "0.2.0" }, {
       instructions: "Bound environment: " + target.environment + ". Never switch environments. Use context or analytics to resolve IDs. All writes use persisted drafts. Present the exact current preview, revision and hash, then obtain explicit user approval before commit. No automatic duplicate overrides or retries; read draft status first. Never send receipts or private data to external tools."
     });
-    function register<T extends z.ZodObject>(name: string, description: string, inputSchema: T,
+    function register(name: string, description: string, inputSchema: z.ZodObject,
       readOnlyHint: boolean, destructiveHint: boolean, idempotentHint: boolean) {
       server.registerTool(name, { description, inputSchema,
         annotations: { ...common, readOnlyHint, destructiveHint, idempotentHint },
         _meta: { securitySchemes: security } },
-        async (args) => invoke(name, args as Args));
+        async (args: unknown) => invoke(name, args as Args));
     }
     register("get_import_context", "Read current Boozer catalog, wishlist, aliases and up to 200 recent matching purchases. For full history use query_purchases.",
       z.object({ query: z.string().max(500).nullable().optional() }).strict(), true, false, true);
