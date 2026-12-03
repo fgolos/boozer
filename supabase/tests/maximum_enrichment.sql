@@ -7,7 +7,7 @@ declare
  seller text:='https://seller.example/products/test'; new_id uuid;
 begin
  select count(*) into baseline from public.purchases;
- if (boozer_import.get_import_context('dev',marker)->>'contract_version')::int<>2 then raise exception 'Wrong contract version'; end if;
+ if (boozer_import.get_import_context('dev',marker)->>'contract_version')::int<>3 then raise exception 'Wrong contract version'; end if;
  begin
   insert into public.stores(user_id,name) values(o,marker) returning id into s;
   insert into public.items(user_id,name,category) values(o,marker,'Test') returning id into i;

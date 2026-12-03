@@ -62,6 +62,7 @@ END $$;
     Sql $db 'DELETE FROM public.items;'
     SqlFile $db (Join-Path $repo 'supabase/migrations/20261202191424_chatgpt_import.sql')
     SqlFile $db (Join-Path $repo 'supabase/migrations/20261202204751_maximum_enrichment.sql')
+    SqlFile $db (Join-Path $repo 'supabase/migrations/20261203082724_store_enrichment_preview.sql')
   }
   Sql $prod "INSERT INTO boozer_import.owner_binding(owner_id,environment) VALUES ('$from','prod');"
   Sql $dev "INSERT INTO boozer_import.owner_binding(owner_id,environment) VALUES ('$to','dev'); INSERT INTO public.items(user_id,name,category) VALUES ('$to','target sentinel','Test');"
@@ -70,7 +71,7 @@ END $$;
 DO $fixture$
 DECLARE o uuid:=boozer_import.bound_owner('prod'); d jsonb;
 BEGIN
- d:=boozer_import.prepare_import('prod','{"lines":[{"store_name":"Test Store","item_name":"Test Item","category":"Test","manufacturer_url":"https://manufacturer.example/product","diffords_url":"https://www.diffordsguide.com/beer-wine-spirits/123/test","purchased_at":"2020-01-01","quantity":2,"unit_volume_ml":700,"unit_price_eur":12.34,"product_url":"https://seller.example/product","confirmed_alias":"test alias"}],"receipt_key":"test-receipt"}'::jsonb);
+ d:=boozer_import.prepare_import('prod','{"lines":[{"store_name":"Test Store","geo_lat":54.7,"geo_lng":25.3,"item_name":"Test Item","category":"Test","manufacturer_url":"https://manufacturer.example/product","diffords_url":"https://www.diffordsguide.com/beer-wine-spirits/123/test","purchased_at":"2020-01-01","quantity":2,"unit_volume_ml":700,"unit_price_eur":12.34,"product_url":"https://seller.example/product","confirmed_alias":"test alias"}],"receipt_key":"test-receipt"}'::jsonb);
  PERFORM boozer_import.commit_import('prod',(d->>'id')::uuid,(d->>'revision')::int,d->>'approval_hash');
  PERFORM boozer_import.prepare_import('prod','{"lines":[{"store_name":"Other Store","item_name":"Other Item","category":"Test","purchased_at":"2020-01-02","quantity":1,"unit_price_eur":4}]}'::jsonb);
  INSERT INTO public.wishlist_entries(user_id,text) VALUES(o,'Keep');
@@ -98,6 +99,7 @@ BEGIN
  IF o<>'22222222-2222-4222-8222-222222222222'::uuid OR (SELECT count(*) FROM public.items)<>1 OR (SELECT count(*) FROM public.purchases)<>1 OR (SELECT sum(quantity*unit_price_eur) FROM public.purchases)<>24.68 THEN RAISE EXCEPTION 'Purchase restore mismatch'; END IF;
  IF NOT EXISTS(SELECT 1 FROM public.items WHERE user_id=o AND manufacturer_url='https://manufacturer.example/product' AND diffords_url='https://www.diffordsguide.com/beer-wine-spirits/123/test') OR NOT EXISTS(SELECT 1 FROM public.purchases WHERE product_url='https://seller.example/product' AND user_id=o) THEN RAISE EXCEPTION 'Links not restored'; END IF;
  IF NOT EXISTS(SELECT 1 FROM boozer_import.aliases WHERE owner_id=o AND alias_key='test alias') OR NOT EXISTS(SELECT 1 FROM boozer_import.drafts WHERE owner_id=o AND status='committed' AND payload->>'receipt_key'='test-receipt' AND receipt->>'environment'='prod') OR (SELECT count(*) FROM boozer_import.drafts WHERE status='discarded')<>1 OR EXISTS(SELECT 1 FROM boozer_import.drafts WHERE status='open') THEN RAISE EXCEPTION 'Import state not restored'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.stores WHERE user_id=o AND name='Test Store' AND geo_lat=54.7 AND geo_lng=25.3) THEN RAISE EXCEPTION 'Store coordinates not restored'; END IF;
  IF NOT EXISTS(SELECT 1 FROM public.wishlist_entries WHERE user_id=o AND text='Keep') OR EXISTS(SELECT 1 FROM public.profiles WHERE id<>o) THEN RAISE EXCEPTION 'Owner or wishlist mismatch'; END IF;
  IF has_schema_privilege('anon','boozer_import','USAGE') OR has_schema_privilege('authenticated','boozer_import','USAGE') THEN RAISE EXCEPTION 'Private grants changed'; END IF;
 END $fixture$;
@@ -117,6 +119,7 @@ SELECT boozer_import.prepare_import('dev','{"lines":[{"store_name":"Another Stor
   if ($draftState -ne $afterState -or -not $afterState) { throw 'Same-environment open draft lost' }
   SqlFile $dev (Join-Path $repo 'supabase/tests/chatgpt_import.sql')
   SqlFile $dev (Join-Path $repo 'supabase/tests/maximum_enrichment.sql')
+  SqlFile $dev (Join-Path $repo 'supabase/tests/store_enrichment_preview.sql')
   Write-Host 'PASS: pre-import and current backup, checksum, dry run, rollback, remap, history, links, same-env draft and import regressions'
 } finally {
   Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
