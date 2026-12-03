@@ -9,6 +9,11 @@ export const metadata: Metadata = {
   },
   description: 'Track your liquor & wine purchases',
   manifest: '/manifest.json',
+  icons: {
+    apple: [
+      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+    ],
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
