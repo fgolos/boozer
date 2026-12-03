@@ -1,20 +1,20 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "boozer-protocol",
-  "version": "0.1.1",
-  "description": "Private Boozer purchase import and catalog workflow through the connected Supabase app. DEV only.",
+  "version": "0.2.0",
+  "description": "Private Boozer purchase import and catalog workflow through the connected Supabase app. Production only.",
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "Boozer Protocol",
         "shortDescription": "Boozer purchase assistant",
-        "longDescription": "Review and import purchases from chat into the DEV Boozer database using validated atomic import functions and the existing Supabase connection.",
+        "longDescription": "Review and import purchases from chat into the Production Boozer database using validated atomic import functions and the existing Supabase connection.",
         "developerName": "Boozer",
         "category": "Productivity",
         "capabilities": [
           "Interactive"
         ],
-        "defaultPrompt": "Help me import purchases into Boozer DEV."
+        "defaultPrompt": "Help me import purchases into Boozer Production."
       }
     }
   }

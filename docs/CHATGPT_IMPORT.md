@@ -1,6 +1,10 @@
 # Boozer ChatGPT import
 
-Implemented in Issue #12. ChatGPT is the multimodal UI/AI; existing Supabase connector calls PostgreSQL; Boozer PWA remains the system of record. No frontend or Azure changes.
+Implemented in Issue #12 / PR #13. ChatGPT is the multimodal UI/AI; existing Supabase connector calls PostgreSQL; Boozer PWA remains the system of record. No Azure service or separate MCP server. Item forms expose the new links.
+
+## Production release — 2026-12-03
+
+Both reviewed migration files were applied to `boozer` (project ref `buvcwmdnvolbfvaypqti`). Supabase recorded `chatgpt_import` as 20261203074341 and `maximum_enrichment` as 20261203074350; the DEV history retains the original repository migration filenames. Do not replay already applied migrations merely because recorded versions differ between projects. Production single-owner binding was verified against the sole Auth-linked profile and all existing domain ownership. Original 421 purchases, 269 Items, 65 Stores and 7 wishlist entries, EUR 7169.04 total, are unchanged; original five-table data SHA-256 before/after migrations is `a5c8aa1f0e95522d4fbc526146597a6b4e2b01afb4bc410fea4c2d2c0317438c` (excludes the two newly added nullable Item columns). No DEV data, drafts, aliases or approval transferred. Owner-approved Production release only; no purchases imported as part of release. Boozer Protocol 0.2.0 source is Production-only. DEV remains for separately authorized maintenance and tests.
 
 ## Deploy safely
 
@@ -16,7 +20,7 @@ and not exists (select 1 from public.stores x where x.user_id<>p.id)
 and not exists (select 1 from public.wishlist_entries x where x.user_id<>p.id)
 returning environment;
 ```
-Require exactly one returned binding; if already bound verify, do not overwrite. DEV ref frkiqzufgtcmruycajkp. Production deployment, owner binding ('prod') and production plugin switch require separate explicit authorization. Never transfer DEV binding or test data to production. Use a separately verified production profile and actual project.
+Require exactly one returned binding; if already bound verify, do not overwrite. DEV ref frkiqzufgtcmruycajkp. Production deployment, owner binding ('prod') and production plugin switch were explicitly authorized for PR #13. For any future release obtain explicit authorization and verify the actual target separately. Never transfer DEV binding or test data to production. Use a separately verified production profile and actual project.
 
 ## Contract
 
@@ -32,7 +36,7 @@ Owner-facing UAT: in normal ChatGPT select private Boozer Protocol with Supabase
 
 ## Backups
 
-New backup archives use one custom-format snapshot of both schemas, verified by a full archive read and SHA-256 manifest. The supported restore is transactional data recovery into a matching pre-provisioned schema; it preserves Auth, platform objects, RLS and grants. See SUPABASE_BACKUP_RUNBOOK.md. A restore rehearsal on disposable databases and a verified fresh PROD backup remain release gates. Never copy DEV data into PROD.
+New backup archives use one custom-format snapshot of both schemas, verified by a full archive read and SHA-256 manifest. The supported restore is transactional data recovery into a matching pre-provisioned schema; it preserves Auth, platform objects, RLS and grants. See SUPABASE_BACKUP_RUNBOOK.md. The disposable CI restore rehearsal and hosted DEV-to-DEV recovery passed; the owner supplied verified fresh pre-release PROD backup logs on 2026-12-03. After schema releases create a new matching-schema backup. Full project recovery also requires Auth, storage and platform recovery. Never copy DEV data into PROD.
 
 ## Maximum Enrichment (contract version 2)
 

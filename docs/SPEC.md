@@ -442,7 +442,7 @@ Metadata and titles:
 
 ## 16. ChatGPT purchase import (Issue #12)
 
-ChatGPT Plus handles multimodal extraction, web enrichment and conversational review; the existing Supabase connector invokes an admin-only private `boozer_import` schema. The existing PWA UI and public domain tables are unchanged. Persistent drafts, explicit revision/hash approval, atomic commit, exact replay receipts, confirmed aliases and optional selected wishlist removal are provided by the migration. See [ChatGPT import](CHATGPT_IMPORT.md) for deployment, security boundary, exact plugin contract and DEV UAT. This is DEV-only pending owner acceptance and production approval.
+ChatGPT Plus handles multimodal extraction, web enrichment and conversational review; the existing Supabase connector invokes an admin-only private `boozer_import` schema. The PWA has optional manufacturer and Difford URL fields on Items; existing purchase data remains unchanged by the migration. Persistent drafts, explicit revision/hash approval, atomic commit, exact replay receipts, confirmed aliases and optional selected wishlist removal are provided by the migration. See [ChatGPT import](CHATGPT_IMPORT.md) for deployment, security boundary, exact plugin contract and DEV UAT. Production release was explicitly authorized on 2026-12-03 after DEV UAT, regression, verified backup and hosted restore. The normal protocol is Production-only; synthetic tests stay in DEV.
 
 ---
 
