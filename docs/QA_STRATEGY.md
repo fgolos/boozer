@@ -11,10 +11,10 @@ A phased, hobby-scale testing plan to prevent regressions and learn real-world Q
 - Effort: 30 min
 - Where: `tests/lib/number-input.test.ts`
 
-### ☐ Form Validation Tests
+### ☑ Form Validation Tests
 - ItemForm: empty name, empty category rejection
 - PurchaseForm: valid price range, item selection required
-- StoreForm: optional geolocation
+- StoreForm: optional geolocation, valid/invalid coordinate pairs and clearing existing coordinates (`tests/components/StoreForm.test.tsx`)
 - Effort: 1 hour
 - Where: `tests/components/*.test.tsx` (new files)
 
