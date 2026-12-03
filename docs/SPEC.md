@@ -457,3 +457,8 @@ Items have optional manufacturer_url and diffords_url for direct official produc
 ### Import Preview & Store Enrichment (Boozer Protocol 0.2.1)
 
 Contract v3 adds canonical inline new-object flags, grouped unique-object summary and fill-only coordinate enrichment for new and existing physical Stores. Reuse existing geo_lat/geo_lng columns. Coordinates must be verified for the actual branch, displayed with a map link and included in the exact approved draft. No overwrites of existing full/partial pairs. No changes to the PWA UI or table schema.
+
+
+### Boozer Protocol 0.3.0 — Analytics & Management
+
+Complete historical purchase analytics via scoped typed queries and paginated detail, no approval for reads. Explicit corrections to item/store/purchase and wishlist create/edit/remove use changes-only drafts and exact before/after confirmation; atomic, idempotent and owner-bound. No merge, item/store/purchase deletion or automatic bulk enrichment. No changes to PWA or table schema.
