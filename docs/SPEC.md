@@ -452,3 +452,8 @@ If implementation changes again, update this spec in the same PR to keep docs an
 ### Maximum Enrichment (PR #13)
 
 Items have optional manufacturer_url and diffords_url for direct official product and Difford's Guide product cards. Purchases.product_url is the direct exact product/volume page of the actual seller only; other retailers may be research evidence, never saved as links. Item forms edit/open the two optional links. Imports search all missing fields and propose fill-only enrichment of existing Items in the same approved draft, or standalone enrichment of existing Items and purchases without creating duplicate purchases. Existing non-null URLs are never automatically overwritten. See CHATGPT_IMPORT.md.
+
+
+### Import Preview & Store Enrichment (Boozer Protocol 0.2.1)
+
+Contract v3 adds canonical inline new-object flags, grouped unique-object summary and fill-only coordinate enrichment for new and existing physical Stores. Reuse existing geo_lat/geo_lng columns. Coordinates must be verified for the actual branch, displayed with a map link and included in the exact approved draft. No overwrites of existing full/partial pairs. No changes to the PWA UI or table schema.
