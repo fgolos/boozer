@@ -25,3 +25,7 @@ Name: Boozer DEV MCP. Server URL: https://frkiqzufgtcmruycajkp.supabase.co/funct
 - Read catalog and full analytics, exercise pagination, record lookup and snapshot changes.
 - Prepare synthetic DEV draft, correct it with expected revision, read it back, review full preview. Reject stale revision/hash; explicitly approve current revision/hash, commit, verify saved data in DEV UI and exact replay; test duplicate receipt, rollback, wishlist opt-in and management/enrichment. Never import real purchases or copy DEV data to PROD.
 - Confirm CI, SDK integration check, SQL negative tests and Auth consent tests. Record exact deployment commit and test results. Only after owner UAT and explicit release approval prepare PR, independently review Production design and migration. Remove DEV-only guards only as part of an approved, separately configured Production implementation.
+
+## DEV UAT follow-up
+
+Live OAuth and ChatGPT transport, analytics, persisted draft create/revise/read, commit and exact replay passed. The analytics filter schema now explicitly lists v4 fields; period filtering uses inclusive from/through. The consent UI is branded and responsive; authorization logic is unchanged. No Production activation is included. Retest updated tool schemas, UI, and purchase import/duplicate paths before release.

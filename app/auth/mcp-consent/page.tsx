@@ -1,3 +1,4 @@
+import Image from 'next/image'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { GoogleLogin } from './google-login'
@@ -20,12 +21,24 @@ async function check(id: string) {
   return { supabase, consent: data as Consent }
 }
 
+function ConsentShell({ children }: { children: React.ReactNode }) {
+  return <main className="min-h-dvh bg-gray-50 px-4 py-10 sm:flex sm:items-center sm:justify-center dark:bg-slate-950 dark:text-slate-100">
+    <section className="mx-auto w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8 dark:border-slate-800 dark:bg-slate-900">
+      <div className="mb-6 flex items-center gap-3">
+        <Image src="/icons/icon-192.png" alt="Boozer" width={52} height={52} className="rounded-2xl"/>
+        <div><p className="text-xl font-bold tracking-tight">Boozer</p><p className="text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-300">Development environment</p></div>
+      </div>
+      {children}
+    </section>
+  </main>
+}
+
 export default async function MCPConsent({ searchParams }: { searchParams: Promise<{ authorization_id?: string }> }) {
   const id = (await searchParams).authorization_id
   if (process.env.NEXT_PUBLIC_SUPABASE_URL !== DEV || !validId(id)) return <main className="p-6">Boozer DEV MCP: invalid request or disabled.</main>
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return <main className="mx-auto max-w-md space-y-4 p-6"><h1 className="text-xl font-bold">Sign in to Boozer DEV</h1><p>Sign in before authorizing ChatGPT.</p><GoogleLogin authorizationId={id}/></main>
+  if (!user) return <ConsentShell><h1 className="text-2xl font-bold tracking-tight">Sign in to Boozer</h1><p className="mt-2 mb-6 text-sm text-slate-600 dark:text-slate-300">Sign in to your DEV account before connecting ChatGPT.</p><GoogleLogin authorizationId={id}/></ConsentShell>
   const verified = await check(id)
   if (!verified) return <main className="p-6">Authorization denied. Verify the DEV client configuration and resource.</main>
   const { consent } = verified
@@ -50,11 +63,26 @@ export default async function MCPConsent({ searchParams }: { searchParams: Promi
     if (response.error || !response.data || !callbackMatches(response.data.redirect_url, consent.redirect_uri)) throw new Error('Authorization failed')
     redirect(response.data.redirect_url)
   }
-  return <main className="mx-auto max-w-md space-y-4 p-6">
-    <h1 className="text-xl font-bold">Connect ChatGPT to Boozer DEV</h1>
-    <p>Signed in as {user.email}</p>
-    <p>Allow the registered ChatGPT client to read your DEV catalog, purchases and wishlist, and create, revise, discard or commit DEV drafts. This never grants access to Production.</p>
-    <dl className="break-all space-y-2 text-sm"><dt className="font-semibold">Client</dt><dd>{details.client.name || 'ChatGPT'} ({consent.client_id})</dd><dt className="font-semibold">Resource</dt><dd>{consent.resource}</dd><dt className="font-semibold">Callback</dt><dd>{consent.redirect_uri}</dd><dt className="font-semibold">OAuth scopes</dt><dd>{consent.scope}</dd></dl>
-    <form action={decide} className="flex gap-3"><button name="decision" value="approve" className="rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white">Allow DEV access</button><button name="decision" value="deny" className="rounded-lg border px-4 py-2">Deny</button></form>
-  </main>
+  return <ConsentShell>
+    <h1 className="text-2xl font-bold tracking-tight">Connect ChatGPT</h1>
+    <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">Give ChatGPT access to your Boozer DEV account.</p>
+    <div className="mt-5 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-800">
+      <span className="block text-xs text-slate-500 dark:text-slate-400">Signed in as</span>
+      <span className="break-all font-medium">{user.email}</span>
+    </div>
+    <h2 className="mt-6 mb-3 text-sm font-semibold">This connection can</h2>
+    <ul className="space-y-3 text-sm leading-6">
+      <li className="flex gap-3"><span aria-hidden="true" className="font-bold text-indigo-600 dark:text-indigo-300">✓</span><span>Read your catalog, purchases, spending history and wishlist.</span></li>
+      <li className="flex gap-3"><span aria-hidden="true" className="font-bold text-indigo-600 dark:text-indigo-300">✓</span><span>Create, revise, discard and commit import and management drafts.</span></li>
+    </ul>
+    <p className="mt-5 rounded-xl border border-indigo-100 bg-indigo-50 p-3 text-sm leading-5 text-indigo-900 dark:border-indigo-900 dark:bg-indigo-950 dark:text-indigo-200">DEV only. This connection cannot access Production. Review each draft before confirming changes in ChatGPT.</p>
+    <details className="mt-5 text-xs text-slate-500 dark:text-slate-400">
+      <summary className="cursor-pointer font-medium">Technical details</summary>
+      <dl className="mt-3 space-y-2 break-all"><dt className="font-semibold">Client</dt><dd>{details.client.name || 'ChatGPT'} ({consent.client_id})</dd><dt className="font-semibold">Resource</dt><dd>{consent.resource}</dd><dt className="font-semibold">Callback</dt><dd>{consent.redirect_uri}</dd><dt className="font-semibold">OAuth scopes</dt><dd>{consent.scope}</dd></dl>
+    </details>
+    <form action={decide} className="mt-6 flex flex-col gap-2">
+      <button name="decision" value="approve" className="min-h-12 rounded-xl bg-indigo-600 px-4 py-3 font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">Allow DEV access</button>
+      <button name="decision" value="deny" className="min-h-12 rounded-xl border border-slate-200 px-4 py-3 font-medium hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">Deny</button>
+    </form>
+  </ConsentShell>
 }

@@ -27,7 +27,7 @@ function makeHandler(client: ReturnType<typeof createClient>) {
     return { content: [{ type: "text" as const, text: JSON.stringify({ environment: "dev", result: data }) }] };
   }
   return createMcpHandler(() => {
-    const server = new McpServer({ name: "boozer-dev", version: "0.1.0" }, {
+    const server = new McpServer({ name: "boozer-dev", version: "0.1.1" }, {
       instructions: "DEV only. Use context or analytics to resolve IDs. All writes use persisted drafts. Present the exact current preview, revision and hash, then obtain explicit user approval before commit. No automatic duplicate overrides or retries; read draft status first. Never send receipts or private data to external tools."
     });
     function register<T extends z.ZodObject>(name: string, description: string, inputSchema: T,
@@ -39,9 +39,19 @@ function makeHandler(client: ReturnType<typeof createClient>) {
     }
     register("get_import_context", "Read current DEV catalog, wishlist, aliases and up to 200 recent matching purchases. For full history use query_purchases.",
       z.object({ query: z.string().max(500).nullable().optional() }).strict(), true, false, true);
-    register("query_purchases", "Read full DEV purchase history with server-side totals, filters, grouping and snapshot-based pagination. Continue with the same snapshot and next_offset.",
+    register("query_purchases", "Read full DEV purchase history with server-side totals. Filter periods using from and through (inclusive ISO dates), not year/month. Group by month for monthly totals, year for yearly totals, or omit grouping for detail rows. Totals cover all matching purchases. Continue with identical parameters, snapshot and next_offset.",
       z.object({
-        filters: object.optional(),
+        filters: z.object({
+          from: z.iso.date().optional().describe("Inclusive start date (YYYY-MM-DD)"),
+          through: z.iso.date().optional().describe("Inclusive end date (YYYY-MM-DD)"),
+          query: z.string().optional().describe("Literal case-insensitive substring in item/store/category/legacy name/notes"),
+          item_ids: z.array(uuid).optional(),
+          store_ids: z.array(uuid).optional(),
+          purchase_ids: z.array(uuid).optional(),
+          categories: z.array(z.string()).optional(),
+          unit_volume_ml: z.number().int().positive().nullable().optional(),
+          fx_currency: z.string().regex(/^[A-Z]{3}$/).nullable().optional()
+        }).strict().optional().describe("Use from and through for a year or month; year/month are grouping dimensions, not filters."),
         group_by: z.array(z.enum(["year","month","day","item","category","store","volume","currency"])).max(4).optional(),
         order: z.enum(["default","group_asc","spend_desc","quantity_desc","count_desc","date_desc","date_asc"]).optional(),
         limit: z.number().int().min(1).max(100).optional(),
@@ -53,7 +63,7 @@ function makeHandler(client: ReturnType<typeof createClient>) {
     register("list_import_drafts", "List open DEV import and management drafts.", empty, true, false, true);
     register("get_import_draft", "Read persisted DEV draft, revision, full approval hash, preview and commit receipt.",
       z.object({ id: uuid }).strict(), true, false, true);
-    register("prepare_import", "Create or revise a DEV draft, not purchases. Use contract v4 payload: lines/receipt/enrichment or changes-only management. Revision requires both id and expected_revision. Return the complete server preview to the user.",
+    register("prepare_import", "Create or revise a DEV draft, not purchases. Contract v4: import payload has lines [{store_id OR store_name, item_id OR item_name + category, purchased_at (YYYY-MM-DD), quantity, unit_volume_ml (nullable), unit_price_eur}], optional receipt_key, receipt_total_eur, adjustment_eur, adjustment_note, wishlist_ids, duplicate_override and enrichment arrays. Management payload has changes [{op, id (existing records only), set (omit for remove_wish)}]; ops: update_item, update_store, update_purchase, add_wish, update_wish, remove_wish. add_wish set contains text and optional notes. Never mix changes and lines. Resolve existing IDs using read tools. Revision requires both id and expected_revision. Return complete server preview, revision and hash before asking approval.",
       z.object({ payload: object, id: uuid.optional(), expected_revision: revision.optional() }).strict(), false, false, false);
     register("discard_import", "Discard an open DEV draft only when the user explicitly requests it. No committed purchase deletion.",
       z.object({ id: uuid, expected_revision: revision }).strict(), false, true, false);
