@@ -1,0 +1,12 @@
+# Boozer DEV purchase card — MCP Apps PoC (#28)
+
+Stacked on PR #25. The existing authenticated gateway remains the only database path. The DEV-only show_purchase_card tool accepts one verified purchase UUID, calls the existing query_purchases RPC with purchase_ids and limit 1, validates environment/contract/row identity and returns minimal structuredContent plus JSON text fallback. Production exposes no new tool or resource. The versioned static UI resource is associated via _meta.ui.resourceUri and runs in an MCP Apps iframe. It uses no external domains, no credentials, no tools/call, and no mutations. Private fields are inserted with textContent, not HTML. The only action is the host-mediated user click to the exact pinned DEV purchase URL. The layout mirrors PurchaseCard.tsx; item/store navigation, merchant links and linkified notes are deliberately omitted in the first read-only experiment.
+
+References: https://developers.openai.com/plugins/build/app-quickstart and https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/2026-01-26/apps.mdx. The existing Deno v2 SDK is retained; no dependency or lockfile change.
+
+## Test gates
+
+- Vitest covers normalized data, exact environment/identity, missing/invalid data, unknown volume, safe text insertion, bridge handshake, ignored non-parent messages, and click-only canonical navigation. Deno check validates actual SDK registration.
+- Live UAT remains required: restore DEV without changing PROD or pausing unrelated projects without approval, deploy the reviewed #25 preview under the existing DEV alias, deploy the reviewed DEV Edge function only, refresh the existing DEV plugin connection (do not create a replacement OAuth app), verify tool + UI resource discovery. Use ordinary Chat on Plus and explicit Boozer DEV selection. Verify no Work/Codex credits are needed.
+- Read one existing DEV purchase via query_purchases then explicitly call show_purchase_card for its verified UUID. Inspect actual card, text fallback, mobile/desktop and exact link, including after sign-in. No write operation or real purchase import. Unknown UUID must not render a record. If private UI support is unavailable, record BLOCKED and retain text-only read tools.
+- Do not publish a new normal DEV protocol version enabling this experimental tool until live host support is verified. Do not deploy to Production without separate decision/review/authorization. Rebase or retarget this stacked PR after #25 is accepted; do not merge it into the #25 release branch prematurely.

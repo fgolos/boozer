@@ -4,6 +4,8 @@ import * as z from "zod/v4";
 import { allowedOrigin, validMcpClaims, protectedResource, resolveTarget, type Target, UUID, HASH } from "./security.ts";
 
 import { addPurchaseLinks } from "./purchase-links.ts";
+import { purchaseCardFromQuery } from "./purchase-card-model.ts";
+import { PURCHASE_CARD_URI, PURCHASE_CARD_MIME, PURCHASE_CARD_META, PURCHASE_CARD_HTML } from "./purchase-card-ui.ts";
 
 const env = (key: string) => Deno.env.get(key);
 const secureHeaders = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
@@ -36,7 +38,7 @@ function makeHandler(client: ReturnType<typeof createGatewayClient>, target: Tar
     return { content: [{ type: "text" as const, text: JSON.stringify({ environment: target.environment, result: addPurchaseLinks(name, args, data, target.environment) }) }] };
   }
   return createMcpHandler(() => {
-    const server = new McpServer({ name: "boozer-" + target.environment, version: "0.2.1" }, {
+    const server = new McpServer({ name: "boozer-" + target.environment, version: target.environment === "dev" ? "0.2.2" : "0.2.1" }, {
       instructions: "Bound environment: " + target.environment + ". Never switch environments. Use context or analytics to resolve IDs. All writes use persisted drafts. Present the exact current preview, revision and hash, then obtain explicit user approval before commit. No automatic duplicate overrides or retries; read draft status first. Never send receipts or private data to external tools."
     });
     function register(name: string, description: string, inputSchema: z.ZodObject,
@@ -78,6 +80,29 @@ function makeHandler(client: ReturnType<typeof createGatewayClient>, target: Tar
       z.object({ id: uuid, expected_revision: revision }).strict(), false, true, false);
     register("commit_import", "Commit exactly one Boozer draft after the human explicitly approves the exact current ID, revision, full hash and preview. Exact replay returns the same receipt. If outcome is uncertain, read draft before retrying.",
       z.object({ id: uuid, revision, approval_hash: hash }).strict(), false, true, true);
+    // Experimental DEV-only UI. Same authenticated read gateway; no new DB
+    // operation or mutation. Production retains exactly its existing tools.
+    if (target.environment === "dev") {
+      server.registerResource("Boozer purchase card", PURCHASE_CARD_URI,
+        { mimeType: PURCHASE_CARD_MIME, description: "Read-only Boozer DEV purchase view" },
+        async () => ({ contents: [{ uri: PURCHASE_CARD_URI, mimeType: PURCHASE_CARD_MIME,
+          text: PURCHASE_CARD_HTML, _meta: PURCHASE_CARD_META }] }));
+      server.registerTool("show_purchase_card", {
+        description: "Experimental DEV only. Render one exact purchase by verified ID as a read-only Boozer card. Resolve the ID with query_purchases first. No data changes.",
+        inputSchema: z.object({ id: uuid }).strict(),
+        annotations: { ...common, readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+        _meta: { securitySchemes: security, ui: { resourceUri: PURCHASE_CARD_URI, visibility: ["model"] } }
+      }, async ({ id }) => {
+        const { data, error } = await client.rpc("boozer_mcp_call", { p_tool: "query_purchases",
+          p_args: { filters: { purchase_ids: [id] }, limit: 1 } });
+        const card = error ? null : purchaseCardFromQuery(data, id);
+        if (!card) return { isError: true as const, content: [{ type: "text" as const,
+          text: JSON.stringify({ environment: "dev", error: "Purchase unavailable" }) }] };
+        const envelope = { environment: "dev", result: card };
+        return { structuredContent: envelope,
+          content: [{ type: "text" as const, text: JSON.stringify(envelope) }] };
+      });
+    }
     return server;
   });
 }
