@@ -1,7 +1,8 @@
 import { computePricePerLiter, getProductUrlLink, getPricePerLiterColor } from "./shared/purchase-card-format.ts";
-import { purchaseUrl, isPurchaseId } from "./purchase-links.ts";
+import { purchaseUrl, isPurchaseId, type PurchaseEnvironment } from "./purchase-links.ts";
 
 export type PurchaseCardData = {
+  environment: PurchaseEnvironment;
   id: string;
   item_id: string;
   item_name: string;
@@ -21,8 +22,8 @@ export type PurchaseCardData = {
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
-export function purchaseCardFromQuery(data: unknown, id: string): PurchaseCardData | null {
-  if (!isPurchaseId(id) || !record(data) || data.environment !== "dev" ||
+export function purchaseCardFromQuery(data: unknown, id: string, environment: PurchaseEnvironment = "dev"): PurchaseCardData | null {
+  if (!isPurchaseId(id) || !record(data) || data.environment !== environment ||
       data.contract_version !== 4 || data.matched_purchases !== 1 ||
       !Array.isArray(data.group_by) || data.group_by.length !== 0 ||
       !Array.isArray(data.rows) || data.rows.length !== 1) return null;
@@ -34,10 +35,10 @@ export function purchaseCardFromQuery(data: unknown, id: string): PurchaseCardDa
       typeof row.unit_price_eur !== "number" || !Number.isFinite(row.unit_price_eur) || row.unit_price_eur < 0 ||
       (row.unit_volume_ml !== null && (typeof row.unit_volume_ml !== "number" ||
         !Number.isInteger(row.unit_volume_ml) || row.unit_volume_ml <= 0))) return null;
-  const url = purchaseUrl("dev", id);
+  const url = purchaseUrl(environment, id);
   if (!url) return null;
   const volume = row.unit_volume_ml;
-  return { id, item_id: row.item_id, item_name: row.item_name, category: row.category, store_id: row.store_id, store_name: row.store_name,
+  return { environment, id, item_id: row.item_id, item_name: row.item_name, category: row.category, store_id: row.store_id, store_name: row.store_name,
     purchased_at: row.purchased_at, quantity: row.quantity, unit_price_eur: row.unit_price_eur,
     unit_volume_ml: volume, price_per_liter_eur: computePricePerLiter(row.unit_price_eur, volume),
     product_url: typeof row.product_url === "string" ? getProductUrlLink(row.product_url)?.href ?? null : null,
@@ -54,7 +55,7 @@ export async function getCardPplColor(card: PurchaseCardData, query: Query): Pro
   const seen = new Set<string>();
   for (let page = 0; page < 50; page++) {
     const data = await query({filters:{item_ids:[card.item_id]},limit:100,order:"date_desc",offset,...(snapshot?{snapshot}:{})});
-    if (!record(data) || data.environment !== "dev" || data.contract_version !== 4 ||
+    if (!record(data) || data.environment !== card.environment || data.contract_version !== 4 ||
       !Array.isArray(data.rows) || !Array.isArray(data.group_by) || data.group_by.length !== 0 ||
       typeof data.snapshot !== "string" || (snapshot && snapshot !== data.snapshot) ||
       typeof data.result_count !== "number" || data.result_count !== data.matched_purchases) return undefined;

@@ -1,14 +1,14 @@
-import { PURCHASE_APP_ORIGINS } from "./purchase-links.ts";
+import { PURCHASE_APP_ORIGINS, type PurchaseEnvironment } from "./purchase-links.ts";
 import { PURCHASE_CARD_CSS } from "./shared/purchase-card-style.ts";
 
-export const PURCHASE_CARD_URI = "ui://boozer/purchase-card/v4.html";
+export const purchaseCardUri = (environment: PurchaseEnvironment) => "ui://boozer/purchase-card/" + environment + "/v5.html";
 export const PURCHASE_CARD_MIME = "text/html;profile=mcp-app";
 export const PURCHASE_CARD_META = { ui: { prefersBorder: false, csp: {
   connectDomains: [], resourceDomains: [], frameDomains: [], baseUriDomains: []
 } } };
 // No duplicated card markup. React renders the shared view on the server;
 // the iframe only inserts a restricted DOM tree and handles host navigation.
-export const PURCHASE_CARD_HTML = `<!doctype html>
+export const purchaseCardHtml = (environment: PurchaseEnvironment) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Boozer purchase card</title><style>
 html{margin:0;padding:0}body{display:flow-root;margin:0;padding:4px;font:14px/1.375 system-ui,sans-serif;background:transparent;color:#111827}
@@ -16,11 +16,12 @@ html{margin:0;padding:0}body{display:flow-root;margin:0;padding:4px;font:14px/1.
 #status:empty,[hidden]{display:none!important}
 ${PURCHASE_CARD_CSS}
 </style></head><body>
-<div id="status" role="status">Waiting for Boozer DEV purchase…</div>
+<div id="status" role="status">Waiting for Boozer purchase…</div>
 <main id="card" aria-label="Boozer purchase" hidden></main>
 <script>
 (() => {
-  const origin = ${JSON.stringify(PURCHASE_APP_ORIGINS.dev)};
+  const origin = ${JSON.stringify(PURCHASE_APP_ORIGINS[environment])};
+  const environment = ${JSON.stringify(environment)};
   const card = document.getElementById("card"), status = document.getElementById("status");
   const host = window.parent;
   const uuid = value => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
@@ -66,9 +67,9 @@ ${PURCHASE_CARD_CSS}
   }
   function render(result){
     const envelope=result&&!result.isError&&result.structuredContent;
-    const p=envelope&&envelope.environment==="dev"&&envelope.result;
-    if(!p||!uuid(p.id)||!uuid(p.item_id)||!uuid(p.store_id)||p.purchase_url!==origin+"/purchases/"+p.id+"/edit"||
-       typeof envelope.card_html!=="string"||envelope.card_html.length>262144){reset("Invalid or unavailable DEV purchase.");return;}
+    const p=envelope&&envelope.environment===environment&&envelope.result;
+    if(!p||p.environment!==environment||!uuid(p.id)||!uuid(p.item_id)||!uuid(p.store_id)||p.purchase_url!==origin+"/purchases/"+p.id+"/edit"||
+       typeof envelope.card_html!=="string"||envelope.card_html.length>262144){reset("Invalid or unavailable purchase.");return;}
     allowed=new Set([origin+"/items/"+p.item_id,origin+"/stores/"+p.store_id,p.purchase_url]);
     const merchant=externalUrl(p.product_url);if(merchant)allowed.add(merchant);
     if(typeof p.notes==="string")for(const part of p.notes.match(/https?:\\/\\/[^\\s]+/g)||[]){const url=externalUrl(part);if(url)allowed.add(url);}
@@ -88,7 +89,7 @@ ${PURCHASE_CARD_CSS}
     const url=a.getAttribute("href");if(!ready||card.hidden||!allowed.has(url)||openId)return;
     pendingUrl=url;openId=++nextId;send("ui/open-link",{url},openId);
   });
-  initId=++nextId;send("ui/initialize",{appInfo:{name:"Boozer purchase card",version:"0.2.0"},appCapabilities:{},protocolVersion:"2026-01-26"},initId);
+  initId=++nextId;send("ui/initialize",{appInfo:{name:"Boozer purchase card",version:"0.2.1"},appCapabilities:{},protocolVersion:"2026-01-26"},initId);
   if(typeof ResizeObserver!=="undefined")new ResizeObserver(reportSize).observe(document.body);
 })();
 </script></body></html>`;

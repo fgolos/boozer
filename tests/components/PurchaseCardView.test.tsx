@@ -11,7 +11,7 @@ const origin=PURCHASE_APP_ORIGINS.dev
 const id='12345678-1234-1234-1234-123456789abc'
 const itemId='22345678-1234-1234-1234-123456789abc'
 const storeId='32345678-1234-1234-1234-123456789abc'
-const card:PurchaseCardData={id,item_id:itemId,store_id:storeId,item_name:'Synthetic Alpha',store_name:'Synthetic Store',category:'Other',purchased_at:'2026-01-15',quantity:1,unit_volume_ml:1000,unit_price_eur:12.30,price_per_liter_eur:12.30,ppl_color:'#16a34a',notes:null,product_url:'https://www.example.com/a',purchase_url:origin+'/purchases/'+id+'/edit'}
+const card:PurchaseCardData={environment:'dev',id,item_id:itemId,store_id:storeId,item_name:'Synthetic Alpha',store_name:'Synthetic Store',category:'Other',purchased_at:'2026-01-15',quantity:1,unit_volume_ml:1000,unit_price_eur:12.30,price_per_liter_eur:12.30,ppl_color:'#16a34a',notes:null,product_url:'https://www.example.com/a',purchase_url:origin+'/purchases/'+id+'/edit'}
 function parse(html:string){return new DOMParser().parseFromString(html,'text/html')}
 describe('shared purchase card',()=>{
   it('renders the same structure, classes, text, merchant and color in both adapters',()=>{
