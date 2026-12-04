@@ -26,3 +26,7 @@ The PWA and MCP use the same PurchaseCardView, stylesheet and formatting helpers
 ## Production release approval — 2026-12-04
 
 Owner accepted DEV shared-card UAT and explicitly authorized release of #24/#28. Generalized the tested server-side view, price history and iframe resource to the authenticated target environment. Distinct resource URIs prevent cached cross-channel UI. PROD tests cover link and color isolation; no domain writes, schema changes or OAuth changes. Version MCP 0.2.4 and canonical skill 0.4.3; package releases preserve current app bindings. Production host UAT after connection refresh remains a separate read-only check.
+
+## Multi-card candidate (#31)
+
+MCP 0.2.5 / resource v6 / canonical protocol 0.4.4. `show_purchase_card` accepts exactly one of `id` or `ids` (1–10 unique verified UUIDs). One owner-bound query for all selected purchases; all requested rows must match exactly, with no truncation, and are restored to requested order. The existing shared view renders each row; iframe sanitizes each card independently and provides count and total from integer cents. Single-card result shape remains unchanged. Missing/foreign/duplicate IDs, inconsistent totals, excessive markup or cross-channel results fail closed. Existing bounded item-history reads remain read-only; no DB migration or new dependency. DEV host UAT required for 1/2/5/10 cards, mobile, links and overflow; no Production rollout authorized yet.

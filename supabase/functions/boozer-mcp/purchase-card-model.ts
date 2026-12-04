@@ -27,7 +27,9 @@ export function purchaseCardFromQuery(data: unknown, id: string, environment: Pu
       data.contract_version !== 4 || data.matched_purchases !== 1 ||
       !Array.isArray(data.group_by) || data.group_by.length !== 0 ||
       !Array.isArray(data.rows) || data.rows.length !== 1) return null;
-  const row: unknown = data.rows[0];
+  return purchaseCardFromRow(data.rows[0], id, environment);
+}
+function purchaseCardFromRow(row: unknown, id: string, environment: PurchaseEnvironment): PurchaseCardData | null {
   if (!record(row) || row.id !== id || !isPurchaseId(row.item_id) || !isPurchaseId(row.store_id) || typeof row.item_name !== "string" ||
       typeof row.category !== "string" || typeof row.store_name !== "string" ||
       typeof row.purchased_at !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(row.purchased_at) ||
@@ -43,6 +45,46 @@ export function purchaseCardFromQuery(data: unknown, id: string, environment: Pu
     unit_volume_ml: volume, price_per_liter_eur: computePricePerLiter(row.unit_price_eur, volume),
     product_url: typeof row.product_url === "string" ? getProductUrlLink(row.product_url)?.href ?? null : null,
     notes: typeof row.notes === "string" ? row.notes : null, purchase_url: url };
+}
+
+export const MAX_PURCHASE_CARDS = 10;
+// Exactly one input shape; reject ambiguous, duplicate, malformed and oversized requests.
+export function resolveCardIds(input: {id?: unknown; ids?: unknown}): string[] | null {
+  const values = input.id !== undefined && input.ids === undefined ? [input.id] :
+    input.id === undefined && Array.isArray(input.ids) ? input.ids : null;
+  if (!values || values.length < 1 || values.length > MAX_PURCHASE_CARDS ||
+      !values.every(isPurchaseId) || new Set(values.map(id => id.toLowerCase())).size !== values.length) return null;
+  return values.map(id => id.toLowerCase());
+}
+export function purchaseCardsFromQuery(data: unknown, ids: string[], environment: PurchaseEnvironment): PurchaseCardData[] | null {
+  const requested = resolveCardIds({ids});
+  if (!requested || !record(data) || data.environment !== environment || data.contract_version !== 4 ||
+      data.matched_purchases !== requested.length || data.result_count !== requested.length || data.next_offset !== null ||
+      !Array.isArray(data.group_by) || data.group_by.length !== 0 ||
+      !Array.isArray(data.rows) || data.rows.length !== requested.length) return null;
+  const rows = new Map<string, unknown>();
+  for (const row of data.rows) {
+    if (!record(row) || !isPurchaseId(row.id) || !requested.includes(row.id) || rows.has(row.id)) return null;
+    rows.set(row.id, row);
+  }
+  const cards: PurchaseCardData[] = [];
+  for (const id of requested) {
+    const card = purchaseCardFromRow(rows.get(id), id, environment);
+    if (!card) return null;
+    cards.push(card);
+  }
+  return cards;
+}
+export function purchaseCardsTotal(cards: readonly PurchaseCardData[]): number | null {
+  let total = 0;
+  for (const card of cards) {
+    const cents = Math.round(card.unit_price_eur * 100);
+    if (!Number.isSafeInteger(cents) || Math.abs(card.unit_price_eur * 100 - cents) > 1e-6 ||
+        !Number.isSafeInteger(card.quantity) || card.quantity <= 0 ||
+        !Number.isSafeInteger(total + cents * card.quantity)) return null;
+    total += cents * card.quantity;
+  }
+  return total / 100;
 }
 
 type Query = (args: Record<string,unknown>) => Promise<unknown>;

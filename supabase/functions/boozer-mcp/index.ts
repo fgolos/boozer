@@ -5,7 +5,7 @@ import { allowedOrigin, validMcpClaims, protectedResource, resolveTarget, type T
 
 import { addPurchaseLinks } from "./purchase-links.ts";
 import { renderPurchaseCard } from "./purchase-card-render.tsx";
-import { getCardPplColor, purchaseCardFromQuery } from "./purchase-card-model.ts";
+import { getCardPplColor, MAX_PURCHASE_CARDS, resolveCardIds, purchaseCardsFromQuery, purchaseCardsTotal } from "./purchase-card-model.ts";
 import { purchaseCardUri, PURCHASE_CARD_MIME, PURCHASE_CARD_META, purchaseCardHtml } from "./purchase-card-ui.ts";
 
 const env = (key: string) => Deno.env.get(key);
@@ -39,7 +39,7 @@ function makeHandler(client: ReturnType<typeof createGatewayClient>, target: Tar
     return { content: [{ type: "text" as const, text: JSON.stringify({ environment: target.environment, result: addPurchaseLinks(name, args, data, target.environment) }) }] };
   }
   return createMcpHandler(() => {
-    const server = new McpServer({ name: "boozer-" + target.environment, version: "0.2.4" }, {
+    const server = new McpServer({ name: "boozer-" + target.environment, version: "0.2.5" }, {
       instructions: "Bound environment: " + target.environment + ". Never switch environments. Use context or analytics to resolve IDs. All writes use persisted drafts. Present the exact current preview, revision and hash, then obtain explicit user approval before commit. No automatic duplicate overrides or retries; read draft status first. Never send receipts or private data to external tools."
     });
     function register(name: string, description: string, inputSchema: z.ZodObject,
@@ -89,22 +89,34 @@ function makeHandler(client: ReturnType<typeof createGatewayClient>, target: Tar
         async () => ({ contents: [{ uri: resourceUri, mimeType: PURCHASE_CARD_MIME,
           text: purchaseCardHtml(target.environment), _meta: PURCHASE_CARD_META }] }));
       server.registerTool("show_purchase_card", {
-        description: "Render one exact purchase in the connected environment by verified ID as a read-only Boozer card. Resolve the ID with query_purchases first. No data changes.",
-        inputSchema: z.object({ id: uuid }).strict(),
+        description: "Render one or up to 10 exact purchases in a single native Boozer App. Resolve IDs with query_purchases first. Pass id for one purchase or ids for a list, never both. Use one batch call for multiple purchases, preserving requested order. Read-only; no data changes.",
+        inputSchema: z.object({ id: uuid.optional(), ids: z.array(uuid).min(1).max(MAX_PURCHASE_CARDS).optional() }).strict(),
         annotations: { ...common, readOnlyHint: true, destructiveHint: false, idempotentHint: true },
         _meta: { securitySchemes: security, ui: { resourceUri, visibility: ["model"] } }
-      }, async ({ id }) => {
+      }, async (input) => {
+        const fail = (message: string) => ({ isError: true as const, content: [{ type: "text" as const,
+          text: JSON.stringify({ environment: target.environment, error: message }) }] });
+        const ids = resolveCardIds(input);
+        if (!ids) return fail("Provide one id or 1–10 distinct ids, not both");
         const { data, error } = await client.rpc("boozer_mcp_call", { p_tool: "query_purchases",
-          p_args: { filters: { purchase_ids: [id] }, limit: 1 } });
-        const card = error ? null : purchaseCardFromQuery(data, id, target.environment);
-        if (!card) return { isError: true as const, content: [{ type: "text" as const,
-          text: JSON.stringify({ environment: target.environment, error: "Purchase unavailable" }) }] };
-        card.ppl_color = await getCardPplColor(card, async (args) => {
-          const history = await client.rpc("boozer_mcp_call", { p_tool: "query_purchases", p_args: args });
-          return history.error ? null : history.data;
-        });
-        const envelope = { environment: target.environment, result: card };
-        return { structuredContent: { ...envelope, card_html: renderPurchaseCard(card) },
+          p_args: { filters: { purchase_ids: ids }, limit: ids.length } });
+        const cards = error ? null : purchaseCardsFromQuery(data, ids, target.environment);
+        if (!cards) return fail("One or more purchases unavailable");
+        const total = purchaseCardsTotal(cards);
+        if (total === null) return fail("Invalid purchase total");
+        // Bounded concurrent history reads; incomplete histories keep the neutral price color.
+        await Promise.all(cards.map(async card => {
+          card.ppl_color = await getCardPplColor(card, async (args) => {
+            const history = await client.rpc("boozer_mcp_call", { p_tool: "query_purchases", p_args: args });
+            return history.error ? null : history.data;
+          });
+        }));
+        const html = cards.map(renderPurchaseCard);
+        if (html.reduce((length, part) => length + part.length, 0) > 262144) return fail("Card content too large; request fewer purchases");
+        // Retain the single-purchase result contract even for a one-element ids array.
+        const result = cards.length === 1 ? cards[0] : { cards, count: cards.length, total_eur: total };
+        const envelope = { environment: target.environment, result };
+        return { structuredContent: { ...envelope, card_html: cards.length === 1 ? html[0] : html },
           content: [{ type: "text" as const, text: JSON.stringify(envelope) }] };
       });
     }
