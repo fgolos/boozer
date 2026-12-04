@@ -129,7 +129,7 @@ Route metadata currently implemented:
 - `/login` -> Sign In to Boozer (UI heading; route has no explicit metadata export)
 - `/purchases` -> Purchases
 - `/purchases/new` -> Add Purchase
-- `/purchases/[id]/edit` -> Edit Purchase
+- `/purchases/[id]/edit` -> Edit Purchase (canonical permanent purchase URL, without returnTo)
 - `/stores` -> Stores
 - `/stores/new` -> Add Store
 - `/stores/[id]` -> Edit Store
@@ -213,6 +213,7 @@ Capabilities:
 - Edit all numeric/date/notes/URL fields.
 - Edit optional `legacy_name` (positioned near bottom of form).
 - Delete purchase.
+- Copy link on purchase cards copies the canonical environment-specific HTTPS URL; no search or transient returnTo is embedded. The existing edit route checks authenticated ownership and returns not found for missing or inaccessible IDs. Google and magic-link authentication preserve validated same-origin destinations.
 
 ## 8. Search Behavior
 

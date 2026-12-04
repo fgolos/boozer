@@ -14,6 +14,7 @@ vi.mock('@/lib/supabase/client', () => ({
 describe('Boozer login', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    window.history.replaceState({}, '', '/login')
   })
   afterEach(cleanup)
 
@@ -26,6 +27,30 @@ describe('Boozer login', () => {
       options: { redirectTo: `${window.location.origin}/auth/callback` },
     }))
     expect(signInWithOtp).not.toHaveBeenCalled()
+  })
+
+  it('preserves a purchase destination for Google and email', async () => {
+    const next = '/purchases/12345678-1234-1234-1234-123456789abc/edit'
+    window.history.replaceState({}, '', '/login?next=' + encodeURIComponent(next))
+    const expected = new URL('/auth/callback', window.location.origin)
+    expected.searchParams.set('next', next)
+    signInWithOAuth.mockResolvedValue({ error: null })
+    signInWithOtp.mockResolvedValue({ error: null })
+    render(<LoginPage />)
+    fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }))
+    await waitFor(() => expect(signInWithOAuth).toHaveBeenCalledWith({ provider: 'google', options: { redirectTo: expected.toString() } }))
+  })
+
+  it('preserves a purchase destination for magic link', async () => {
+    const next = '/purchases/12345678-1234-1234-1234-123456789abc/edit'
+    window.history.replaceState({}, '', '/login?next=' + encodeURIComponent(next))
+    const expected = new URL('/auth/callback', window.location.origin)
+    expected.searchParams.set('next', next)
+    signInWithOtp.mockResolvedValue({ error: null })
+    render(<LoginPage />)
+    fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'test@example.com' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send magic link' }))
+    await waitFor(() => expect(signInWithOtp).toHaveBeenCalledWith({ email: 'test@example.com', options: { emailRedirectTo: expected.toString() } }))
   })
 
   it('shows an OAuth error and restores both login options', async () => {

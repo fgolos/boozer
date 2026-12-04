@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import CopyPurchaseLink from '@/components/CopyPurchaseLink'
 import LinkifiedText from '@/components/LinkifiedText'
 import type { Purchase } from '@/lib/types'
 import { computePricePerLiter, formatPricePerLiter, formatPrice, formatDate, getPurchaseDisplayName, getProductUrlLink } from '@/lib/types'
@@ -64,6 +65,7 @@ export default function PurchaseCard({ purchase, context = 'default', returnTo, 
         >
           {formatDate(purchase.purchased_at)}
         </Link>
+        <CopyPurchaseLink id={purchase.id} />
         {productUrlLink ? (
           <>
             <span>·</span>
