@@ -213,7 +213,7 @@ Capabilities:
 - Edit all numeric/date/notes/URL fields.
 - Edit optional `legacy_name` (positioned near bottom of form).
 - Delete purchase.
-- Copy link on purchase cards copies the canonical environment-specific HTTPS URL; no search or transient returnTo is embedded. The existing edit route checks authenticated ownership and returns not found for missing or inaccessible IDs. Google and magic-link authentication preserve validated same-origin destinations.
+- Purchase dates link directly to the purchase edit route; browser copy-link is available without an extra button. MCP returns the canonical environment-specific HTTPS URL without transient returnTo. The existing edit route checks authenticated ownership and returns not found for missing or inaccessible IDs. Google and magic-link authentication preserve validated same-origin destinations.
 
 ## 8. Search Behavior
 

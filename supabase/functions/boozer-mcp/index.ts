@@ -4,7 +4,8 @@ import * as z from "zod/v4";
 import { allowedOrigin, validMcpClaims, protectedResource, resolveTarget, type Target, UUID, HASH } from "./security.ts";
 
 import { addPurchaseLinks } from "./purchase-links.ts";
-import { purchaseCardFromQuery } from "./purchase-card-model.ts";
+import { renderPurchaseCard } from "./purchase-card-render.tsx";
+import { getCardPplColor, purchaseCardFromQuery } from "./purchase-card-model.ts";
 import { PURCHASE_CARD_URI, PURCHASE_CARD_MIME, PURCHASE_CARD_META, PURCHASE_CARD_HTML } from "./purchase-card-ui.ts";
 
 const env = (key: string) => Deno.env.get(key);
@@ -38,7 +39,7 @@ function makeHandler(client: ReturnType<typeof createGatewayClient>, target: Tar
     return { content: [{ type: "text" as const, text: JSON.stringify({ environment: target.environment, result: addPurchaseLinks(name, args, data, target.environment) }) }] };
   }
   return createMcpHandler(() => {
-    const server = new McpServer({ name: "boozer-" + target.environment, version: target.environment === "dev" ? "0.2.2" : "0.2.1" }, {
+    const server = new McpServer({ name: "boozer-" + target.environment, version: target.environment === "dev" ? "0.2.3" : "0.2.1" }, {
       instructions: "Bound environment: " + target.environment + ". Never switch environments. Use context or analytics to resolve IDs. All writes use persisted drafts. Present the exact current preview, revision and hash, then obtain explicit user approval before commit. No automatic duplicate overrides or retries; read draft status first. Never send receipts or private data to external tools."
     });
     function register(name: string, description: string, inputSchema: z.ZodObject,
@@ -98,8 +99,12 @@ function makeHandler(client: ReturnType<typeof createGatewayClient>, target: Tar
         const card = error ? null : purchaseCardFromQuery(data, id);
         if (!card) return { isError: true as const, content: [{ type: "text" as const,
           text: JSON.stringify({ environment: "dev", error: "Purchase unavailable" }) }] };
+        card.ppl_color = await getCardPplColor(card, async (args) => {
+          const history = await client.rpc("boozer_mcp_call", { p_tool: "query_purchases", p_args: args });
+          return history.error ? null : history.data;
+        });
         const envelope = { environment: "dev", result: card };
-        return { structuredContent: envelope,
+        return { structuredContent: { ...envelope, card_html: renderPurchaseCard(card) },
           content: [{ type: "text" as const, text: JSON.stringify(envelope) }] };
       });
     }
