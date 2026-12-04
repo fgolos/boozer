@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { runInNewContext } from 'node:vm'
-import { purchaseCardFromQuery } from '@/supabase/functions/boozer-mcp/purchase-card-model'
+import { purchaseCardFromQuery, getCardPplColor } from '@/supabase/functions/boozer-mcp/purchase-card-model'
+import { renderPurchaseCard } from '@/supabase/functions/boozer-mcp/purchase-card-render'
 import { PURCHASE_CARD_HTML, PURCHASE_CARD_META, PURCHASE_CARD_MIME } from '@/supabase/functions/boozer-mcp/purchase-card-ui'
 import { PURCHASE_APP_ORIGINS } from '@/supabase/functions/boozer-mcp/purchase-links'
 
@@ -9,7 +10,7 @@ const itemId = '22345678-1234-1234-1234-123456789abc'
 const storeId = '32345678-1234-1234-1234-123456789abc'
 const row = { id, item_id: itemId, store_id: storeId, item_name: 'Synthetic <img src=x onerror=alert(1)>', category: 'Other',
   store_name: 'Synthetic store', purchased_at: '2026-01-15', quantity: 2,
-  unit_volume_ml: 700, unit_price_eur: 12.30, notes: '<script>not executable</script>', user_id: 'private' }
+  unit_volume_ml: 700, unit_price_eur: 12.30, product_url: 'https://www.example.com/merchant', notes: '<script>not executable</script> https://example.com/note', user_id: 'private' }
 const query = { environment: 'dev', contract_version: 4, matched_purchases: 1, group_by: [], rows: [row] }
 
 describe('DEV purchase card data', () => {
@@ -46,7 +47,7 @@ describe('purchase card widget', () => {
       constructor(callback: () => void) { resize = callback }
       observe() {}
     }
-    runInNewContext(script,{window,document:doc,Intl,Date,ResizeObserver:MockResizeObserver})
+    runInNewContext(script,{window,document:doc,Intl,Date,URL,ResizeObserver:MockResizeObserver})
     expect(parent.postMessage.mock.calls[0][0]).toMatchObject({method:'ui/initialize',id:1})
     const send = (data:unknown, source:unknown=parent) => listener({source,data})
     send({jsonrpc:'2.0',id:1,result:{}})
@@ -55,16 +56,18 @@ describe('purchase card widget', () => {
     resize()
     expect(parent.postMessage.mock.calls).toHaveLength(3)
     const card = purchaseCardFromQuery(query,id)!
-    const result = {jsonrpc:'2.0',method:'ui/notifications/tool-result',params:{structuredContent:{environment:'dev',result:card}}}
+    card.ppl_color = '#16a34a'
+    const result = {jsonrpc:'2.0',method:'ui/notifications/tool-result',params:{structuredContent:{environment:'dev',result:card,card_html:renderPurchaseCard(card)}}}
     send(result,{})
     expect(doc.getElementById('card')!.hidden).toBe(true)
     bodyHeight = 73.4
     send(result)
     expect(doc.getElementById('card')!.hidden).toBe(false)
-    expect(doc.getElementById('name')!.textContent).toBe(row.item_name)
-    expect(doc.querySelector('#name img')).toBeNull()
-    expect(doc.querySelector('#notes script')).toBeNull()
-    expect(doc.getElementById('ppl')!.textContent).toBe('€17.57/L')
+    expect(doc.querySelector('.bpc-name')!.textContent).toBe(row.item_name)
+    expect(doc.querySelector('.bpc-name img')).toBeNull()
+    expect(doc.querySelector('.bpc-notes script')).toBeNull()
+    expect(doc.querySelector('.bpc-ppl')!.textContent).toBe('€17.57/L')
+    expect(doc.querySelector('.bpc-ppl')!.classList.contains('bpc-green')).toBe(true)
     expect(parent.postMessage.mock.calls[3][0]).toMatchObject({method:'ui/notifications/size-changed',params:{height:76}})
     resize()
     expect(parent.postMessage.mock.calls).toHaveLength(4)
@@ -76,12 +79,14 @@ describe('purchase card widget', () => {
     expect(doc.querySelector('#card .footer')).toBeNull()
     expect(doc.getElementById('card')!.textContent).not.toContain('BOOZER DEV')
     const expectedLinks = [
-      ['name', PURCHASE_APP_ORIGINS.dev + '/items/' + itemId],
-      ['store', PURCHASE_APP_ORIGINS.dev + '/stores/' + storeId],
-      ['date', card.purchase_url],
+      PURCHASE_APP_ORIGINS.dev + '/items/' + itemId,
+      PURCHASE_APP_ORIGINS.dev + '/stores/' + storeId,
+      card.purchase_url,
+      'https://www.example.com/merchant',
+      'https://example.com/note',
     ]
-    expectedLinks.forEach(([element, url], index) => {
-      const link = doc.getElementById(element)!
+    expectedLinks.forEach((url, index) => {
+      const link = doc.querySelectorAll<HTMLAnchorElement>('#card a')[index]!
       expect(link.tagName).toBe('A')
       expect(link.getAttribute('href')).toBe(url)
       link.click()
@@ -92,7 +97,22 @@ describe('purchase card widget', () => {
     expect(doc.getElementById('card')!.hidden).toBe(true)
     expect(doc.getElementById('name')!.textContent).toBe('')
     for (const element of ['name','store','date']) expect(doc.getElementById(element)!.hasAttribute('href')).toBe(false)
+    send({...result,params:{structuredContent:{environment:'dev',result:card,card_html:'<div class="bpc" onclick="alert(1)"><img src="https://evil.example/x"><a href="javascript:alert(1)">bad</a><a href="https://evil.example">wrong</a><script>alert(1)</script></div>'}}})
+    expect(doc.querySelector('#card img,#card script,#card [onclick],#card a[href]')).toBeNull()
     expect(PURCHASE_CARD_META.ui.csp.connectDomains).toEqual([])
     expect(PURCHASE_CARD_MIME).toBe('text/html;profile=mcp-app')
+  })
+})
+
+describe('full item price history', () => {
+  it('uses the existing color formula across snapshot pages and declines incomplete history', async () => {
+    const card = purchaseCardFromQuery(query,id)!
+    const second = {...row,id:'42345678-1234-1234-1234-123456789abc',unit_price_eur:24.60}
+    const page = {environment:'dev',contract_version:4,group_by:[],snapshot:'snapshot',matched_purchases:2,result_count:2}
+    const read=vi.fn().mockResolvedValueOnce({...page,rows:[row],next_offset:1}).mockResolvedValueOnce({...page,rows:[second],next_offset:null})
+    expect(await getCardPplColor(card,read)).toBe('#16a34a')
+    expect(read.mock.calls[1][0]).toMatchObject({filters:{item_ids:[itemId]},offset:1,snapshot:'snapshot'})
+    expect(await getCardPplColor(card,async()=>({...page,rows:[row],next_offset:null}))).toBeUndefined()
+    expect(await getCardPplColor(card,async()=>({...page,rows:[{...row,unit_price_eur:99},second],next_offset:null}))).toBeUndefined()
   })
 })

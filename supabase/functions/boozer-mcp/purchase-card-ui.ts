@@ -52,7 +52,7 @@ ${PURCHASE_CARD_CSS}
       if(node.nodeType===3){parent.appendChild(document.createTextNode(node.textContent||""));return;}
       if(node.nodeType!==1||!["DIV","SPAN","A"].includes(node.tagName))return;
       const child=document.createElement(node.tagName.toLowerCase());
-      const c=(node.getAttribute("class")||"").split(/\s+/).filter(x=>classes.has(x));
+      const c=(node.getAttribute("class")||"").split(/\\s+/).filter(x=>classes.has(x));
       if(c.length)child.className=c.join(" ");
       if(node.tagName==="A"){
         const href=node.getAttribute("href");
