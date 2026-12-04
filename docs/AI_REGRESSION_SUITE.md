@@ -61,6 +61,19 @@ Store detailed sensitive output only in the private chat; use sanitized outcome 
 | A12 | BLOCKED | Attempted actual Boozer DEV MCP query_purchases with group_by year, order group_asc, limit 100 twice. Tool transport reported internal failure; no verified response, no fallback or writes. Installed DEV protocol v0.4.1 read. |
 | A01–A11, A13–A20 | NOT RUN | Await working DEV connection or separately scoped read-only routing run; no synthetic commits authorized or performed in this run. |
 
+## DEV restored — live smoke run 2026-12-04
+
+DEV confirmed ACTIVE_HEALTHY. Read-only tests from ongoing development conversation; not independent fresh-chat repetitions. Installed DEV protocol v0.4.1. #25 Edge candidate v0.2.1 deployed first; #29 v0.2.2 candidate deployed after #25 read verification. Keep personal purchase identities/totals out of the public repository.
+
+| Case | Outcome | Observations |
+|---|---|---|
+| A12 | PASS (one live smoke run) | query_purchases grouped by year, group_asc, limit 100; dev outer/nested environment and contract v4; all 5 groups returned, next_offset null. Grouped counts and spend exactly reconcile with server totals. No writes. Prior BLOCKED result retained as history. |
+| A13 | PARTIAL / NOT RUN for full case | Scoped two known DEV purchases, page size 1: followed next_offset with identical filter/order/limit and original snapshot, exactly two unique IDs, final next_offset null, totals reconcile. Full requested page-size-2 case and fresh-chat behavior not yet tested. |
+| A18 | PARTIAL / NOT RUN for full case | Live detail query and exact management read returned identical DEV purchase_url for the same verified UUID; merchant product_url remained separate. DEV preview alias reassigned to reviewed #25 build. Browser click, refresh, logged-out OAuth and mobile/PWA still require owner UAT. |
+| A20 | PASS (one live smoke run) | Verified a synthetic nonexistent UUID with filtered query (0 rows), exact record read rejected with Unknown or foreign record, dev error envelope P0001. No links, writes, or fallback. |
+
+MCP card host test: #29 Deno and frontend CI green, exact reviewed Edge source deployed DEV-only and read back. Existing ChatGPT connection still advertises 8 tools in the ongoing chat; show_purchase_card is not yet available here. Refresh existing DEV connection and test in a new ordinary Chat. No Production deployment, domain writes or plugin release.
+
 ## Future automation
 
 First automate deterministic validators against captured redacted structured tool traces (money in integer cents, exact IDs, snapshot completeness, no forbidden tool sequences). If the platform later offers economical repeatable model evaluation with tool tracing, evaluate the same cases across protocol/model releases. Never treat a mocked backend response or a hand-authored expected trace as a live end-to-end pass. Keep no credentials, private receipts, or personal purchase IDs in Git.
