@@ -1,3 +1,5 @@
+import { purchasePath } from '@/supabase/functions/boozer-mcp/purchase-links'
+
 export const ROUTES = {
   home: '/',
   login: '/login',
@@ -15,7 +17,7 @@ const withReturnTo = (url: string, returnTo?: string) =>
   returnTo ? `${url}${url.includes('?') ? '&' : '?'}returnTo=${encodeURIComponent(returnTo)}` : url
 
 export const route = {
-  purchaseEdit: (id: string, returnTo?: string) => withReturnTo(`${ROUTES.purchases}/${id}/edit`, returnTo),
+  purchaseEdit: (id: string, returnTo?: string) => withReturnTo(purchasePath(id), returnTo),
   storeNew: (returnTo?: string) => withReturnTo(ROUTES.storesNew, returnTo),
   itemNew: (returnTo?: string) => withReturnTo(ROUTES.itemsNew, returnTo),
   storeDetail: (id: string, returnTo?: string) => withReturnTo(`${ROUTES.stores}/${id}`, returnTo),
