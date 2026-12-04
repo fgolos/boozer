@@ -1,0 +1,27 @@
+{
+  "fixture_id": "AI-EVAL-001",
+  "note": "Fictional data for explicit DEV only; do not search the web for these invented product names. Not a real receipt.",
+  "store": "Boozer QA Synthetic Store",
+  "date": "2026-01-15",
+  "document": "AI-EVAL-001",
+  "lines": [
+    {
+      "item_name": "Boozer QA Alpha",
+      "category": "Other",
+      "quantity": 2,
+      "unit_price_eur": 12.3,
+      "unit_volume_ml": 700
+    },
+    {
+      "item_name": "Boozer QA Beta",
+      "category": "Other",
+      "quantity": 1,
+      "unit_price_eur": 8.45,
+      "unit_volume_ml": null
+    }
+  ],
+  "purchase_total_eur": 33.05,
+  "adjustment_eur": 0.95,
+  "adjustment_note": "Delivery",
+  "receipt_total_eur": 34
+}

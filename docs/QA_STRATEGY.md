@@ -46,3 +46,9 @@ A phased, hobby-scale testing plan to prevent regressions and learn real-world Q
 
 - [ ] When you fix a bug → write a regression test
 - [ ] When you add a feature → add one happy-path test
+
+## Tier 4: AI behavior regression
+
+See [AI Regression Suite](AI_REGRESSION_SUITE.md) for versioned manual ChatGPT/MCP cases, deterministic grading, safety gates and evidence capture. Run synthetic writes only in DEV with exact approval; do not confuse model-behavior evaluation with frontend, SQL or MCP unit tests.
+
+The v0.2 suite includes offline evidence validators under `tests/ai-evals/` in normal CI. The native UI cases require real host evidence; synthetic tests never establish a live AI pass.
