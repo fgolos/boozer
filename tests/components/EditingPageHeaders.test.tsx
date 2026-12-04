@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import EditItemPage, { metadata as editItemMetadata } from '@/app/items/[id]/page'
 import EditStorePage, { metadata as editStoreMetadata } from '@/app/stores/[id]/page'
@@ -7,19 +7,28 @@ import NewItemPage, { metadata as newItemMetadata } from '@/app/items/new/page'
 import NewStorePage, { metadata as newStoreMetadata } from '@/app/stores/new/page'
 import NewPurchasePage, { metadata as newPurchaseMetadata } from '@/app/purchases/new/page'
 
+const { eq, single, getUser } = vi.hoisted(() => ({ eq: vi.fn(), single: vi.fn(), getUser: vi.fn() }))
+const purchaseId = '12345678-1234-1234-1234-123456789abc'
+
+beforeEach(() => {
+  eq.mockClear()
+  single.mockReset().mockResolvedValue({ data: { id: purchaseId } })
+  getUser.mockReset().mockResolvedValue({ data: { user: { id: 'user-id' } } })
+})
+
 vi.mock('@/lib/supabase/server', () => ({
   createClient: async () => {
     const query = {
       select: () => query,
-      eq: () => query,
+      eq: (field: string, value: string) => { eq(field, value); return query },
       order: () => query,
       limit: () => query,
-      single: async () => ({ data: { id: 'entity-id' } }),
+      single,
       maybeSingle: async () => ({ data: null }),
       then: (resolve: (value: { data: [] }) => void) => resolve({ data: [] }),
     }
     return {
-      auth: { getUser: async () => ({ data: { user: { id: 'user-id' } } }) },
+      auth: { getUser },
       from: () => query,
     }
   },
@@ -46,7 +55,7 @@ const pages = [
 describe.each(pages)('$title header', ({ Page, metadata, title, fallback }) => {
   it('matches the browser title and provides Cancel to the corresponding list', async () => {
     render(await Page({
-      params: Promise.resolve({ id: 'entity-id' }),
+      params: Promise.resolve({ id: purchaseId }),
       searchParams: Promise.resolve({}),
     }))
 
@@ -58,7 +67,7 @@ describe.each(pages)('$title header', ({ Page, metadata, title, fallback }) => {
   it('preserves the return destination including search parameters', async () => {
     const returnTo = '/purchases?q=wine'
     render(await Page({
-      params: Promise.resolve({ id: 'entity-id' }),
+      params: Promise.resolve({ id: purchaseId }),
       searchParams: Promise.resolve({ returnTo }),
     }))
 
@@ -81,4 +90,42 @@ it('prefers an explicit return destination for a wishlist purchase', async () =>
   }))
 
   expect(screen.getByRole('link', { name: 'Cancel' }).getAttribute('href')).toBe(returnTo)
+})
+
+describe('Direct purchase route authorization', () => {
+  const page = (id = purchaseId, returnTo?: string) => EditPurchasePage({
+    params: Promise.resolve({ id }),
+    searchParams: Promise.resolve({ returnTo }),
+  })
+
+  it('scopes the purchase and latest store reads to the authenticated owner', async () => {
+    await page()
+    expect(eq).toHaveBeenCalledWith('id', purchaseId)
+    expect(eq).toHaveBeenCalledWith('user_id', 'user-id')
+    expect(eq.mock.calls.filter(([field]) => field === 'user_id')).toHaveLength(2)
+  })
+
+  it('does not query an invalid purchase ID', async () => {
+    await expect(page('invalid')).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;404')
+    expect(eq).not.toHaveBeenCalled()
+  })
+
+  it('returns the same 404 for an unknown or inaccessible purchase', async () => {
+    single.mockResolvedValueOnce({ data: null, error: { code: 'PGRST116' } })
+    await expect(page()).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;404')
+    expect(eq).toHaveBeenCalledWith('user_id', 'user-id')
+  })
+
+  it('redirects signed-out visitors without querying private data', async () => {
+    getUser.mockResolvedValueOnce({ data: { user: null } })
+    await expect(page()).rejects.toMatchObject({
+      digest: expect.stringContaining('/login?next=' + encodeURIComponent('/purchases/' + purchaseId + '/edit'))
+    })
+    expect(eq).not.toHaveBeenCalled()
+  })
+
+  it('does not use an external Cancel destination', async () => {
+    render(await page(purchaseId, '//evil.example'))
+    expect(screen.getByRole('link', {name: 'Cancel'}).getAttribute('href')).toBe('/purchases')
+  })
 })

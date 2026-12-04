@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { createServerClient, type CookieOptions } from '@supabase/ssr'
+import { loginPath, safeNext } from '@/lib/auth-next'
 
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url)
   const code = searchParams.get('code')
-  const next = searchParams.get('next') ?? '/'
+  const next = safeNext(searchParams.get('next'))
 
   if (code) {
     const response = NextResponse.redirect(`${origin}${next}`)
@@ -33,5 +34,7 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  return NextResponse.redirect(`${origin}/login?error=auth`)
+  const retry = new URL(loginPath(next), origin)
+  retry.searchParams.set('error', 'auth')
+  return NextResponse.redirect(retry)
 }

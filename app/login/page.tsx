@@ -3,6 +3,9 @@
 import { useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import ErrorAlert from '@/components/ErrorAlert'
+import { authCallbackUrl } from '@/lib/auth-next'
+
+const callbackUrl = () => authCallbackUrl(window.location.origin, new URLSearchParams(window.location.search).get('next'))
 
 export default function LoginPage() {
   const [email, setEmail] = useState('')
@@ -19,7 +22,7 @@ export default function LoginPage() {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
+          redirectTo: callbackUrl(),
         },
       })
 
@@ -46,7 +49,7 @@ export default function LoginPage() {
     const { error } = await supabase.auth.signInWithOtp({
       email,
       options: {
-        emailRedirectTo: `${window.location.origin}/auth/callback`,
+        emailRedirectTo: callbackUrl(),
       },
     })
 

@@ -3,6 +3,11 @@ import { createClient } from "@supabase/supabase-js";
 import * as z from "zod/v4";
 import { allowedOrigin, validMcpClaims, protectedResource, resolveTarget, type Target, UUID, HASH } from "./security.ts";
 
+import { addPurchaseLinks } from "./purchase-links.ts";
+import { renderPurchaseCard } from "./purchase-card-render.tsx";
+import { getCardPplColor, purchaseCardFromQuery } from "./purchase-card-model.ts";
+import { purchaseCardUri, PURCHASE_CARD_MIME, PURCHASE_CARD_META, purchaseCardHtml } from "./purchase-card-ui.ts";
+
 const env = (key: string) => Deno.env.get(key);
 const secureHeaders = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
 const challenge = (target: Target) => new Response("Unauthorized", { status: 401, headers: {
@@ -31,10 +36,10 @@ function makeHandler(client: ReturnType<typeof createGatewayClient>, target: Tar
     const { data, error } = await client.rpc("boozer_mcp_call", { p_tool: name, p_args: args });
     if (error) return { isError: true as const, content: [{ type: "text" as const,
       text: JSON.stringify({ environment: target.environment, error: error.message.slice(0, 1000), code: error.code }) }] };
-    return { content: [{ type: "text" as const, text: JSON.stringify({ environment: target.environment, result: data }) }] };
+    return { content: [{ type: "text" as const, text: JSON.stringify({ environment: target.environment, result: addPurchaseLinks(name, args, data, target.environment) }) }] };
   }
   return createMcpHandler(() => {
-    const server = new McpServer({ name: "boozer-" + target.environment, version: "0.2.0" }, {
+    const server = new McpServer({ name: "boozer-" + target.environment, version: "0.2.4" }, {
       instructions: "Bound environment: " + target.environment + ". Never switch environments. Use context or analytics to resolve IDs. All writes use persisted drafts. Present the exact current preview, revision and hash, then obtain explicit user approval before commit. No automatic duplicate overrides or retries; read draft status first. Never send receipts or private data to external tools."
     });
     function register(name: string, description: string, inputSchema: z.ZodObject,
@@ -46,7 +51,7 @@ function makeHandler(client: ReturnType<typeof createGatewayClient>, target: Tar
     }
     register("get_import_context", "Read current Boozer catalog, wishlist, aliases and up to 200 recent matching purchases. For full history use query_purchases.",
       z.object({ query: z.string().max(500).nullable().optional() }).strict(), true, false, true);
-    register("query_purchases", "Read full Boozer purchase history with server-side totals. Filter periods using from and through (inclusive ISO dates), not year/month. Group by month for monthly totals, year for yearly totals, or omit grouping for detail rows. Totals cover all matching purchases. Continue with identical parameters, snapshot and next_offset.",
+    register("query_purchases", "Read full Boozer purchase history with server-side totals. Filter periods using from and through (inclusive ISO dates), not year/month. Group by month for monthly totals, year for yearly totals, or omit grouping for detail rows. Detail rows include a canonical purchase_url separate from product_url. Totals cover all matching purchases. Continue with identical parameters, snapshot and next_offset.",
       z.object({
         filters: z.object({
           from: z.iso.date().optional().describe("Inclusive start date (YYYY-MM-DD)"),
@@ -65,7 +70,7 @@ function makeHandler(client: ReturnType<typeof createGatewayClient>, target: Tar
         offset: z.number().int().min(0).max(2147483647).optional(),
         snapshot: hash.nullable().optional()
       }).strict(), true, false, true);
-    register("get_management_record", "Read one exact Boozer item, store, purchase or wishlist record by verified ID.",
+    register("get_management_record", "Read one exact Boozer item, store, purchase or wishlist record by verified ID. Purchase results include canonical purchase_url.",
       z.object({ kind: z.enum(["item","store","purchase","wish"]), id: uuid }).strict(), true, false, true);
     register("list_import_drafts", "List open Boozer import and management drafts.", empty, true, false, true);
     register("get_import_draft", "Read persisted Boozer draft, revision, full approval hash, preview and commit receipt.",
@@ -76,6 +81,33 @@ function makeHandler(client: ReturnType<typeof createGatewayClient>, target: Tar
       z.object({ id: uuid, expected_revision: revision }).strict(), false, true, false);
     register("commit_import", "Commit exactly one Boozer draft after the human explicitly approves the exact current ID, revision, full hash and preview. Exact replay returns the same receipt. If outcome is uncertain, read draft before retrying.",
       z.object({ id: uuid, revision, approval_hash: hash }).strict(), false, true, true);
+    // Same authenticated read gateway in both isolated channels; no mutations.
+    {
+      const resourceUri = purchaseCardUri(target.environment);
+      server.registerResource("Boozer purchase card", resourceUri,
+        { mimeType: PURCHASE_CARD_MIME, description: "Read-only Boozer purchase view in " + target.environment },
+        async () => ({ contents: [{ uri: resourceUri, mimeType: PURCHASE_CARD_MIME,
+          text: purchaseCardHtml(target.environment), _meta: PURCHASE_CARD_META }] }));
+      server.registerTool("show_purchase_card", {
+        description: "Render one exact purchase in the connected environment by verified ID as a read-only Boozer card. Resolve the ID with query_purchases first. No data changes.",
+        inputSchema: z.object({ id: uuid }).strict(),
+        annotations: { ...common, readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+        _meta: { securitySchemes: security, ui: { resourceUri, visibility: ["model"] } }
+      }, async ({ id }) => {
+        const { data, error } = await client.rpc("boozer_mcp_call", { p_tool: "query_purchases",
+          p_args: { filters: { purchase_ids: [id] }, limit: 1 } });
+        const card = error ? null : purchaseCardFromQuery(data, id, target.environment);
+        if (!card) return { isError: true as const, content: [{ type: "text" as const,
+          text: JSON.stringify({ environment: target.environment, error: "Purchase unavailable" }) }] };
+        card.ppl_color = await getCardPplColor(card, async (args) => {
+          const history = await client.rpc("boozer_mcp_call", { p_tool: "query_purchases", p_args: args });
+          return history.error ? null : history.data;
+        });
+        const envelope = { environment: target.environment, result: card };
+        return { structuredContent: { ...envelope, card_html: renderPurchaseCard(card) },
+          content: [{ type: "text" as const, text: JSON.stringify(envelope) }] };
+      });
+    }
     return server;
   });
 }
