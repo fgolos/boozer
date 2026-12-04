@@ -30,27 +30,44 @@ describe('purchase card widget', () => {
   it('uses the Apps bridge, escapes private text and opens only the exact DEV URL on click', () => {
     const doc = new DOMParser().parseFromString(PURCHASE_CARD_HTML,'text/html')
     const script = doc.querySelector('script')!.textContent!
+    let bodyHeight = 24.2
+    doc.body.getBoundingClientRect = () => ({ height: bodyHeight } as DOMRect)
     const parent = {postMessage:vi.fn()}
     let listener: (event: {source:unknown,data:unknown}) => void = () => { throw new Error('No message listener') }
     const window = {parent,addEventListener: (_name:string, fn:typeof listener) => {listener=fn}}
-    runInNewContext(script,{window,document:doc,Intl,Date})
+    let resize = () => {}
+    class MockResizeObserver {
+      constructor(callback: () => void) { resize = callback }
+      observe() {}
+    }
+    runInNewContext(script,{window,document:doc,Intl,Date,ResizeObserver:MockResizeObserver})
     expect(parent.postMessage.mock.calls[0][0]).toMatchObject({method:'ui/initialize',id:1})
     const send = (data:unknown, source:unknown=parent) => listener({source,data})
     send({jsonrpc:'2.0',id:1,result:{}})
     expect(parent.postMessage.mock.calls[1][0]).toMatchObject({method:'ui/notifications/initialized'})
+    expect(parent.postMessage.mock.calls[2][0]).toMatchObject({method:'ui/notifications/size-changed',params:{height:27}})
+    resize()
+    expect(parent.postMessage.mock.calls).toHaveLength(3)
     const card = purchaseCardFromQuery(query,id)!
     const result = {jsonrpc:'2.0',method:'ui/notifications/tool-result',params:{structuredContent:{environment:'dev',result:card}}}
     send(result,{})
     expect(doc.getElementById('card')!.hidden).toBe(true)
+    bodyHeight = 118.4
     send(result)
     expect(doc.getElementById('card')!.hidden).toBe(false)
     expect(doc.getElementById('name')!.textContent).toBe(row.item_name)
     expect(doc.querySelector('#name img')).toBeNull()
     expect(doc.querySelector('#notes script')).toBeNull()
     expect(doc.getElementById('ppl')!.textContent).toBe('€17.57/L')
-    expect(parent.postMessage.mock.calls).toHaveLength(2)
+    expect(parent.postMessage.mock.calls[3][0]).toMatchObject({method:'ui/notifications/size-changed',params:{height:121}})
+    resize()
+    expect(parent.postMessage.mock.calls).toHaveLength(4)
+    bodyHeight = 166.1
+    resize()
+    expect(parent.postMessage.mock.calls[4][0]).toMatchObject({method:'ui/notifications/size-changed',params:{height:169}})
+    expect(doc.getElementById('status')!.textContent).toBe('')
     doc.getElementById('open')!.click()
-    expect(parent.postMessage.mock.calls[2][0]).toMatchObject({method:'ui/open-link',params:{url:card.purchase_url}})
+    expect(parent.postMessage.mock.calls[5][0]).toMatchObject({method:'ui/open-link',params:{url:card.purchase_url}})
     send({jsonrpc:'2.0',id:2,result:{}})
     send({...result,params:{structuredContent:{environment:'prod',result:card}}})
     expect(doc.getElementById('card')!.hidden).toBe(true)
