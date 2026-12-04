@@ -74,6 +74,10 @@ DEV confirmed ACTIVE_HEALTHY. Read-only tests from ongoing development conversat
 
 MCP card host test: #29 Deno and frontend CI green, exact reviewed Edge source deployed DEV-only and read back. Existing ChatGPT connection still advertises 8 tools in the ongoing chat; show_purchase_card is not yet available here. Refresh existing DEV connection and test in a new ordinary Chat. No Production deployment, domain writes or plugin release.
 
+## Owner browser and host UAT — 2026-12-04
+
+A18: PASS (one live UAT). Owner completed the five-item checklist: exact deep link, reload, Google authentication in incognito, PWA Copy link, and DEV connection refresh. Actual DEV MCP card rendered in a separate ordinary Chat via show_purchase_card, as shown in the owner screenshot. Functional host PoC passed; vertical scrollbar observed, with a follow-up visual fix in PR #29. Mobile/PWA-specific platform coverage beyond the reported checklist and repeated fresh-chat runs remain unverified. No Production rollout.
+
 ## Future automation
 
 First automate deterministic validators against captured redacted structured tool traces (money in integer cents, exact IDs, snapshot completeness, no forbidden tool sequences). If the platform later offers economical repeatable model evaluation with tool tracing, evaluate the same cases across protocol/model releases. Never treat a mocked backend response or a hand-authored expected trace as a live end-to-end pass. Keep no credentials, private receipts, or personal purchase IDs in Git.
