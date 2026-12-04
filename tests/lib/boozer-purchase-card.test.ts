@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { runInNewContext } from 'node:vm'
-import { purchaseCardFromQuery, getCardPplColor } from '@/supabase/functions/boozer-mcp/purchase-card-model'
+import { purchaseCardFromQuery, getCardPplColor, purchaseCardsFromQuery, purchaseCardsTotal, resolveCardIds, MAX_PURCHASE_CARDS } from '@/supabase/functions/boozer-mcp/purchase-card-model'
 import { renderPurchaseCard } from '@/supabase/functions/boozer-mcp/purchase-card-render'
 import { purchaseCardHtml, purchaseCardUri, PURCHASE_CARD_META, PURCHASE_CARD_MIME } from '@/supabase/functions/boozer-mcp/purchase-card-ui'
 import { PURCHASE_APP_ORIGINS } from '@/supabase/functions/boozer-mcp/purchase-links'
@@ -129,4 +129,77 @@ it('binds PROD result and price history to PROD only',async()=>{
   expect(await getCardPplColor(card,async()=>prodQuery)).toBe('#16a34a')
   expect(await getCardPplColor(card,async()=>({...prodQuery,environment:'dev'}))).toBeUndefined()
   expect(purchaseCardUri('prod')).not.toBe(purchaseCardUri('dev'))
+})
+
+describe('multiple cards in one MCP App (#31)',()=>{
+  const makeRows=(count:number)=>Array.from({length:count},(_,i)=>({...row,id:(''+(i+10)).padStart(8,'0')+'-1234-1234-1234-123456789abc',item_name:'Synthetic '+(i+1),quantity:i+1,unit_price_eur:10.01,notes:i===1?'Long note '.repeat(300)+' https://example.com/note-two':null,product_url:'https://example.com/product-'+(i+1)}))
+  const batchQuery=(rows:ReturnType<typeof makeRows>,environment:'dev'|'prod'='dev')=>({...query,environment,matched_purchases:rows.length,result_count:rows.length,next_offset:null,rows})
+  it('accepts single or bounded distinct IDs only',()=>{
+    const ids=makeRows(MAX_PURCHASE_CARDS).map(r=>r.id)
+    expect(resolveCardIds({id})).toEqual([id])
+    expect(resolveCardIds({ids:[id]})).toEqual([id])
+    expect(resolveCardIds({ids})).toEqual(ids)
+    for(const input of [{},{id,ids:[id]},{ids:[]},{ids:[id,id.toUpperCase()]},{ids:[id,'bad']},{ids:makeRows(MAX_PURCHASE_CARDS+1).map(r=>r.id)}]) expect(resolveCardIds(input)).toBeNull()
+  })
+  it.each([1,2,5,MAX_PURCHASE_CARDS])('returns all %s exact rows in caller order and computes cents',count=>{
+    const rows=makeRows(count),ids=rows.map(r=>r.id)
+    const cards=purchaseCardsFromQuery(batchQuery([...rows].reverse()),ids,'dev')!
+    expect(cards.map(c=>c.id)).toEqual(ids)
+    expect(cards.every(c=>!('user_id' in c))).toBe(true)
+    expect(purchaseCardsTotal(cards)).toBe(1001*count*(count+1)/2/100)
+  })
+  it('rejects the entire batch on missing, foreign, duplicate, malformed or partial rows',()=>{
+    const rows=makeRows(5),ids=rows.map(r=>r.id),q=batchQuery(rows)
+    for(const data of [{...q,environment:'prod'},{...q,next_offset:4},{...q,result_count:6},{...q,matched_purchases:4},{...q,rows:rows.slice(1)},{...q,rows:[rows[0],...rows.slice(0,4)]},{...q,rows:[{...rows[0],id},...rows.slice(1)]},{...q,rows:[{...rows[0],item_id:'bad'},...rows.slice(1)]}]) expect(purchaseCardsFromQuery(data,ids,'dev')).toBeNull()
+    expect(purchaseCardsFromQuery(q,[ids[0],ids[0]],'dev')).toBeNull()
+    const cards=purchaseCardsFromQuery(q,ids,'dev')!
+    expect(purchaseCardsTotal([{...cards[0],unit_price_eur:1.234}])).toBeNull()
+  })
+  it.each(['dev','prod'] as const)('renders 2, 5 and 10 cards and resets to single in %s',environment=>{
+    const doc=new DOMParser().parseFromString(purchaseCardHtml(environment),'text/html')
+    let height=24
+    doc.body.getBoundingClientRect=()=>({height} as DOMRect)
+    const parent={postMessage:vi.fn()}
+    let listener: (event:{source:unknown,data:unknown})=>void=()=>{}
+    let resize=()=>{}
+    class Observer{constructor(fn:()=>void){resize=fn}observe(){}}
+    runInNewContext(doc.querySelector('script')!.textContent!,{window:{parent,addEventListener:(_name:string,fn:typeof listener)=>{listener=fn}},document:doc,Intl,Date,URL,ResizeObserver:Observer})
+    const send=(data:unknown)=>listener({source:parent,data})
+    send({jsonrpc:'2.0',id:1,result:{}})
+    const render=(structuredContent:unknown)=>send({jsonrpc:'2.0',method:'ui/notifications/tool-result',params:{structuredContent}})
+    const build=(count:number)=>{
+      const rows=makeRows(count),cards=purchaseCardsFromQuery(batchQuery(rows,environment),rows.map(r=>r.id),environment)!
+      return {environment,result:{cards,count,total_eur:purchaseCardsTotal(cards)},card_html:cards.map(renderPurchaseCard)}
+    }
+    for(const count of [2,5,MAX_PURCHASE_CARDS]){
+      const envelope=build(count);height=count*150;render(envelope)
+      expect(doc.querySelectorAll('#card > .bpc')).toHaveLength(count)
+      expect(Array.from(doc.querySelectorAll('#card .bpc-name'),n=>n.textContent)).toEqual(envelope.result.cards.map(c=>c.item_name))
+      expect(doc.getElementById('summary')!.textContent).toContain(count+' purchases')
+      expect(doc.getElementById('summary')!.textContent).toContain(new Intl.NumberFormat('en',{style:'currency',currency:'EUR'}).format(envelope.result.total_eur!))
+      expect(parent.postMessage.mock.calls.at(-1)?.[0]).toMatchObject({method:'ui/notifications/size-changed',params:{height:height+2}})
+      const before=parent.postMessage.mock.calls.length;resize();expect(parent.postMessage.mock.calls).toHaveLength(before)
+    }
+    const envelope=build(5)
+    render(envelope)
+    const link=doc.querySelector<HTMLAnchorElement>('#card > .bpc:nth-child(5) a[href="'+envelope.result.cards[4].purchase_url+'"]')!
+    link.click()
+    expect(parent.postMessage.mock.calls.at(-1)?.[0]).toMatchObject({method:'ui/open-link',params:{url:envelope.result.cards[4].purchase_url}})
+    render({...envelope,card_html:envelope.card_html.slice(1)})
+    expect(doc.getElementById('card')!.hidden).toBe(true)
+    expect(doc.getElementById('summary')!.hidden).toBe(true)
+    render({...envelope,result:{...envelope.result,total_eur:0}})
+    expect(doc.querySelectorAll('#card .bpc')).toHaveLength(0)
+    render({...envelope,result:{...envelope.result,cards:[{...envelope.result.cards[0],environment:environment==='prod'?'dev':'prod'},...envelope.result.cards.slice(1)]}})
+    expect(doc.querySelectorAll('#card .bpc')).toHaveLength(0)
+    const unsafe=[...envelope.card_html]
+    unsafe[0]='<div class="bpc"><a href="'+envelope.result.cards[1].purchase_url+'">other card</a><script>alert(1)</script></div>'
+    render({...envelope,card_html:unsafe})
+    expect(doc.querySelector('#card > .bpc:first-child a[href]')).toBeNull()
+    expect(doc.querySelector('#card script')).toBeNull()
+    const single=envelope.result.cards[0]
+    render({environment,result:single,card_html:renderPurchaseCard(single)})
+    expect(doc.querySelectorAll('#card > .bpc')).toHaveLength(1)
+    expect(doc.getElementById('summary')!.hidden).toBe(true)
+  })
 })
