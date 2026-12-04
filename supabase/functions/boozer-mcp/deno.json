@@ -2,9 +2,12 @@
   "imports": {
     "@modelcontextprotocol/server": "npm:@modelcontextprotocol/server@2.4.0",
     "@supabase/supabase-js": "npm:@supabase/supabase-js@2.104.0",
-    "zod/v4": "npm:zod@4.3.6"
+    "zod/v4": "npm:zod@4.3.6",
+    "react": "npm:react@19.2.5",
+    "react-dom/server": "npm:react-dom@19.2.5/server"
   },
   "compilerOptions": {
-    "strict": true
+    "strict": true,
+    "jsx": "react"
   }
 }
