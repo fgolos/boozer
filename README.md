@@ -2,6 +2,10 @@
 
 A mobile-first PWA for tracking personal liquor/wine purchases and maintaining a wishlist.
 
+**Migration in progress:** the code in this working tree targets Neon DEV.
+The existing Production service remains on Supabase until separately approved
+and migrated. The Neon DEV MCP endpoint is not yet released.
+
 ## Features
 
 - 🔍 **Fast price comparison** — search past purchases across all stores
@@ -9,43 +13,28 @@ A mobile-first PWA for tracking personal liquor/wine purchases and maintaining a
 - ⚡ **Quick capture** — add purchases with typeahead on store/product names
 - 🛒 **Wishlist** — remember what to look for, tap to search, prompt to remove after purchase
 - 🍾 **Item normalization** — link purchase variants to canonical items
-- 📊 **Historical data** — import existing Excel/CSV purchase history
+- 📊 **Historical data** — import purchase history through the reviewed ChatGPT workflow
 
 ## Tech Stack
 
-- **Frontend:** Next.js 15 App Router, TypeScript, Tailwind CSS, PWA
-- **Backend:** Supabase (Postgres + Auth)
-- **Auth:** Passwordless email magic link via Supabase Auth
+- **Frontend:** Next.js App Router, TypeScript, Tailwind CSS, PWA
+- **DEV backend:** Neon PostgreSQL, Data API and Auth
+- **Auth:** Google sign-in
+- **Hosting:** Vercel
 
 ## Getting Started
 
 1. Clone the repo
-2. Copy `.env.local.example` to `.env.local` and fill in your Supabase credentials
-3. Run the SQL files in `supabase/schema.sql` and `supabase/rls.sql` in your Supabase project
-4. Install dependencies: `npm install`
-5. Start the dev server: `npm run dev`
+2. Copy `.env.local.example` to `.env.local` and configure the Neon DEV endpoints and a random cookie secret
+3. Install dependencies: `npm install`
+4. Start the dev server: `npm run dev`
 
-## Database Setup
-
-Run in order in the Supabase SQL editor:
-1. `supabase/schema.sql` — tables, functions, triggers
-2. `supabase/rls.sql` — row level security policies
-
-## Data Import
-
-To import historical purchase data from CSV:
-
-```bash
-NEXT_PUBLIC_SUPABASE_URL=<url> SUPABASE_SERVICE_ROLE_KEY=<key> IMPORT_USER_ID=<uuid> \
-  npx ts-node --esm scripts/import-excel.ts
-```
-
-See `scripts/sample-data.csv` for the expected CSV format.
-
-## Supabase Auth Settings
-
-In Supabase Dashboard → Auth → Settings:
-- Set refresh token lifetime to **90 days**
+The Neon schema and private contract are in `neon/`. Applying them to a new
+environment requires separate Auth, owner binding and MCP configuration; do
+not apply DEV settings to Production. Apply the Neon migrations in order,
+including the restrictive Data API policies that keep OAuth clients behind
+the MCP gateway. The existing `npm run db:*` commands still operate on
+Supabase and must not be used as Neon backup or restore commands.
 
 ## Testing
 
@@ -71,4 +60,7 @@ Week 1 testing is focused on fast unit tests for pure business logic.
 ## Documentation
 
 See [docs/SPEC.md](docs/SPEC.md) for the full product + technical specification.
-See [docs/SUPABASE_BACKUP_RUNBOOK.md](docs/SUPABASE_BACKUP_RUNBOOK.md) for backup/restore operations.
+See [docs/NEON_BACKUP_RUNBOOK.md](docs/NEON_BACKUP_RUNBOOK.md) for the Neon
+migration and recovery status. The existing
+[Supabase backup runbook](docs/SUPABASE_BACKUP_RUNBOOK.md) still applies to
+the current Production service.

@@ -1,12 +1,12 @@
 import { redirect, notFound } from 'next/navigation'
 import type { Metadata } from 'next'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, getUser } from '@/lib/neon/server'
 import PageHeader from '@/components/PageHeader'
 import CancelLink from '@/components/CancelLink'
 import PurchaseForm from '@/app/purchases/_components/PurchaseForm'
 import { ROUTES, route } from '@/lib/routes'
 import { loginPath, safeNext } from '@/lib/auth-next'
-import { isPurchaseId } from '@/supabase/functions/boozer-mcp/purchase-links'
+import { isPurchaseId } from '@/lib/mcp/purchase-links'
 
 export const metadata: Metadata = {
   title: 'Edit Purchase',
@@ -23,12 +23,12 @@ export default async function EditPurchasePage({
   const { returnTo } = await searchParams
   const safeReturnTo = returnTo ? safeNext(returnTo, ROUTES.purchases) : undefined
   const cancelHref = safeReturnTo ?? ROUTES.purchases
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const db = await createClient()
+  const user = await getUser()
   if (!user) redirect(loginPath(route.purchaseEdit(id, safeReturnTo)))
   if (!isPurchaseId(id)) notFound()
 
-  const { data: purchase } = await supabase
+  const { data: purchase } = await db
     .from('purchases')
     .select('*, store:stores(*), item:items(*)')
     .eq('id', id)
@@ -37,7 +37,7 @@ export default async function EditPurchasePage({
 
   if (!purchase) notFound()
 
-  const { data: latestPurchase } = await supabase
+  const { data: latestPurchase } = await db
     .from('purchases')
     .select('store_id')
     .eq('user_id', user.id)

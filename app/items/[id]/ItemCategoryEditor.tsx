@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { createClient } from '@/lib/supabase/client'
+import { createClient } from '@/lib/neon/client'
 import ErrorAlert from '@/components/ErrorAlert'
 
 type Props = {
@@ -10,7 +10,7 @@ type Props = {
 }
 
 export default function ItemCategoryEditor({ initialValue, onSave }: Props) {
-  const supabase = createClient()
+  const db = createClient()
   const [editing, setEditing] = useState(false)
   const [draftValue, setDraftValue] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -34,7 +34,7 @@ export default function ItemCategoryEditor({ initialValue, onSave }: Props) {
       setFetchError(null)
       setLoadingSuggestions(true)
 
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from('items')
         .select('category')
         .not('category', 'is', null)
@@ -62,7 +62,7 @@ export default function ItemCategoryEditor({ initialValue, onSave }: Props) {
     }, 250)
 
     return () => clearTimeout(timer)
-  }, [editing, supabase, value])
+  }, [editing, db, value])
 
   const cancelEditing = () => {
     setDraftValue(null)

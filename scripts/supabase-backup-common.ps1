@@ -62,3 +62,34 @@ function Get-BoozerArchiveDataList {
   foreach ($key in $expected) { if (-not $dataEntries.ContainsKey($key)) { throw "Missing archive table: $key" } }
   return @{ entries = @($expected | ForEach-Object { $dataEntries[$_] }); has_import = ($privateCount -eq 3) }
 }
+
+function Assert-BoozerCopyColumns {
+  param([Parameter(Mandatory=$true)][string]$Path, [int]$ExpectedCount = 8)
+  $copyTables = @{}
+  $inCopy = $false
+  foreach ($line in [IO.File]::ReadLines($Path)) {
+    if ($inCopy) {
+      if ($line -eq '\.') { $inCopy = $false }
+      continue
+    }
+    if ($line -match '^COPY (public|boozer_import)\.([a-z_]+) \(([^)]+)\) FROM stdin;$') {
+      $table = "$($Matches[1]).$($Matches[2])"
+      if ($copyTables.ContainsKey($table)) { throw "Repeated COPY header: $table" }
+      $copyTables[$table] = (($Matches[3] -split ',\s*' | Sort-Object) -join ',')
+      $inCopy = $true
+    }
+  }
+  if ($inCopy -or $copyTables.Count -ne $ExpectedCount) { throw 'Archive COPY coverage mismatch.' }
+  $columnSql = "select table_schema||'.'||table_name||'|'||string_agg(column_name,',' order by column_name) from information_schema.columns where table_schema in ('public','boozer_import') group by table_schema,table_name"
+  $targetColumns = @(Invoke-BoozerNative -Program 'psql' -Arguments @('-X','-A','-t','-v','ON_ERROR_STOP=1','-c',$columnSql))
+  foreach ($row in $targetColumns) {
+    $parts = $row -split '\|', 2
+    if ($copyTables.ContainsKey($parts[0])) {
+      if ($copyTables[$parts[0]] -ne (($parts[1] -split ',' | Sort-Object) -join ',')) {
+        throw "Target columns differ for $($parts[0])."
+      }
+      $copyTables.Remove($parts[0])
+    }
+  }
+  if ($copyTables.Count -ne 0) { throw 'Missing matching target tables.' }
+}

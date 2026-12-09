@@ -53,8 +53,8 @@ export type ActionResult<T = void> =
   | { success: true; data: T }
   | { success: false; error: string }
 
-export { computePricePerLiter, formatPricePerLiter, getPricePerLiterColor, buildItemPplRanges, getPurchasePplColor, formatPrice, getProductUrlLink, getHostname, formatDate } from '@/supabase/functions/boozer-mcp/shared/purchase-card-format'
-export type { PricePerLiter, ItemPplRange, PurchasePplInput, ProductUrlLink } from '@/supabase/functions/boozer-mcp/shared/purchase-card-format'
+export { computePricePerLiter, formatPricePerLiter, getPricePerLiterColor, buildItemPplRanges, getPurchasePplColor, formatPrice, getProductUrlLink, getHostname, formatDate } from '@/lib/mcp/shared/purchase-card-format'
+export type { PricePerLiter, ItemPplRange, PurchasePplInput, ProductUrlLink } from '@/lib/mcp/shared/purchase-card-format'
 
 export type SpendTotals = {
   day: number

@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
-import { PURCHASE_CARD_CSS } from '@/supabase/functions/boozer-mcp/shared/purchase-card-style'
+import { PURCHASE_CARD_CSS } from '@/lib/mcp/shared/purchase-card-style'
 import { GeoProvider } from '@/lib/context/GeoContext'
 
 export const metadata: Metadata = {

@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 import type { Metadata } from 'next'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, getUser } from '@/lib/neon/server'
 import PageHeader from '@/components/PageHeader'
 import CancelLink from '@/components/CancelLink'
 import { Suspense } from 'react'
@@ -16,14 +16,14 @@ export default async function NewPurchasePage({
 }: {
   searchParams: Promise<{ returnTo?: string; from_wishlist?: string }>
 }) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const db = await createClient()
+  const user = await getUser()
   if (!user) redirect(ROUTES.login)
 
   const { returnTo, from_wishlist } = await searchParams
   const cancelHref = returnTo ?? (from_wishlist ? ROUTES.home : ROUTES.purchases)
 
-  const { data: latestPurchase } = await supabase
+  const { data: latestPurchase } = await db
     .from('purchases')
     .select('store_id')
     .order('created_at', { ascending: false })

@@ -1,7 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, getUser } from '@/lib/neon/server'
 import type { ActionResult, Store } from '@/lib/types'
 import { ROUTES, route } from '@/lib/routes'
 
@@ -232,8 +232,8 @@ export async function createStore(
   geo_lat?: number | null,
   geo_lng?: number | null
 ): Promise<ActionResult<Store>> {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const db = await createClient()
+  const user = await getUser()
   if (!user) return { success: false, error: 'Not authenticated' }
 
   const trimmedName = name.trim()
@@ -242,7 +242,7 @@ export async function createStore(
   }
 
   // Check for duplicate store name (case-insensitive)
-  const { count } = await supabase
+  const { count } = await db
     .from('stores')
     .select('id', { count: 'exact', head: true })
     .eq('user_id', user.id)
@@ -252,7 +252,7 @@ export async function createStore(
     return { success: false, error: 'A store with this name already exists.' }
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from('stores')
     .insert({ user_id: user.id, name: trimmedName, geo_lat: geo_lat ?? null, geo_lng: geo_lng ?? null })
     .select()
@@ -268,11 +268,11 @@ export async function updateStore(
   id: string,
   updates: Partial<Pick<Store, 'name' | 'geo_lat' | 'geo_lng'>>
 ): Promise<ActionResult<Store>> {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const db = await createClient()
+  const user = await getUser()
   if (!user) return { success: false, error: 'Not authenticated' }
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from('stores')
     .update(updates)
     .eq('id', id)
@@ -288,12 +288,12 @@ export async function updateStore(
 }
 
 export async function deleteStore(id: string): Promise<ActionResult> {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const db = await createClient()
+  const user = await getUser()
   if (!user) return { success: false, error: 'Not authenticated' }
 
   // Check for purchases at this store
-  const { count, error: countError } = await supabase
+  const { count, error: countError } = await db
     .from('purchases')
     .select('id', { count: 'exact', head: true })
     .eq('store_id', id)
@@ -307,7 +307,7 @@ export async function deleteStore(id: string): Promise<ActionResult> {
     }
   }
 
-  const { error } = await supabase
+  const { error } = await db
     .from('stores')
     .delete()
     .eq('id', id)

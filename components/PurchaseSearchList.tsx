@@ -3,7 +3,7 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import type { ReactNode } from 'react'
-import { createClient } from '@/lib/supabase/client'
+import { createClient } from '@/lib/neon/client'
 import type { ItemPplRange, Purchase } from '@/lib/types'
 import { buildItemPplRanges, computePricePerLiter, getPurchaseDisplayName, getPurchasePplColor } from '@/lib/types'
 import PurchaseCard from '@/components/PurchaseCard'
@@ -24,7 +24,7 @@ type Props = {
   placeholder: string
   baseHref: string
   buildSearchHref: (query: string) => string
-  runSearch: (supabase: ReturnType<typeof createClient>, searchQuery: string, limit?: number) => Promise<Purchase[]>
+  runSearch: (db: ReturnType<typeof createClient>, searchQuery: string, limit?: number) => Promise<Purchase[]>
   sectionTitle: string | ((hasQuery: boolean) => string)
   sectionAction?: ReactNode
   sectionActionPlacement?: 'right' | 'afterCount' | 'center'
@@ -84,7 +84,7 @@ export default function PurchaseSearchList({
 
   const lastLocalUrlQueryRef = useRef(q)
   const requestVersionRef = useRef(0)
-  const supabase = useMemo(() => createClient(), [])
+  const db = useMemo(() => createClient(), [])
 
   // Sync URL to input only for external navigation (e.g. back/forward), never our own writes.
   useEffect(() => {
@@ -125,7 +125,7 @@ export default function PurchaseSearchList({
       }
 
       setLoading(true)
-      const nextResults = await runSearch(supabase, searchQuery, viewMode === 'table' ? undefined : 50)
+      const nextResults = await runSearch(db, searchQuery, viewMode === 'table' ? undefined : 50)
 
       // Keep only the latest query response so stale async responses cannot overwrite input/results.
       if (requestVersion !== requestVersionRef.current) {
@@ -138,7 +138,7 @@ export default function PurchaseSearchList({
     }, 300)
 
     return () => clearTimeout(timer)
-  }, [deferredInput, initialPurchases, runSearch, supabase, viewMode])
+  }, [deferredInput, initialPurchases, runSearch, db, viewMode])
 
   useEffect(() => {
     try {
@@ -162,7 +162,7 @@ export default function PurchaseSearchList({
     let isCancelled = false
 
     const loadItemRanges = async () => {
-      const { data } = await supabase
+      const { data } = await db
         .from('purchases')
         .select('item_id, unit_price_eur, unit_volume_ml')
         .in('item_id', itemIds)
@@ -179,7 +179,7 @@ export default function PurchaseSearchList({
     return () => {
       isCancelled = true
     }
-  }, [results, supabase, viewMode])
+  }, [results, db, viewMode])
 
   const sortedResults = useMemo(() => {
     if (!sortKey) {

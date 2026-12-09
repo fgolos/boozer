@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { createClient } from '@/lib/supabase/client'
+import { createClient } from '@/lib/neon/client'
 import { createPurchase, updatePurchase, deletePurchase } from '@/lib/actions/purchases'
 import { getItemVolumeHistory } from '@/lib/actions/items'
 import { deleteWishlistEntry } from '@/lib/actions/wishlist'
@@ -39,7 +39,7 @@ const QUANTITY_PRESETS = [1, 2, 3]
 export default function PurchaseForm(props: Props) {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const supabase = createClient()
+  const db = createClient()
   const { nearbyStore, setNearbyStore } = useGeo()
 
   const isEdit = props.mode === 'edit'
@@ -92,7 +92,7 @@ export default function PurchaseForm(props: Props) {
 
   useEffect(() => {
     if (isEdit || !preStoreId) return
-    supabase
+    db
       .from('stores')
       .select('*')
       .eq('id', preStoreId)
@@ -105,7 +105,7 @@ export default function PurchaseForm(props: Props) {
 
   useEffect(() => {
     if (isEdit || !preItemId) return
-    supabase
+    db
       .from('items')
       .select('*')
       .eq('id', preItemId)
@@ -132,7 +132,7 @@ export default function PurchaseForm(props: Props) {
 
     navigator.geolocation.getCurrentPosition(
       async (position) => {
-        const { data } = await supabase
+        const { data } = await db
           .from('stores')
           .select('*')
           .not('geo_lat', 'is', null)
@@ -161,7 +161,7 @@ export default function PurchaseForm(props: Props) {
     return () => {
       cancelled = true
     }
-  }, [isEdit, nearbyStore, pendingStoreName, preStoreId, setNearbyStore, store, supabase, useNearbyStorePrefill])
+  }, [isEdit, nearbyStore, pendingStoreName, preStoreId, setNearbyStore, store, db, useNearbyStorePrefill])
 
   const parseCoords = (value: string): { geo_lat: number; geo_lng: number } | null => {
     const trimmed = value.trim()

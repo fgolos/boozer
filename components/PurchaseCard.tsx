@@ -2,7 +2,7 @@ import Link from 'next/link'
 import type { Purchase } from '@/lib/types'
 import { getPurchaseDisplayName } from '@/lib/types'
 import { route } from '@/lib/routes'
-import PurchaseCardView, { AnchorLink, type CardLinkProps } from '@/supabase/functions/boozer-mcp/shared/purchase-card-view'
+import PurchaseCardView, { AnchorLink, type CardLinkProps } from '@/lib/mcp/shared/purchase-card-view'
 
 type Props = { purchase: Purchase; context?: 'default' | 'store' | 'item'; returnTo?: string; pplColor?: string }
 function PwaLink(p: CardLinkProps) {

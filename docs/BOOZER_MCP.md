@@ -1,5 +1,28 @@
 # Boozer MCP — Issue #18, DEV and Production active
 
+> **Neon migration in progress:** Production remains on the existing Supabase
+> implementation. The Neon/Vercel DEV replacement is a candidate, not a
+> released ChatGPT endpoint; its protected Vercel preview has MCP disabled.
+> The existing Supabase instructions below describe the current release and
+> its history, not the new candidate.
+
+On 2026-12-09, a separate temporary ChatGPT DEV app connected to the Neon
+candidate using OAuth. Read-only context, a synthetic purchase card, and a
+synthetic draft prepare/revise/read/discard passed through ChatGPT. The
+synthetic purchase, item and store were removed; no open drafts remained.
+The temporary app remains installed but its DEV gateway is disabled and the
+preview is protected again. Existing released apps were not changed.
+
+The Neon candidate includes restrictive Data API policies for OAuth tokens.
+Rollback-only SQL tests cover the policies, and normal PWA writes were
+verified. On an isolated synthetic Neon branch, a real public-client OAuth
+token could not read, insert, update or delete via the Data API, while the
+same synthetic owner's ordinary session could read and update. The API
+rejected that OAuth token with an audience error before reaching the RLS
+policies; the RLS-specific check remains a rollback-only SQL test. This
+fixture used a consent-skipping test client, not the actual ChatGPT client.
+Backup, migration and PROD cutover remain separate release gates.
+
 > **Current release (2026-12-03):** MCP v0.2.0 / backend contract v4 is deployed in both environments with separate OAuth bindings. Production read, full-history analytics, management draft create/revise/discard and combined plugin UAT passed; live Production commit remains to be verified on a real approved operation. The apps display as Boozer (Production) and Boozer DEV. Both channels are built from the same protocol 0.4.1 source; package versions are managed independently. The candidate rollout sections below document the original release gates, not current activation status. See [plugin release channels](BOOZER_PLUGIN_RELEASE.md).
 
 ## Architecture and status

@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useState } from 'react'
-import { createClient } from '@/lib/supabase/client'
+import { createClient } from '@/lib/neon/client'
 import type { Item } from '@/lib/types'
 import TypeaheadInput from './TypeaheadInput'
 
@@ -26,14 +26,14 @@ export default function ItemTypeaheadInput({
   statusTone = 'muted',
   statusLink = null,
 }: Props) {
-  const supabase = createClient()
+  const db = createClient()
   const [options, setOptions] = useState<Suggestion[]>([])
 
   const search = useCallback(
     async (q: string) => {
       const trimmed = q.trim()
       if (!trimmed) {
-        const { data: items } = await supabase
+        const { data: items } = await db
           .from('items')
           .select('*')
           .order('name')
@@ -42,7 +42,7 @@ export default function ItemTypeaheadInput({
         return
       }
 
-      const { data: items } = await supabase
+      const { data: items } = await db
         .from('items')
         .select('*')
         .or(`name.ilike.%${trimmed}%,category.ilike.%${trimmed}%`)
@@ -50,7 +50,7 @@ export default function ItemTypeaheadInput({
         .limit(10)
       setOptions((items ?? []).map((item) => ({ item })))
     },
-    [supabase]
+    [db]
   )
 
   return (

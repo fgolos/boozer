@@ -1,0 +1,80 @@
+name: Neon Production backup
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: neon-production-backup
+  cancel-in-progress: false
+jobs:
+  backup:
+    if: vars.NEON_PROD_BACKUP_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install PostgreSQL 18 client
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location https://www.postgresql.org/media/keys/ACCC4CF8.asc |
+            gpg --dearmor | sudo tee /usr/share/keyrings/postgresql-pgdg.gpg > /dev/null
+          echo 'deb [signed-by=/usr/share/keyrings/postgresql-pgdg.gpg] https://apt.postgresql.org/pub/repos/apt noble-pgdg main' |
+            sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql-client-18
+          echo /usr/lib/postgresql/18/bin >> "$GITHUB_PATH"
+      - name: Create and verify encrypted application backup
+        shell: bash
+        env:
+          PGHOST: ${{ secrets.NEON_PROD_PGHOST }}
+          PGPORT: '5432'
+          PGDATABASE: neondb
+          PGUSER: neondb_owner
+          PGPASSWORD: ${{ secrets.NEON_PROD_PGPASSWORD }}
+          PGSSLMODE: require
+          BOOZER_BACKUP_KEY: ${{ secrets.BOOZER_BACKUP_KEY }}
+        run: |
+          set -euo pipefail
+          : "${PGHOST:?Missing Neon Production host}"
+          : "${PGPASSWORD:?Missing Neon Production password}"
+          : "${BOOZER_BACKUP_KEY:?Missing backup encryption key}"
+          umask 077
+          work="$(mktemp -d "$RUNNER_TEMP/boozer-backup.XXXXXXXX")"
+          cleanup() {
+            rm -f -- "$work/plain.tar" "$work/verify.tar"
+            if [ -d "$work/backups" ]; then
+              while IFS= read -r -d '' dir; do
+                rm -f -- "$dir/application.dump" "$dir/meta.json"
+                rmdir -- "$dir"
+              done < <(find "$work/backups" -mindepth 1 -maxdepth 1 -type d -print0)
+              rmdir -- "$work/backups"
+            fi
+            rmdir -- "$work"
+          }
+          trap cleanup EXIT
+          pwsh -NoProfile -File scripts/neon-backup.ps1 \
+            -SourceEnvironment prod -SourceBranchId br-withered-boat-bg1x1qu8 -OutputRoot "$work/backups"
+          mapfile -t dirs < <(find "$work/backups" -mindepth 1 -maxdepth 1 -type d -print)
+          if [ "${#dirs[@]}" -ne 1 ]; then
+            echo 'Expected exactly one completed backup directory.' >&2
+            exit 1
+          fi
+          backup_dir="${dirs[0]}"
+          tar -C "$backup_dir" -cf "$work/plain.tar" application.dump meta.json
+          node scripts/neon-backup-crypt.mjs encrypt "$work/plain.tar" "$RUNNER_TEMP/boozer-neon-prod.enc"
+          node scripts/neon-backup-crypt.mjs decrypt "$RUNNER_TEMP/boozer-neon-prod.enc" "$work/verify.tar"
+          cmp --silent "$work/plain.tar" "$work/verify.tar"
+      - name: Upload encrypted backup
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: boozer-neon-prod-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/boozer-neon-prod.enc
+          if-no-files-found: error
+          retention-days: 30

@@ -13,7 +13,9 @@ Core goals:
 
 ## 2. Current Product Behavior (Source of Truth)
 
-This spec reflects the current app behavior and schema in production code.
+This spec describes the application behavior. The Neon/Vercel migration in
+this working tree is a DEV candidate; deployed Production still uses Supabase
+until its separately approved migration.
 
 Major characteristics:
 - Purchases are item-centric: `item_id` is mandatory in DB.
@@ -33,17 +35,18 @@ Frontend:
 - PWA manifest in `public/manifest.json`.
 
 Backend:
-- Supabase Auth + Postgres + RLS.
+- Neon Auth, Data API, PostgreSQL and RLS in the DEV candidate; Supabase in the deployed Production release.
 - Server writes via Next.js server actions (`lib/actions/*`).
 - Reads via server components and client components (as needed).
 
 Auth/session:
-- Supabase SSR client and middleware-based session refresh.
+- Google sign-in using Neon Auth and middleware-based session refresh in the DEV candidate.
 - User data isolation via per-table `user_id = auth.uid()` RLS policies.
 
 ## 4. Data Model
 
-Schema source: `supabase/schema.sql`.
+DEV schema source: `neon/schema.sql`. The deployed Production schema remains
+on Supabase until migration.
 
 ```sql
 create extension if not exists pgcrypto;
@@ -213,7 +216,7 @@ Capabilities:
 - Edit all numeric/date/notes/URL fields.
 - Edit optional `legacy_name` (positioned near bottom of form).
 - Delete purchase.
-- Purchase dates link directly to the purchase edit route; browser copy-link is available without an extra button. MCP returns the canonical environment-specific HTTPS URL without transient returnTo. The existing edit route checks authenticated ownership and returns not found for missing or inaccessible IDs. Google and magic-link authentication preserve validated same-origin destinations.
+- Purchase dates link directly to the purchase edit route; browser copy-link is available without an extra button. MCP returns the canonical environment-specific HTTPS URL without transient returnTo. The existing edit route checks authenticated ownership and returns not found for missing or inaccessible IDs. Google authentication preserves validated same-origin destinations.
 
 ## 8. Search Behavior
 
@@ -322,7 +325,7 @@ Main actions:
   - wishlist CRUD
 
 Write-path behavior:
-- Validate auth via server Supabase client.
+- Validate auth via the Neon server session in the DEV candidate.
 - Perform mutation under RLS.
 - Return typed success/error result.
 - Revalidate relevant routes.
@@ -402,7 +405,7 @@ supabase/
 ## 15. Acceptance Checklist
 
 Authentication and session:
-- [ ] Magic-link sign-in works end-to-end.
+- [ ] Google sign-in works end-to-end.
 - [ ] Authenticated routes are protected.
 
 Schema and integrity:

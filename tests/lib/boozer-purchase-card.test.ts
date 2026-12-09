@@ -1,17 +1,45 @@
 import { describe, expect, it, vi } from 'vitest'
 import { runInNewContext } from 'node:vm'
-import { purchaseCardFromQuery, getCardPplColor, purchaseCardsFromQuery, purchaseCardsTotal, resolveCardIds, MAX_PURCHASE_CARDS } from '@/supabase/functions/boozer-mcp/purchase-card-model'
-import { renderPurchaseCard } from '@/supabase/functions/boozer-mcp/purchase-card-render'
-import { purchaseCardHtml, purchaseCardUri, PURCHASE_CARD_META, PURCHASE_CARD_MIME } from '@/supabase/functions/boozer-mcp/purchase-card-ui'
-import { PURCHASE_APP_ORIGINS } from '@/supabase/functions/boozer-mcp/purchase-links'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { purchaseCardFromQuery, getCardPplColor, purchaseCardsFromQuery, purchaseCardsTotal, resolveCardIds, MAX_PURCHASE_CARDS } from '@/lib/mcp/purchase-card-model'
+import { renderPurchaseCard as renderCard } from '@/lib/mcp/purchase-card-render'
+import type { PurchaseCardData } from '@/lib/mcp/purchase-card-model'
+import { purchaseCardHtml, purchaseCardUri, PURCHASE_CARD_META, PURCHASE_CARD_MIME } from '@/lib/mcp/purchase-card-ui'
+import { PURCHASE_APP_ORIGINS } from '@/lib/mcp/purchase-links'
+import { makeHandler } from '@/lib/mcp/handler'
+import { DEV_ISSUER, resolveTarget } from '@/lib/mcp/security'
 
 const id = '12345678-1234-1234-1234-123456789abc'
+const renderPurchaseCard = (card: PurchaseCardData) => renderCard(card, renderToStaticMarkup)
 const itemId = '22345678-1234-1234-1234-123456789abc'
 const storeId = '32345678-1234-1234-1234-123456789abc'
 const row = { id, item_id: itemId, store_id: storeId, item_name: 'Synthetic <img src=x onerror=alert(1)>', category: 'Other',
   store_name: 'Synthetic store', purchased_at: '2026-01-15', quantity: 2,
   unit_volume_ml: 700, unit_price_eur: 12.30, product_url: 'https://www.example.com/merchant', notes: '<script>not executable</script> https://example.com/note', user_id: 'private' }
 const query = { environment: 'dev', contract_version: 4, matched_purchases: 1, group_by: [], rows: [row] }
+
+it('renders purchase cards through the MCP transport', async () => {
+  const target = resolveTarget({
+    BOOZER_MCP_ENV: 'dev', NEON_AUTH_BASE_URL: DEV_ISSUER,
+    BOOZER_MCP_RESOURCE_URL: 'http://localhost:3434/api/mcp',
+  })!
+  const rpc = vi.fn().mockResolvedValue({
+    data: { ...query, result_count: 1, next_offset: null, snapshot: 'fixture' },
+    error: null,
+  })
+  const response = await makeHandler({ rpc }, target).fetch(new Request(target.resource, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call',
+      params: { name: 'show_purchase_card', arguments: { id } } }),
+  }))
+  const body = await response.text()
+  expect(response.status).toBe(200)
+  expect(body).toContain('card_html')
+  expect(body).toContain('Synthetic')
+  expect(body).not.toContain('isError')
+  expect(rpc).toHaveBeenCalled()
+})
 
 describe('DEV purchase card data', () => {
   it('projects only the exact owned row and uses the DEV canonical URL', () => {

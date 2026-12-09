@@ -14,7 +14,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }))
 
-vi.mock('@/lib/supabase/client', () => ({
+vi.mock('@/lib/neon/client', () => ({
   createClient: () => ({
     from: () => ({
       select: () => ({ in: mocks.loadRanges }),

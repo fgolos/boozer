@@ -13,10 +13,11 @@ const purchaseId = '12345678-1234-1234-1234-123456789abc'
 beforeEach(() => {
   eq.mockClear()
   single.mockReset().mockResolvedValue({ data: { id: purchaseId } })
-  getUser.mockReset().mockResolvedValue({ data: { user: { id: 'user-id' } } })
+  getUser.mockReset().mockResolvedValue({ id: 'user-id' })
 })
 
-vi.mock('@/lib/supabase/server', () => ({
+vi.mock('@/lib/neon/server', () => ({
+  getUser,
   createClient: async () => {
     const query = {
       select: () => query,
@@ -28,7 +29,6 @@ vi.mock('@/lib/supabase/server', () => ({
       then: (resolve: (value: { data: [] }) => void) => resolve({ data: [] }),
     }
     return {
-      auth: { getUser },
       from: () => query,
     }
   },
@@ -117,7 +117,7 @@ describe('Direct purchase route authorization', () => {
   })
 
   it('redirects signed-out visitors without querying private data', async () => {
-    getUser.mockResolvedValueOnce({ data: { user: null } })
+    getUser.mockResolvedValueOnce(null)
     await expect(page()).rejects.toMatchObject({
       digest: expect.stringContaining('/login?next=' + encodeURIComponent('/purchases/' + purchaseId + '/edit'))
     })
