@@ -2,9 +2,13 @@
 
 A mobile-first PWA for tracking personal liquor/wine purchases and maintaining a wishlist.
 
-**Migration in progress:** the code in this working tree targets Neon DEV.
-The existing Production service remains on Supabase until separately approved
-and migrated. The Neon DEV MCP endpoint is not yet released.
+**Production status (2026-12-10):** the PWA is deployed on Vercel and uses Neon
+Production. Google sign-in, imported data and hosted reads/writes have been
+verified. Local development uses Neon DEV, which has its own Auth identity and
+database. The Vercel MCP route and OAuth metadata are deployed. Boozer and
+Boozer DEV use the Neon endpoints; the 1.1.0 protocol is published in both
+channels. Production reads reported 425 purchases. The owner reports removing
+the old Supabase plugins.
 
 ## Features
 
@@ -18,7 +22,7 @@ and migrated. The Neon DEV MCP endpoint is not yet released.
 ## Tech Stack
 
 - **Frontend:** Next.js App Router, TypeScript, Tailwind CSS, PWA
-- **DEV backend:** Neon PostgreSQL, Data API and Auth
+- **Database:** Neon PostgreSQL, Data API and Auth (separate DEV and Production)
 - **Auth:** Google sign-in
 - **Hosting:** Vercel
 
@@ -33,8 +37,34 @@ The Neon schema and private contract are in `neon/`. Applying them to a new
 environment requires separate Auth, owner binding and MCP configuration; do
 not apply DEV settings to Production. Apply the Neon migrations in order,
 including the restrictive Data API policies that keep OAuth clients behind
-the MCP gateway. The existing `npm run db:*` commands still operate on
-Supabase and must not be used as Neon backup or restore commands.
+the MCP gateway. `npm run db:backup` targets Neon. It requires an explicitly
+selected environment, a direct database connection and a Neon CLI login. It
+saves a database archive and selected Auth settings; roles and external
+configuration require separate recovery. Archive data can be restored to the
+same environment if its managed Auth and database schema are intact. Schema
+changes or loss of the Neon project still require manual recovery.
+
+The Neon DEV and Production environments use separate Auth configurations.
+See the [Neon backup and recovery runbook](docs/NEON_BACKUP_RUNBOOK.md) for
+current Production backup and rollback status. Routine database maintenance has
+two entry points, `scripts/backup.ps1` and `scripts/restore.ps1`:
+
+```powershell
+npm run db:backup -- -SourceEnvironment dev
+npm run db:backup -- -SourceEnvironment prod -ConfirmProduction
+npm run db:restore -- -Environment dev -ArchivePath 'backups\boozer-neon-dev-...' -ConfirmRestore
+npm run db:restore -- -RefreshDev -ConfirmRestore
+```
+
+Restore and refresh replace the target data and first save a safety backup.
+DEV refresh removes DEV drafts and retains DEV Auth and MCP settings. Production
+restore requires separate owner approval. Complete Google login after archive
+restore and a subsequent refresh was verified on a disposable DEV child using
+Neon's shared Google provider; see the runbook for recovery limits.
+The npm maintenance commands use Windows PowerShell; on other platforms invoke the
+scripts directly with `pwsh -NoProfile -File`. One-off migration wrappers and
+the unused encrypted backup workflow have been retired. SQL regression
+fixtures remain in `neon/tests/`.
 
 ## Testing
 
@@ -60,7 +90,5 @@ Week 1 testing is focused on fast unit tests for pure business logic.
 ## Documentation
 
 See [docs/SPEC.md](docs/SPEC.md) for the full product + technical specification.
-See [docs/NEON_BACKUP_RUNBOOK.md](docs/NEON_BACKUP_RUNBOOK.md) for the Neon
-migration and recovery status. The existing
-[Supabase backup runbook](docs/SUPABASE_BACKUP_RUNBOOK.md) still applies to
-the current Production service.
+See [docs/NEON_BACKUP_RUNBOOK.md](docs/NEON_BACKUP_RUNBOOK.md) for current
+Neon backup and recovery status.

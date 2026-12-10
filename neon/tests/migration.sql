@@ -14,7 +14,7 @@ select current_setting('neon.branch_id') as drill_branch \gset
 
 insert into neon_auth."user" (id, name, email, "emailVerified")
 values (:'drill_owner', 'Drill target', 'target@example.invalid', true);
-\ir ../../scripts/neon-migration-drill-before.sql
+\ir helpers/migration-before.sql
 
 insert into public.profiles (id, created_at)
 values ('11111111-1111-4111-8111-111111111111', '2020-01-01');
@@ -34,7 +34,7 @@ values
  ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', '11111111-1111-4111-8111-111111111111', 1, 'committed', 'committed',
   '{"receipt_key":"fixture"}', '{}', '{"environment":"prod"}');
 
-\ir ../../scripts/neon-migration-drill-after.sql
+\ir helpers/migration-after.sql
 
 do $fixture$
 begin

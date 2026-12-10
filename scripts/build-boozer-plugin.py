@@ -14,6 +14,10 @@ LEGACY = '.codex-plugin/plugin.json'
 ROOT = 'plugin.json'
 CHANNELS = {'prod': ('Boozer', 'boozer-protocol'),
             'dev': ('Boozer DEV', 'boozer-dev-protocol')}
+PROD_APP_ID = 'asdk_app_6b1a67233ecc8191a60f84298ce74281'
+DEV_APP_ID = 'asdk_app_6b193ba603c08191a8c7bc03f431ef81'
+PROD_ENDPOINT = 'Neon Production MCP endpoint `https://boozer-app.vercel.app/api/mcp`'
+DEV_ENDPOINT = 'Neon DEV MCP endpoint `https://boozer-dev-fgolos.vercel.app/api/mcp`'
 
 
 def require(condition, message):
@@ -28,22 +32,22 @@ def render(source, channel):
     # Transform explicit environment terms, not shared business rules.
     route = ('If the user requests DEV or a release/maintenance operation, stop this production workflow and use a separately authorized development/maintenance workflow; never reinterpret DEV as PROD.')
     cross = 'Never reuse an approval, draft ID or catalog ID from DEV in Production.'
-    for exact in (route, cross, 'Never use Boozer DEV,', '`boozer`', 'buvcwmdnvolbfvaypqti'):
+    for exact in (route, cross, 'Never use Boozer DEV,', PROD_ENDPOINT):
         require(exact in source, 'Review environment transformation: ' + exact)
     dev = source.replace(route, '__DEV_ROUTE__').replace(cross, '__DEV_CROSS__')
     dev = dev.replace('Never use Boozer DEV,', '__DEV_DENY__')
     dev = dev.replace('name: boozer-protocol\n', 'name: boozer-dev-protocol\n', 1)
     dev = dev.replace('description: ', 'description: Use ONLY for explicit Boozer DEV requests or deliberate selection of Boozer DEV. Never use for ordinary Boozer requests (those belong to Production). ', 1)
     dev = dev.replace('Boozer (Production)', 'Boozer DEV').replace('display name: `Boozer`', 'display name: `Boozer DEV`')
+    dev = dev.replace(PROD_ENDPOINT, DEV_ENDPOINT)
     dev = dev.replace('Production', 'DEV').replace('production project', 'development project')
     # Restore the Production mention in the discovery description.
     dev = dev.replace('those belong to DEV', 'those belong to Production', 1)
-    dev = dev.replace('`boozer`', '`boozer-dev`').replace('buvcwmdnvolbfvaypqti', 'frkiqzufgtcmruycajkp')
     dev = dev.replace('"prod"', '"dev"')
     dev = dev.replace('__DEV_DENY__', 'Never use Boozer (Production),')
     dev = dev.replace('__DEV_ROUTE__', 'Require an explicit DEV request or deliberate selection of Boozer DEV before any call. Ordinary Boozer requests belong to Production and are outside this skill. DEV is for synthetic fixtures, regression and explicitly requested test operations, not real purchase imports. For release/maintenance operations use a separately authorized maintenance workflow; never reinterpret DEV as PROD or silently fall back to Production.')
     dev = dev.replace('__DEV_CROSS__', 'Never reuse an approval, draft ID or catalog ID from Production in DEV. Never transfer DEV data, drafts, IDs or approvals to Production.')
-    require('buvcwmdnvolbfvaypqti' not in dev and '"prod"' not in dev, 'DEV routing leak')
+    require('https://boozer-app.vercel.app/api/mcp' not in dev and '"prod"' not in dev, 'DEV routing leak')
     require('Boozer DEV' in dev and '"dev"' in dev and '__DEV_' not in dev, 'DEV routing incomplete')
     return dev
 
@@ -63,6 +67,10 @@ def build(source, channel, base, version, output):
     require(legacy['interface']['displayName'] == display and legacy['apps'] == './.app.json', 'Wrong channel or binding')
     require(set(app['apps']) == {legacy['name']}, 'Expected one existing App binding')
     require(re.fullmatch(r'asdk_app_[a-zA-Z0-9_-]+', app['apps'][legacy['name']]['id']) is not None, 'Invalid App ID')
+    if channel == 'prod':
+        require(app['apps'][legacy['name']]['id'] == PROD_APP_ID, 'Wrong Production App binding')
+    else:
+        require(app['apps'][legacy['name']]['id'] == DEV_APP_ID, 'Wrong DEV App binding')
     require(version_tuple(version) > version_tuple(legacy['version']), 'New plugin version must increase')
     if root is None:
         require(set(legacy) <= {'name','version','description','author','interface','apps','keywords','skills'}, 'Review unsupported legacy fields')

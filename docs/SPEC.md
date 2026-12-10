@@ -13,9 +13,8 @@ Core goals:
 
 ## 2. Current Product Behavior (Source of Truth)
 
-This spec describes the application behavior. The Neon/Vercel migration in
-this working tree is a DEV candidate; deployed Production still uses Supabase
-until its separately approved migration.
+This spec describes application behavior. DEV and Production use separate
+Neon environments, with the PWA and MCP endpoint hosted on Vercel.
 
 Major characteristics:
 - Purchases are item-centric: `item_id` is mandatory in DB.
@@ -35,24 +34,23 @@ Frontend:
 - PWA manifest in `public/manifest.json`.
 
 Backend:
-- Neon Auth, Data API, PostgreSQL and RLS in the DEV candidate; Supabase in the deployed Production release.
+- Neon Auth, Data API, PostgreSQL and RLS in separate DEV and Production environments.
 - Server writes via Next.js server actions (`lib/actions/*`).
 - Reads via server components and client components (as needed).
 
 Auth/session:
-- Google sign-in using Neon Auth and middleware-based session refresh in the DEV candidate.
+- Google sign-in using Neon Auth.
 - User data isolation via per-table `user_id = auth.uid()` RLS policies.
 
 ## 4. Data Model
 
-DEV schema source: `neon/schema.sql`. The deployed Production schema remains
-on Supabase until migration.
+Schema source: `neon/schema.sql` and `neon/migrations/`.
 
 ```sql
 create extension if not exists pgcrypto;
 
 create table public.profiles (
-  id          uuid primary key references auth.users(id) on delete cascade,
+  id          uuid primary key references neon_auth."user"(id) on delete cascade,
   created_at  timestamptz not null default now()
 );
 
@@ -325,7 +323,7 @@ Main actions:
   - wishlist CRUD
 
 Write-path behavior:
-- Validate auth via the Neon server session in the DEV candidate.
+- Validate auth via the Neon server session.
 - Perform mutation under RLS.
 - Return typed success/error result.
 - Revalidate relevant routes.
@@ -336,7 +334,7 @@ RLS policy model remains straightforward:
 - All user-scoped tables enforce ownership via `user_id = auth.uid()`.
 - Profiles table uses `id = auth.uid()`.
 
-Policy file: `supabase/rls.sql`.
+Policies are defined in `neon/schema.sql` and `neon/migrations/`.
 
 ## 14. Project Structure (Current)
 
@@ -393,13 +391,13 @@ lib/
   actions/
   context/GeoContext.tsx
   geo.ts
-  supabase/
+  neon/
   types.ts
 
-supabase/
+neon/
   schema.sql
-  rls.sql
-  seed.sql
+  migrations/
+  tests/
 ```
 
 ## 15. Acceptance Checklist
@@ -446,7 +444,7 @@ Metadata and titles:
 
 ## 16. ChatGPT purchase import (Issue #12)
 
-ChatGPT Plus handles multimodal extraction, web enrichment and conversational review; the existing Supabase connector invokes an admin-only private `boozer_import` schema. The PWA has optional manufacturer and Difford URL fields on Items; existing purchase data remains unchanged by the migration. Persistent drafts, explicit revision/hash approval, atomic commit, exact replay receipts, confirmed aliases and optional selected wishlist removal are provided by the migration. See [ChatGPT import](CHATGPT_IMPORT.md) for deployment, security boundary, exact plugin contract and DEV UAT. Production release was explicitly authorized on 2026-12-03 after DEV UAT, regression, verified backup and hosted restore. The normal protocol is Production-only; synthetic tests stay in DEV.
+ChatGPT handles extraction, enrichment and review through the Boozer MCP app and private `boozer_import` schema. Persistent drafts, explicit revision/hash approval, atomic commit, exact replay receipts, confirmed aliases and optional wishlist removal are supported. See [MCP deployment](BOOZER_MCP.md) and [plugin release channels](BOOZER_PLUGIN_RELEASE.md) for the current transport and contract. Ordinary use is Production-only; synthetic tests stay in DEV.
 
 ---
 

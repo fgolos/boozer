@@ -4,11 +4,13 @@ on:
     paths:
       - 'plugins/boozer-protocol/**'
       - 'scripts/build-boozer-plugin.py'
+      - 'tests/test_boozer_plugin_channels.py'
       - '.github/workflows/boozer-plugin-channels.yml'
   pull_request:
     paths:
       - 'plugins/boozer-protocol/**'
       - 'scripts/build-boozer-plugin.py'
+      - 'tests/test_boozer_plugin_channels.py'
       - '.github/workflows/boozer-plugin-channels.yml'
 permissions:
   contents: read
@@ -20,3 +22,4 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 scripts/build-boozer-plugin.py --check
+      - run: python3 -m unittest discover -s tests -p test_boozer_plugin_channels.py

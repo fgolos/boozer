@@ -24,8 +24,15 @@ end $safety$;
 do $refresh$
 declare
   source_owner uuid;
-  target_owner uuid := boozer_import.bound_owner('dev');
+  target_environment text := current_setting('boozer.target_environment');
+  target_owner uuid;
 begin
+  if target_environment = 'prod' then
+    select id into strict target_owner from neon_auth."user" where not coalesce(banned, false);
+  else
+    target_owner := boozer_import.bound_owner(target_environment);
+  end if;
+
   if (select count(*) from refresh_profiles) <> 1 then raise exception 'Source profile count mismatch'; end if;
   select id into source_owner from refresh_profiles;
   if (select count(*) from refresh_owner_binding) <> 1
@@ -37,6 +44,13 @@ begin
      or exists (select from refresh_drafts where owner_id is distinct from source_owner)
      or exists (select from refresh_aliases where owner_id is distinct from source_owner) then
     raise exception 'Source ownership or environment mismatch';
+  end if;
+
+  if target_environment = 'prod' then
+    insert into public.profiles (id, created_at)
+      select target_owner, created_at from refresh_profiles;
+    insert into boozer_import.owner_binding (owner_id, environment)
+      values (target_owner, target_environment);
   end if;
 
   truncate table public.stores, public.items, public.purchases, public.wishlist_entries,
@@ -65,7 +79,7 @@ begin
         'receipt', null, 'updated_at', now()) else '{}'::jsonb end)).*
     from refresh_drafts d;
 
-  if boozer_import.bound_owner('dev') is distinct from target_owner
+  if boozer_import.bound_owner(target_environment) is distinct from target_owner
      or exists (select from boozer_import.drafts where status = 'open') then
     raise exception 'Target binding or draft safety failed';
   end if;

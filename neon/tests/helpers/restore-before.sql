@@ -1,10 +1,17 @@
 select set_config('boozer.restore_branch', :'restore_branch', true);
+\if :{?allow_live_dev}
+\else
+\set allow_live_dev false
+\endif
+select set_config('boozer.allow_live_dev', :'allow_live_dev', true);
 
 do $restore$
 begin
   if current_setting('neon.project_id') <> 'red-flower-26241035'
      or current_setting('neon.branch_id') <> current_setting('boozer.restore_branch')
-     or current_setting('neon.branch_id') in ('br-withered-boat-bg1x1qu8', 'br-soft-water-bg6s59qi')
+     or current_setting('neon.branch_id') = 'br-withered-boat-bg1x1qu8'
+     or (current_setting('neon.branch_id') = 'br-soft-water-bg6s59qi'
+         and current_setting('boozer.allow_live_dev') <> 'true')
      or current_database() <> 'neondb' or current_user <> 'neondb_owner' then
     raise exception 'Incorrect restore drill target';
   end if;

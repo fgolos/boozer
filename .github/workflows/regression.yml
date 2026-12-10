@@ -33,33 +33,16 @@ jobs:
           NEON_AUTH_COOKIE_SECRET: fixture-only-secret-at-least-32-characters
           NEON_DATA_API_URL: https://data.fixture.example/neondb/rest/v1
           NEXT_PUBLIC_NEON_DATA_API_URL: https://data.fixture.example/neondb/rest/v1
-  recovery:
+  backup-restore-guards:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_PASSWORD: fixture-only
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: PostgreSQL client
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y postgresql-client-16
-          echo /usr/lib/postgresql/16/bin >> "$GITHUB_PATH"
-      - name: Disposable backup and restore rehearsal
+      - name: Neon backup guards (mocked)
         shell: pwsh
-        run: ./scripts/test-backup-restore.ps1
+        run: ./tests/test-neon-environment.ps1
   neon-sql:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
@@ -70,6 +53,17 @@ jobs:
           POSTGRES_PASSWORD: fixture-only
         ports:
           - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      postgres16:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: fixture-only
+        ports:
+          - 5433:5432
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s
@@ -105,6 +99,7 @@ jobs:
           done
           psql -X -v ON_ERROR_STOP=1 -f neon/tests/restore.sql
           psql -X -v ON_ERROR_STOP=1 -f neon/tests/refresh.sql
+          psql -X -v ON_ERROR_STOP=1 -f neon/tests/refresh_prod.sql
           psql -X -v ON_ERROR_STOP=1 -v source_owner=99999999-9999-4999-8999-999999999999 -f neon/tests/refresh.sql
           if psql -X -v ON_ERROR_STOP=1 -v stale_safety=1 -f neon/tests/refresh.sql > /tmp/refresh-stale.log 2>&1; then
             echo 'Stale safety backup was not rejected' >&2
@@ -112,4 +107,17 @@ jobs:
           fi
           grep -F 'Target changed since safety backup' /tmp/refresh-stale.log
           psql -X -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF EXISTS (SELECT FROM public.profiles) OR EXISTS (SELECT FROM neon_auth.\"user\") THEN RAISE EXCEPTION 'Stale refresh did not roll back'; END IF; END \$\$;"
+      - name: Run recovery data integration tests
+        env:
+          PGPORT: '5433'
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres -c "CREATE ROLE neondb_owner LOGIN PASSWORD 'fixture-only'; CREATE ROLE anonymous; CREATE ROLE authenticated; CREATE ROLE boozer_mcp_gateway; GRANT anonymous, authenticated TO neondb_owner;"
+          createdb -U postgres -O neondb_owner boozer_recovery_test
+          export PGUSER=neondb_owner PGDATABASE=boozer_recovery_test
+          psql -X -v ON_ERROR_STOP=1 -f neon/tests/local_fixture.sql
+          psql -X -v ON_ERROR_STOP=1 -f neon/schema.sql
+          for migration in neon/migrations/*.sql; do
+            psql -X -v ON_ERROR_STOP=1 -f "$migration"
+          done
+          pwsh -NoProfile -File tests/test-recovery-data.ps1
 

@@ -26,7 +26,7 @@ values ('99999999-9999-4999-8999-999999999999', 'dev');
 insert into public.wishlist_entries(id, user_id, text)
 values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '99999999-9999-4999-8999-999999999999', 'Before restore');
 
-\ir ../../scripts/neon-restore-drill-before.sql
+\ir helpers/restore-before.sql
 insert into restore_profiles(id, created_at)
 values ('99999999-9999-4999-8999-999999999999', '2020-01-01');
 insert into restore_binding(owner_id, environment)
@@ -41,7 +41,7 @@ values ('dddddddd-dddd-4ddd-8ddd-dddddddddddd', '99999999-9999-4999-8999-9999999
 insert into boozer_import.drafts(id, owner_id, revision, approval_hash, status, payload, preview)
 values ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', '99999999-9999-4999-8999-999999999999',
         1, 'same-environment', 'open', '{"fixture":true}', '{}');
-\ir ../../scripts/neon-restore-drill-after.sql
+\ir helpers/restore-after.sql
 
 do $fixture$
 begin

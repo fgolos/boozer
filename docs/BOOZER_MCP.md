@@ -1,17 +1,96 @@
-# Boozer MCP — Issue #18, DEV and Production active
+# Boozer MCP — Neon/Vercel deployment and migration history
 
-> **Neon migration in progress:** Production remains on the existing Supabase
-> implementation. The Neon/Vercel DEV replacement is a candidate, not a
-> released ChatGPT endpoint; its protected Vercel preview has MCP disabled.
-> The existing Supabase instructions below describe the current release and
-> its history, not the new candidate.
+> **Current state (2026-12-10):** the Production PWA now runs on Vercel and
+> Neon. The owner reports uninstalling the old Supabase DEV and PROD plugins;
+> their endpoints and app identities have not been changed. The new
+> `https://boozer-app.vercel.app/api/mcp` route and resource metadata are
+> deployed. Neon Production OAuth is enabled with CIMD on and legacy DCR off;
+> `NEON_MCP_DATABASE_URL` is configured as a Vercel Production secret and the
+> restricted gateway role has LOGIN enabled; successful MCP requests verified
+> the deployed credential through the gateway. The endpoint also returns the
+> expected unauthenticated challenge. The replacement app `Boozer` (formerly
+> `Boozer Neon PROD`) completed
+> OAuth, and the verified Production binding is enabled. A read-only ChatGPT
+> query reported 425 purchases, and Vercel logged successful MCP requests.
+> The owner published the Production protocol at version `1.1.0`; Plugin
+> Creator reported the expected App binding and a skill hash matching the
+> prepared package. A subsequent read-only ChatGPT smoke test reported
+> `prod`, contract v4 and 425 purchases. A read-only
+> Plugin Creator check reported DEV version `1.1.0`, the expected DEV App
+> binding, and a skill hash matching the prepared local package. A limited
+> DEV UAT is recorded below. At the owner's request, Vercel Require Log In is
+> off and the Neon DEV binding is enabled for ongoing DEV access through
+> Google/OAuth. The `boozer_mcp_gateway` database role has `LOGIN=true`.
+> Do not reinstall the legacy Supabase apps. Boozer and Boozer DEV now use
+> their separate Neon-backed Vercel MCP endpoints.
+
+The current apps use the Boozer protocol hosted by the Vercel application.
+The Supabase configuration and UAT below are historical records, not active
+deployment instructions.
+
+The former Supabase-backed Production app was App ID
+`asdk_app_6b11b7faa9448191abe952d32233a3e9`, version `1.1.3`, with the endpoint
+`https://buvcwmdnvolbfvaypqti.supabase.co/functions/v1/boozer-mcp`. Its ChatGPT
+settings did not expose the OAuth client ID or callback URI. Plugin Creator's
+`update_plugin` tool does not support changing MCP configuration. No connector
+URL retarget was attempted. The owner approved creating a replacement
+Production ChatGPT app with a new App ID while retaining the old app. The
+replacement app, now named `Boozer`, supplied its client ID and redirect URI
+in OAuth. The owner later reported uninstalling the old Supabase plugin.
+
+On 2026-12-09, Neon DEV received a snapshot of Supabase Production
+application data. The DEV Neon MCP binding was disabled at that time; do not
+use the temporary test app for real imports or reuse Production approvals in
+DEV.
 
 On 2026-12-09, a separate temporary ChatGPT DEV app connected to the Neon
 candidate using OAuth. Read-only context, a synthetic purchase card, and a
 synthetic draft prepare/revise/read/discard passed through ChatGPT. The
 synthetic purchase, item and store were removed; no open drafts remained.
-The temporary app remains installed but its DEV gateway is disabled and the
-preview is protected again. Existing released apps were not changed.
+At the end of that 2026-12-09 test, the temporary app remained installed, its
+DEV gateway was disabled and the preview was protected again. Existing
+released apps were not changed.
+
+## DEV UAT follow-up (2026-12-10)
+
+The connected `Boozer DEV` app's read-only `get_import_context` returned
+`environment=dev` and `result.contract_version=4`. One `prepare_import` call
+created an open synthetic draft with a single €13.37 purchase; the preview
+showed one new store, item and category, with no duplicate candidates.
+Wishlist and aliases were unchanged. The draft remains open at revision 1,
+awaiting explicit approval; `commit_import` and other write tools were not
+called. Production was not accessed.
+
+After that UAT, Vercel `Require Log In` was restored and the Neon DEV singleton
+binding disabled. Do not reuse the DEV draft or its approval hash in Production.
+
+After the DEV 1.1.0 release was identified, a new ChatGPT conversation
+reported protocol 0.4.5 loaded and verified `environment=dev`, contract v4.
+It displayed a synthetic €13.37 purchase locally, but did not call
+`prepare_import` because the request said not to save anything. This did not
+test a server draft or commit. Vercel Require Log In and the disabled DEV
+binding were restored afterwards.
+
+Later on 2026-12-10, the owner requested ongoing DEV access: the DEV singleton
+binding was enabled and Vercel `Require Log In` disabled. An unauthenticated
+request to `/purchases` redirected to login and an MCP request returned 401.
+The new DEV protocol then created a separate synthetic server draft for
+€13.37 and returned its revision 1 preview. Following owner approval, ChatGPT
+reported a successful commit and exact replay, then found one purchase for
+€13.37 in DEV. With owner approval, the synthetic purchase, item and store
+were removed in the DEV PWA. Counts returned to 425 purchases, 272 items and
+65 stores; no items matched the test category. Categories are derived from
+item values. The earlier open draft is separate.
+On the same DEV release, ChatGPT also reported creating a separate draft,
+revising it from €13.37 to €13.38 (revision 1 to 2), independently reading
+the new preview, and discarding it. A subsequent read showed `discarded` with
+empty payload and preview; no purchase was committed in that test.
+
+The migration candidate was built successfully in the separate protected
+Vercel DEV project on 2026-12-09. The automatic feature-branch preview in
+the existing Production Vercel project failed because that project's preview
+environment does not contain Neon DEV configuration. It did not deploy to
+Production; do not copy DEV credentials into Production to fix this preview.
 
 The Neon candidate includes restrictive Data API policies for OAuth tokens.
 Rollback-only SQL tests cover the policies, and normal PWA writes were
@@ -23,46 +102,46 @@ policies; the RLS-specific check remains a rollback-only SQL test. This
 fixture used a consent-skipping test client, not the actual ChatGPT client.
 Backup, migration and PROD cutover remain separate release gates.
 
-> **Current release (2026-12-03):** MCP v0.2.0 / backend contract v4 is deployed in both environments with separate OAuth bindings. Production read, full-history analytics, management draft create/revise/discard and combined plugin UAT passed; live Production commit remains to be verified on a real approved operation. The apps display as Boozer (Production) and Boozer DEV. Both channels are built from the same protocol 0.4.1 source; package versions are managed independently. The candidate rollout sections below document the original release gates, not current activation status. See [plugin release channels](BOOZER_PLUGIN_RELEASE.md).
+> **Historical release (2026-12-03):** MCP v0.2.0 / backend contract v4 was deployed in both environments with separate OAuth bindings. Production read, full-history analytics, management draft create/revise/discard and combined plugin UAT passed; live Production commit remained unverified. The apps displayed as Boozer (Production) and Boozer DEV. Both channels were built from the same protocol 0.4.1 source; package versions were managed independently. See [plugin release channels](BOOZER_PLUGIN_RELEASE.md) for current status.
 
-## Architecture and status
+## Vercel/Neon Production endpoint (read-only verification complete)
 
-An isolated Supabase Edge Function uses the official MCP TypeScript SDK v2 (legacy and modern transport supported by the SDK), the existing Supabase Auth OAuth 2.1 server, and one fixed-dispatch database gateway. No generic SQL tool, no service-role key, no changes to the existing Production plugin. The original prototype was hard-pinned to project frkiqzufgtcmruycajkp (boozer-dev). Version 0.2.0 adds a separately gated Production target; Production has not been activated. DEV OAuth and live management UAT passed; see the follow-up below.
+The new Production resource URL is
+`https://boozer-app.vercel.app/api/mcp`. The Production deployment now has the
+Neon Auth and Data API settings and the restricted gateway connection string.
+Neon Auth's OAuth provider is configured with this login page, consent page
+and MCP server/resource URL:
 
-Both DB setup scripts are review candidates outside automatic migrations. Never run DEV_SETUP.sql on PROD. It denies OAuth-issued bearer tokens direct domain-table and storage-object CRUD through restrictive RLS, keeps the normal app session policies, binds one verified owner and registered OAuth client, and gives a dedicated security-definer gateway access only to existing private RPCs. The private implementation currently explicitly requires postgres; the gateway does not relax those checks. No generic SQL dispatch or caller-supplied environment. The existing approval hash/revision protocol remains procedural human approval, not cryptographic proof that a human saw the preview. For stronger enforcement consider separate in-app approval before PROD.
+- Login: `https://boozer-app.vercel.app/auth/mcp-login`
+- Consent: `https://boozer-app.vercel.app/auth/mcp-consent`
+- Resource: `https://boozer-app.vercel.app/api/mcp`
 
-## Restore DEV and preflight
+CIMD is enabled and legacy Dynamic Client Registration is disabled. A
+Production redeployment after adding `NEON_MCP_DATABASE_URL` is ready; an
+unauthenticated request receives HTTP 401 and the protected-resource metadata
+route returns HTTP 200 with the Neon Auth issuer. The gateway login role is
+`boozer_mcp_gateway`; it has login, no elevated role attributes or memberships,
+no direct binding-table access and execute permission only on the gateway
+function. ChatGPT's observed OAuth request identifies the client as
+`https://chatgpt.com/oauth/client.json`, redirect URI as
+`https://chatgpt.com/connector_platform_oauth_redirect`, and requests
+`openid email offline_access`. The exact client and redirect, along with the
+verified Neon Production owner, have been configured in Vercel and deployed.
+The replacement app completed OAuth. The Production consent, active owner and
+session, client and resource were checked; the matching singleton binding was
+enabled with owner approval. An enabled binding also permits write-capable
+tools subject to their existing approval checks.
 
-1. Confirm DEV is active and correct project ref, bound owner, contract version 4, existing grants, RLS (including all storage objects, views and functions), Auth session columns and active Auth hooks. Do not pause Production or incur charges without owner approval.
-2. Run current regression SQL and make a backup. Review DEV_SETUP.sql, verify no existing hook would be overwritten, and generate the actual migration using the repository workflow. Verify the migration on DEV with rollback-only tests before applying. Confirm all REST/storage access using OAuth tokens is denied except the narrow gateway.
-3. Build the Edge function: with Deno installed, run deno check and deno test, resolve/pin transitive packages and commit the generated deno.lock. The direct dependency versions in deno.json are pinned; lock generation and actual runtime compatibility are release gates.
-4. Configure Supabase OAuth Server with a dedicated pre-registered public PKCE client and exact ChatGPT redirect URI from the connector management page. Do not enable DCR. The DEV preview now provides an explicit consent UI at /auth/mcp-consent. Configure this path and the verified DEV preview site URL in Auth settings; allow the exact preview /auth/callback URL for Google sign-in. Existing Google login is the identity mechanism, not the OAuth resource authorization itself. Confirm consent displays scopes, client identity and approved resource, and prevents untrusted redirects and CSRF.
-5. The token hook pins aud to the single registered resource and adds a signed client-specific permission claim; use the supported resource-indicator binding or verify authorization/token request resource handling before UAT. Supabase default aud=authenticated is deliberately rejected. Verify normal Google/magic-link login unchanged. Validate exact client id, owner and resource in the gateway before enabling.
-6. Populate the singleton binding only from a verified registered client, set enabled=true after the policy tests, with the exact registered callback URI. No custom Edge secrets are needed; the DB rechecks the owner, client, resource, and live OAuth session on every call, including before MCP discovery. No service-role key is used. Deployment must explicitly use verify_jwt=false because the function validates the token itself via Auth getClaims, checks all bound claims and the gateway verifies the Auth session. Confirm unauthenticated requests are challenged and no domain data is accessible. Do not change PROD secrets, settings, project or plugin.
+During early verification, a read-only query reported 425 Production
+purchases. Later checks confirmed the Production 1.1.0 app and its Neon
+binding. The Supabase app was reported uninstalled. Keep the Supabase service
+only for rollback until Neon recovery and the final data/configuration review
+are complete.
 
-## MCP connector setup after verified DEV deployment
+## Retired Supabase implementation
 
-Name: Boozer DEV. Server URL: https://frkiqzufgtcmruycajkp.supabase.co/functions/v1/boozer-mcp. Authentication: OAuth, pre-registered client with PKCE. Discovery metadata is public; no tool invocation or tool discovery is available until the OAuth token and enabled DB binding pass checks. The OAuth flow and audience must be verified before handing over UAT.
-
-## UAT / release gates
-
-- Validate discovery and OAuth in ordinary Chat without Work credits; check unauthenticated, wrong client, owner, audience, issuer, expired and revoked session; normal PWA sign-in; direct REST/storage deny; no generic SQL.
-- Read catalog and full analytics, exercise pagination, record lookup and snapshot changes.
-- Prepare synthetic DEV draft, correct it with expected revision, read it back, review full preview. Reject stale revision/hash; explicitly approve current revision/hash, commit, verify saved data in DEV UI and exact replay; test duplicate receipt, rollback, wishlist opt-in and management/enrichment. Never import real purchases or copy DEV data to PROD.
-- Confirm CI, SDK integration check, SQL negative tests and Auth consent tests. Record exact deployment commit and test results. Prepare a draft PR for review; obtain explicit release approval before merge or Production activation. Production guards must remain fail-closed and activation separately approved.
-
-## DEV UAT follow-up
-
-Live OAuth and ChatGPT transport, analytics, persisted draft create/revise/read, commit and exact replay passed. The analytics filter schema now explicitly lists v4 fields; period filtering uses inclusive from/through. The consent UI is branded and responsive; authorization logic is unchanged. No Production activation is included. Retest updated tool schemas, UI, and purchase import/duplicate paths before release.
-
-## Production candidate (not activated)
-
-The shared TypeScript source resolves exactly two known project URLs; unknown URLs fail closed. Production Edge requires server-side BOOZER_MCP_PROD_ENABLED=true in the Production project only. The Production consent page separately requires BOOZER_MCP_PROD_ENABLED=true and VERCEL_ENV=production; never enable this in Preview. Issuer, resource, origin, claims and gateway environment must match. No request parameter can change the environment. DEV remains enabled only on its exact project. PROD_SETUP.sql is a separate explicit review script, not an automatic migration. It requires the existing prod owner binding and starts with an empty disabled binding. Do not copy DEV owner, client, session, draft or data IDs.
-
-Release sequence (explicit approval required): restore PROD if needed without pausing DEV or incurring charges without approval; verify correct project and contract v4, backup and domain counts, inspect Auth hook configuration and existing grants/RLS; review and test PROD_SETUP in a rollback transaction; apply only reviewed PROD SQL; deploy Edge with Production flag initially off; deploy reviewed main build with consent route disabled until configured; configure separate registered PKCE client with exact new callback, existing site URL and consent path; enable Production flag(s) and the independently verified binding only after tests; connect separate Production app; confirm read-only analytics and normal PWA login, then migrate protocol. Do not switch old protocol until verified. Emergency stop: disable the PROD binding and flags, revoke dedicated OAuth client sessions; keep legacy workflow until cutover verified. Never overwrite another Auth hook. Preserve current PWA site URL and callbacks.
-
-Dedicated read-only GitHub Actions Deno check pins the setup action and Deno version, checks the SDK entrypoint, and produces a dependency lock for review. Commit the reviewed generated lock before Production and enforce frozen resolution thereafter.
-
-## Purchase deep links (Issue #24, candidate v0.2.1)
-
-The Edge adapter adds `purchase_url` to individual rows of ungrouped `query_purchases` and owned purchase results of `get_management_record`. This is presentation metadata, not a stored field or change to backend contract v4; snapshots and merchant product_url are unchanged. No links for aggregates or other record types. The shared helper pins the existing Production domain and the existing DEV preview branch alias. Keep the DEV alias serving the reviewed DEV build before deploying the DEV Edge update; if retiring that branch, first migrate the stable DEV alias and Auth callback allowlist. Do not copy DEV links to PROD. Verify both Google and email redirects, copy action, invalid/foreign IDs and exact MCP detail results in DEV. Separate owner approval gates Production deployment and protocol publication.
+The former Edge Function deployment guide, Supabase OAuth setup and release
+checklists were removed after the Neon/Vercel migration. Historical changes
+remain in Git history. Current plugin status and operational instructions are
+in [plugin release channels](BOOZER_PLUGIN_RELEASE.md) and
+[Neon backup and recovery](NEON_BACKUP_RUNBOOK.md).

@@ -1,44 +1,44 @@
 # Boozer ChatGPT import
 
-> **Current transport (2026-12-03):** ordinary conversations use the dedicated Boozer (Production) app; explicitly requested synthetic DEV workflows use Boozer DEV. The former direct-SQL connector workflow below is historical implementation/release evidence, not an authorized conversational transport. The private SQL contract remains behind the fixed MCP gateway. See [plugin release channels](BOOZER_PLUGIN_RELEASE.md) and [MCP deployment](BOOZER_MCP.md).
+> **Current transport (2026-12-10):** ordinary conversations use the dedicated Boozer (Production) app; explicitly requested synthetic DEV workflows use Boozer DEV. Both use Neon through the Vercel MCP gateway. The Supabase instructions and release notes below are historical evidence, not current deployment or recovery instructions. See [plugin release channels](BOOZER_PLUGIN_RELEASE.md), [MCP deployment](BOOZER_MCP.md), and [Neon recovery](NEON_BACKUP_RUNBOOK.md).
 
-Implemented in Issue #12 / PR #13. ChatGPT is the multimodal UI/AI; existing Supabase connector calls PostgreSQL; Boozer PWA remains the system of record. No Azure service or separate MCP server. Item forms expose the new links.
+Originally implemented in Issue #12 / PR #13 using a Supabase connector; Boozer PWA remains the system of record. Item forms expose the new links.
 
 ## Production release — 2026-12-03
 
 Both reviewed migration files were applied to `boozer` (project ref `buvcwmdnvolbfvaypqti`). Supabase recorded `chatgpt_import` as 20261203074341 and `maximum_enrichment` as 20261203074350; the DEV history retains the original repository migration filenames. Do not replay already applied migrations merely because recorded versions differ between projects. Production single-owner binding was verified against the sole Auth-linked profile and all existing domain ownership. Original 421 purchases, 269 Items, 65 Stores and 7 wishlist entries, EUR 7169.04 total, are unchanged; original five-table data SHA-256 before/after migrations is `a5c8aa1f0e95522d4fbc526146597a6b4e2b01afb4bc410fea4c2d2c0317438c` (excludes the two newly added nullable Item columns). No DEV data, drafts, aliases or approval transferred. Owner-approved Production release only; no purchases imported as part of release. Boozer Protocol 0.2.0 source is Production-only. DEV remains for separately authorized maintenance and tests.
 
-## Deploy safely
+## Historical Supabase deployment
 
-Apply `supabase/migrations/20261202191424_chatgpt_import.sql` once to the intended project. DEV application was recorded by Supabase as version 20261202191424. The baseline DEV schema already exists (older baseline migration history was empty; do not blindly replay old migrations). The migration creates a private schema only. No public domain data/schema change. Explicitly verify the intended project and single actual profile against auth.users and existing domain ownership before binding. For DEV only, using the admin connector:
-
-```sql
-insert into boozer_import.owner_binding(singleton,owner_id,environment)
-select true,p.id,'dev' from public.profiles p join auth.users u on u.id=p.id
-where (select count(*) from public.profiles)=1
-and not exists (select 1 from public.purchases x where x.user_id<>p.id)
-and not exists (select 1 from public.items x where x.user_id<>p.id)
-and not exists (select 1 from public.stores x where x.user_id<>p.id)
-and not exists (select 1 from public.wishlist_entries x where x.user_id<>p.id)
-returning environment;
-```
-Require exactly one returned binding; if already bound verify, do not overwrite. DEV ref frkiqzufgtcmruycajkp. Production deployment, owner binding ('prod') and production plugin switch were explicitly authorized for PR #13. For any future release obtain explicit authorization and verify the actual target separately. Never transfer DEV binding or test data to production. Use a separately verified production profile and actual project.
+The original release used Supabase Auth and SQL migrations. Its deployment
+instructions, SQL setup and tests have been removed from the working tree after
+the Neon cutover; the dated release facts below remain historical. Use the
+current [MCP deployment](BOOZER_MCP.md) and [Neon recovery](NEON_BACKUP_RUNBOOK.md)
+documentation for active procedures.
 
 ## Contract
 
 Canonical shared skill: [Boozer Protocol](../plugins/boozer-protocol/skills/boozer-protocol/SKILL.md). It documents the current MCP contract. Build separate App-backed channel update archives with the existing private App manifests as described in [plugin release channels](BOOZER_PLUGIN_RELEASE.md). Direct SQL is not a conversational fallback.
 
-All functions SECURITY INVOKER, fixed pg_catalog search_path, private schema privileges revoked from public/anon/authenticated/service_role; import requires postgres. All three tables have RLS enabled with deliberately no end-user policies. The connector itself retains full administrative SQL capabilities. The protocol cannot technically constrain it. Bound owner rejects unexpected multiple profiles. Read context is owner-scoped; commit checks references, matches and wishlist again under write-conflicting locks, validates draft revision/hash, and uses one transaction with a stored receipt for exact idempotent retry. Confirming in chat is procedural; a hash is not a cryptographic proof of a user's approval. Draft expiry is 30 days, extended on revisions; expired drafts cannot be used and can be discarded. Receipt keys prevent duplicate documents; same-day store/item candidates require explicit review for genuinely separate purchases. No automatic deletion or cleanup of original attachments in ChatGPT; Boozer never stores those originals. Purchase totals exclude explicitly noted separate adjustments.
+The current transport is the fixed Boozer MCP gateway, not a SQL connector.
+Environment, owner, client and available tools are bound and validated by the
+server. Reads are owner-scoped; writes use reviewed, revision-bound previews
+and atomic commits with replay receipts. The skill documents the current tool
+contract and operating limits. A hash identifies the reviewed revision; it is
+not cryptographic proof of user approval.
 
 ## Tests / UAT
 
-DEV-only `supabase/tests/chatgpt_import.sql` uses rollback-only synthetic fixtures, including an actual foreign-owner fixture from an unused DEV auth identity. A successful DO completion means all assertions passed. Requires single bound profile plus second DEV auth identity. Includes a transient trigger injecting a failure on the second purchase, then verifies complete rollback. Run only on an isolated DEV, not production or concurrently with other tests. Verify counts after execution and inspect Supabase security advisors. Existing private-schema RLS-without-policy INFO is intentional; other public/auth warnings are pre-existing, not changed by this migration.
+The former Supabase test SQL and direct-connector UAT instructions have been
+retired. Current SQL regression fixtures live under `neon/tests/`; DEV protocol
+testing and release status are tracked in [plugin release channels](BOOZER_PLUGIN_RELEASE.md).
 
-Owner-facing UAT: in normal ChatGPT select private Boozer Protocol with Supabase connected; upload Baltic XL receipt (5 prices 31.99,29.99,21.99,15.99,14.49; EUR 114.45) and inspect/revise proposal. Confirm missing Chinola volume and category choices; wishlist removals opt-in. Save, resume, approve exact revision once in DEV; verify records and idempotent retry. Original receipt not stored in repo/database. Check DEV PWA if configured. No production data changes until explicit approval.
+## Historical Supabase backups
 
-## Backups
-
-New backup archives use one custom-format snapshot of both schemas, verified by a full archive read and SHA-256 manifest. The supported restore is transactional data recovery into a matching pre-provisioned schema; it preserves Auth, platform objects, RLS and grants. See SUPABASE_BACKUP_RUNBOOK.md. The disposable CI restore rehearsal and hosted DEV-to-DEV recovery passed; the owner supplied verified fresh pre-release PROD backup logs on 2026-12-03. After schema releases create a new matching-schema backup. Full project recovery also requires Auth, storage and platform recovery. Never copy DEV data into PROD.
+The Supabase-specific backup scripts and CI rehearsal were retired after the
+Neon cutover. Current recovery status and limitations are documented in
+[NEON_BACKUP_RUNBOOK.md](NEON_BACKUP_RUNBOOK.md). Production and DEV data remain
+isolated; never copy DEV data into PROD.
 
 ## Maximum Enrichment (contract version 2)
 

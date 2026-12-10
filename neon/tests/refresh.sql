@@ -22,7 +22,7 @@ values ('99999999-9999-4999-8999-999999999999', 'dev');
 insert into public.wishlist_entries(id, user_id, text)
 values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '99999999-9999-4999-8999-999999999999', 'Old DEV');
 
-\ir ../../scripts/neon-refresh-drill-before.sql
+\ir helpers/refresh-before.sql
 insert into safety_profiles select * from public.profiles;
 insert into safety_stores select * from public.stores;
 insert into safety_items select * from public.items;
@@ -48,7 +48,7 @@ values
 \if :{?stale_safety}
 update public.wishlist_entries set text = 'Changed after safety backup';
 \endif
-\ir ../../scripts/neon-refresh-drill-after.sql
+\ir helpers/refresh-after.sql
 
 do $fixture$
 begin

@@ -29,7 +29,7 @@ A phased, hobby-scale testing plan to prevent regressions and learn real-world Q
 ## Tier 2: Real-World Learning (Month 2)
 
 ### ☐ Server Action Test (createItem)
-- Learn mocking Supabase
+- Mock Neon data access
 - Test success, validation, duplicate detection
 - Effort: 1-1.5 hours
 - Where: `tests/lib/actions/items.test.ts`
