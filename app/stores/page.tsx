@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 import type { Metadata } from 'next'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, getUser } from '@/lib/neon/server'
 import PageHeader from '@/components/PageHeader'
 import BottomNav from '@/components/BottomNav'
 import StoresList from './StoresList'
@@ -12,16 +12,16 @@ export const metadata: Metadata = {
 }
 
 export default async function StoresPage() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const db = await createClient()
+  const user = await getUser()
   if (!user) redirect(ROUTES.login)
 
   const [{ data: stores }, { data: purchases }] = await Promise.all([
-    supabase
+    db
       .from('stores')
       .select('*')
       .order('name'),
-    supabase
+    db
       .from('purchases')
       .select('store_id, purchased_at, quantity, unit_price_eur'),
   ])

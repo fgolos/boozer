@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 import type { Metadata } from 'next'
-import { createClient } from '@/lib/supabase/server'
+import { getUser } from '@/lib/neon/server'
 import PageHeader from '@/components/PageHeader'
 import CancelLink from '@/components/CancelLink'
 import NewStoreForm from './NewStoreForm'
@@ -15,8 +15,7 @@ export default async function NewStorePage({
 }: {
   searchParams: Promise<{ returnTo?: string }>
 }) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getUser()
   if (!user) redirect(ROUTES.login)
   const { returnTo } = await searchParams
   const cancelHref = returnTo ?? ROUTES.stores

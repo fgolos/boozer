@@ -1,4 +1,4 @@
-import { purchasePath } from '@/supabase/functions/boozer-mcp/purchase-links'
+import { purchasePath } from '@/lib/mcp/purchase-links'
 
 export const ROUTES = {
   home: '/',
@@ -9,7 +9,6 @@ export const ROUTES = {
   storesNew: '/stores/new',
   items: '/items',
   itemsNew: '/items/new',
-  authCallback: '/auth/callback',
   authSignout: '/auth/signout',
 } as const
 

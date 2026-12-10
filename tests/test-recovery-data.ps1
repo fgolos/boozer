@@ -1,0 +1,112 @@
+$ErrorActionPreference = 'Stop'
+if ($env:PGHOST -ne '127.0.0.1' -or $env:PGDATABASE -ne 'boozer_recovery_test' -or
+    $env:PGUSER -ne 'neondb_owner') {
+  throw 'This test requires the dedicated local boozer_recovery_test database.'
+}
+$psql = (Get-Command psql -CommandType Application | Select-Object -First 1).Source
+$root = Join-Path ([IO.Path]::GetTempPath()) ("boozer-recovery-test-" + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $root | Out-Null
+. (Join-Path $PSScriptRoot '..\scripts\backup-common.ps1')
+. (Join-Path $PSScriptRoot '..\scripts\recovery-data.ps1')
+
+# The local fixture has a deliberately smaller Auth schema than managed Neon.
+$boozerAuthTables = @('neon_auth.user','neon_auth.session','neon_auth.oauthClient','neon_auth.oauthConsent')
+function Assert-BoozerDatabaseConnection { }
+function psql {
+  if (($args -join ' ') -match 'neon\.project_id') {
+    $global:LASTEXITCODE = 0
+    return 'red-flower-26241035|br-synthetic-recovery|neondb|neondb_owner'
+  }
+  & $psql @args
+  $global:LASTEXITCODE = $LASTEXITCODE
+}
+function Run-Sql {
+  param([string]$Sql)
+  $Sql | & $psql -X -q -v ON_ERROR_STOP=1
+  if ($LASTEXITCODE -ne 0) { throw 'Fixture SQL failed.' }
+}
+function Save-Dump {
+  param([string]$Path)
+  & pg_dump --format=custom --no-owner "--file=$Path"
+  if ($LASTEXITCODE -ne 0) { throw 'Fixture backup failed.' }
+}
+function Get-Scalar {
+  param([string]$Sql)
+  $value = @($Sql | & $psql -X -A -t -v ON_ERROR_STOP=1)
+  if ($LASTEXITCODE -ne 0) { throw 'Fixture query failed.' }
+  return $value[0].Trim()
+}
+
+$source = Join-Path $root 'source.dump'
+$safety = Join-Path $root 'safety.dump'
+$current = Join-Path $root 'current.dump'
+try {
+  if ((Get-Scalar 'select count(*) from neon_auth."user"') -ne '0' -or
+      (Get-Scalar 'select count(*) from public.profiles') -ne '0') {
+    throw 'Recovery test database must be empty.'
+  }
+  Run-Sql @'
+INSERT INTO neon_auth."user" (id,name,email,"emailVerified") VALUES ('11111111-1111-4111-8111-111111111111','PROD','prod@example.invalid',true);
+INSERT INTO public.profiles(id) VALUES ('11111111-1111-4111-8111-111111111111');
+INSERT INTO boozer_import.owner_binding(owner_id,environment) VALUES ('11111111-1111-4111-8111-111111111111','prod');
+INSERT INTO public.stores(id,user_id,name) VALUES ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','11111111-1111-4111-8111-111111111111','PROD store');
+INSERT INTO boozer_import.drafts(id,owner_id,revision,approval_hash,status,payload,preview)
+VALUES ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','11111111-1111-4111-8111-111111111111',1,'prod-approval','open','{}','{}');
+INSERT INTO boozer_mcp.binding(environment,owner_id,client_id,resource,enabled)
+VALUES ('prod','11111111-1111-4111-8111-111111111111','prod-client','https://prod.invalid',false);
+'@
+  Save-Dump $source
+  Run-Sql @'
+DELETE FROM boozer_mcp.binding;
+DELETE FROM boozer_import.drafts;
+DELETE FROM boozer_import.owner_binding;
+DELETE FROM neon_auth."user";
+INSERT INTO neon_auth."user" (id,name,email,"emailVerified") VALUES ('22222222-2222-4222-8222-222222222222','DEV','dev@example.invalid',true);
+INSERT INTO public.profiles(id) VALUES ('22222222-2222-4222-8222-222222222222');
+INSERT INTO boozer_import.owner_binding(owner_id,environment) VALUES ('22222222-2222-4222-8222-222222222222','dev');
+INSERT INTO public.wishlist_entries(id,user_id,text) VALUES ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','22222222-2222-4222-8222-222222222222','Old DEV');
+INSERT INTO boozer_mcp.binding(environment,owner_id,client_id,resource,enabled)
+VALUES ('dev','22222222-2222-4222-8222-222222222222','dev-client','https://dev.invalid',true);
+'@
+  Save-Dump $safety
+  Invoke-BoozerDataRecovery -SourceDump $source -SafetyDump $safety -Mode refresh -TargetBranchId 'br-synthetic-recovery'
+  $result = Get-Scalar @'
+SELECT (SELECT count(*) FROM public.stores WHERE name='PROD store' AND user_id='22222222-2222-4222-8222-222222222222')||'|'||
+       (SELECT count(*) FROM neon_auth."user" WHERE id='22222222-2222-4222-8222-222222222222')||'|'||
+       (SELECT count(*) FROM boozer_import.drafts)||'|'||
+       (SELECT count(*) FROM boozer_mcp.binding WHERE environment='dev' AND client_id='dev-client' AND enabled)||'|'||
+       (SELECT count(*) FROM public.wishlist_entries)
+'@
+  if ($result -ne '1|1|0|1|0') { throw "Refresh result mismatch: $result" }
+
+  Save-Dump $current
+  Run-Sql "INSERT INTO public.wishlist_entries(id,user_id,text) VALUES ('dddddddd-dddd-4ddd-8ddd-dddddddddddd','22222222-2222-4222-8222-222222222222','Concurrent change')"
+  $failed = $false
+  try { Invoke-BoozerDataRecovery -SourceDump $source -SafetyDump $current -Mode refresh -TargetBranchId 'br-synthetic-recovery' }
+  catch { if ($_.Exception.Message -notmatch 'psql failed') { throw }; $failed = $true }
+  if (-not $failed -or (Get-Scalar "select count(*) from public.wishlist_entries where id='dddddddd-dddd-4ddd-8ddd-dddddddddddd'") -ne '1') {
+    throw 'Stale safety backup did not preserve the concurrent change.'
+  }
+  Save-Dump $current
+  Invoke-BoozerDataRecovery -SourceDump $safety -SafetyDump $current -Mode restore -TargetBranchId 'br-synthetic-recovery'
+  $result = Get-Scalar @'
+SELECT (SELECT count(*) FROM public.wishlist_entries WHERE text='Old DEV')||'|'||
+       (SELECT count(*) FROM public.stores)||'|'||
+       (SELECT count(*) FROM neon_auth."user" WHERE id='22222222-2222-4222-8222-222222222222')
+'@
+  if ($result -ne '1|0|1') { throw "Archive restore result mismatch: $result" }
+  Run-Sql 'ALTER TABLE public.stores ADD COLUMN recovery_schema_drift integer'
+  Save-Dump $current
+  $failed = $false
+  try { Invoke-BoozerDataRecovery -SourceDump $safety -SafetyDump $current -Mode restore -TargetBranchId 'br-synthetic-recovery' }
+  catch { if ($_.Exception.Message -notmatch 'schema differs') { throw }; $failed = $true }
+  if (-not $failed -or (Get-Scalar "select count(*) from public.wishlist_entries where text='Old DEV'") -ne '1') {
+    throw 'Schema mismatch was not rejected without changing data.'
+  }
+  Write-Host 'PASS: refresh isolation, stale safety protection, archive data restore and schema drift rejection.'
+} finally {
+  foreach ($file in @($source,$safety,$current)) {
+    if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file -Force }
+  }
+  if (Test-Path -LiteralPath $root) { Remove-Item -LiteralPath $root -Force }
+}

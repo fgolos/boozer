@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import PurchaseCardView from '@/supabase/functions/boozer-mcp/shared/purchase-card-view'
+import PurchaseCardView from '@/lib/mcp/shared/purchase-card-view'
 import PurchaseCard from '@/components/PurchaseCard'
-import { renderPurchaseCard } from '@/supabase/functions/boozer-mcp/purchase-card-render'
+import { renderPurchaseCard } from '@/lib/mcp/purchase-card-render'
 import type { Purchase } from '@/lib/types'
-import type { PurchaseCardData } from '@/supabase/functions/boozer-mcp/purchase-card-model'
-import { PURCHASE_APP_ORIGINS } from '@/supabase/functions/boozer-mcp/purchase-links'
+import type { PurchaseCardData } from '@/lib/mcp/purchase-card-model'
+import { PURCHASE_APP_ORIGINS } from '@/lib/mcp/purchase-links'
 
 const origin=PURCHASE_APP_ORIGINS.dev
 const id='12345678-1234-1234-1234-123456789abc'
@@ -17,7 +17,7 @@ describe('shared purchase card',()=>{
   it('renders the same structure, classes, text, merchant and color in both adapters',()=>{
     const purchase={id,item_id:itemId,store_id:storeId,item:{id:itemId,name:card.item_name,category:card.category},store:{id:storeId,name:card.store_name},purchased_at:card.purchased_at,quantity:card.quantity,unit_volume_ml:card.unit_volume_ml,unit_price_eur:String(card.unit_price_eur),product_url:card.product_url,notes:null} as Purchase
     const pwa=parse(renderToStaticMarkup(<PurchaseCard purchase={purchase} pplColor={card.ppl_color}/>))
-    const mcp=parse(renderPurchaseCard(card))
+    const mcp=parse(renderPurchaseCard(card, renderToStaticMarkup))
     expect(pwa.querySelector('.bpc')!.textContent).toBe(mcp.querySelector('.bpc')!.textContent)
     expect(pwa.querySelector('.bpc-ppl')!.className).toBe(mcp.querySelector('.bpc-ppl')!.className)
     expect(pwa.querySelector('.bpc-ppl')!.classList.contains('bpc-green')).toBe(true)

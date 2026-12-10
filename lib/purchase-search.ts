@@ -1,8 +1,8 @@
-import type { createClient } from '@/lib/supabase/client'
+import type { createClient } from '@/lib/neon/client'
 import { comparePurchasesByRecency } from '@/lib/types'
 import type { Purchase } from '@/lib/types'
 
-type SupabaseClient = ReturnType<typeof createClient>
+type DataClient = ReturnType<typeof createClient>
 
 function mergeAndSortByRecency(
   groups: Array<Purchase[] | null | undefined>,
@@ -33,18 +33,18 @@ function maybeLimit<T>(query: T, limit: number | undefined): T {
     return query
   }
 
-  // Supabase builders are fluent and preserve type shape after .limit().
+  // PostgREST builders are fluent and preserve type shape after .limit().
   return (query as T & { limit: (count: number) => T }).limit(limit)
 }
 
 export async function searchAllPurchases(
-  supabase: SupabaseClient,
+  db: DataClient,
   searchQuery: string,
   limit: number | undefined = 50
 ): Promise<Purchase[]> {
   const [{ data: byName }, { data: byItem }, { data: byStore }, { data: byNotes }, { data: byItemCategory }] = await Promise.all([
     maybeLimit(
-      supabase
+      db
         .from('purchases')
         .select('*, store:stores(*), item:items(*)')
         .ilike('legacy_name', `%${searchQuery}%`)
@@ -54,7 +54,7 @@ export async function searchAllPurchases(
     ),
     // !inner forces an inner join so PostgREST filters on item.name work correctly
     maybeLimit(
-      supabase
+      db
         .from('purchases')
         .select('*, store:stores(*), item:items!inner(*)')
         .ilike('item.name', `%${searchQuery}%`)
@@ -64,7 +64,7 @@ export async function searchAllPurchases(
     ),
     // !inner forces an inner join so PostgREST filters on store.name work correctly
     maybeLimit(
-      supabase
+      db
         .from('purchases')
         .select('*, store:stores!inner(*), item:items(*)')
         .ilike('store.name', `%${searchQuery}%`)
@@ -73,7 +73,7 @@ export async function searchAllPurchases(
       limit
     ),
     maybeLimit(
-      supabase
+      db
         .from('purchases')
         .select('*, store:stores(*), item:items(*)')
         .ilike('notes', `%${searchQuery}%`)
@@ -83,7 +83,7 @@ export async function searchAllPurchases(
     ),
     // !inner forces an inner join so PostgREST filters on item.category work correctly
     maybeLimit(
-      supabase
+      db
         .from('purchases')
         .select('*, store:stores(*), item:items!inner(*)')
         .ilike('item.category', `%${searchQuery}%`)
@@ -103,14 +103,14 @@ export async function searchAllPurchases(
 }
 
 export async function searchPurchasesForStore(
-  supabase: SupabaseClient,
+  db: DataClient,
   storeId: string,
   searchQuery: string,
   limit: number | undefined = 50
 ): Promise<Purchase[]> {
   const [{ data: byName }, { data: byItem }, { data: byNotes }, { data: byItemCategory }] = await Promise.all([
     maybeLimit(
-      supabase
+      db
         .from('purchases')
         .select('*, store:stores(*), item:items(*)')
         .eq('store_id', storeId)
@@ -121,7 +121,7 @@ export async function searchPurchasesForStore(
     ),
     // !inner forces an inner join so PostgREST filters on item.name work correctly
     maybeLimit(
-      supabase
+      db
         .from('purchases')
         .select('*, store:stores(*), item:items!inner(*)')
         .eq('store_id', storeId)
@@ -131,7 +131,7 @@ export async function searchPurchasesForStore(
       limit
     ),
     maybeLimit(
-      supabase
+      db
         .from('purchases')
         .select('*, store:stores(*), item:items(*)')
         .eq('store_id', storeId)
@@ -142,7 +142,7 @@ export async function searchPurchasesForStore(
     ),
     // !inner forces an inner join so PostgREST filters on item.category work correctly
     maybeLimit(
-      supabase
+      db
         .from('purchases')
         .select('*, store:stores(*), item:items!inner(*)')
         .eq('store_id', storeId)
@@ -162,14 +162,14 @@ export async function searchPurchasesForStore(
 }
 
 export async function searchPurchasesForItem(
-  supabase: SupabaseClient,
+  db: DataClient,
   itemId: string,
   searchQuery: string,
   limit: number | undefined = 50
 ): Promise<Purchase[]> {
   const [{ data: byStore }, { data: byNotes }] = await Promise.all([
     maybeLimit(
-      supabase
+      db
         .from('purchases')
         .select('*, store:stores!inner(*), item:items(*)')
         .eq('item_id', itemId)
@@ -179,7 +179,7 @@ export async function searchPurchasesForItem(
       limit
     ),
     maybeLimit(
-      supabase
+      db
         .from('purchases')
         .select('*, store:stores(*), item:items(*)')
         .eq('item_id', itemId)

@@ -1,18 +1,18 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, getUser } from '@/lib/neon/server'
 import type { ActionResult, WishlistEntry } from '@/lib/types'
 
 export async function createWishlistEntry(
   text: string,
   notes?: string | null
 ): Promise<ActionResult<WishlistEntry>> {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const db = await createClient()
+  const user = await getUser()
   if (!user) return { success: false, error: 'Not authenticated' }
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from('wishlist_entries')
     .insert({ user_id: user.id, text, notes: notes ?? null })
     .select()
@@ -27,11 +27,11 @@ export async function updateWishlistEntry(
   id: string,
   updates: Partial<Pick<WishlistEntry, 'text' | 'notes'>>
 ): Promise<ActionResult<WishlistEntry>> {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const db = await createClient()
+  const user = await getUser()
   if (!user) return { success: false, error: 'Not authenticated' }
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from('wishlist_entries')
     .update(updates)
     .eq('id', id)
@@ -45,11 +45,11 @@ export async function updateWishlistEntry(
 }
 
 export async function deleteWishlistEntry(id: string): Promise<ActionResult> {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const db = await createClient()
+  const user = await getUser()
   if (!user) return { success: false, error: 'Not authenticated' }
 
-  const { error } = await supabase
+  const { error } = await db
     .from('wishlist_entries')
     .delete()
     .eq('id', id)

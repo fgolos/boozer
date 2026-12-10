@@ -25,8 +25,8 @@ export default function ItemPurchasesSearchList({
     : route.itemDetail(itemId, parentReturnTo)
 
   const runSearch = useCallback(
-    (supabase: Parameters<typeof searchPurchasesForItem>[0], searchQuery: string, limit?: number) => (
-      searchPurchasesForItem(supabase, itemId, searchQuery, limit)
+    (db: Parameters<typeof searchPurchasesForItem>[0], searchQuery: string, limit?: number) => (
+      searchPurchasesForItem(db, itemId, searchQuery, limit)
     ),
     [itemId]
   )

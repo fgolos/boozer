@@ -10,17 +10,20 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "lint": "eslint .",
-    "db:init": "powershell -ExecutionPolicy Bypass -File scripts/supabase-init.ps1",
-    "db:backup": "powershell -ExecutionPolicy Bypass -File scripts/supabase-backup.ps1",
-    "db:restore": "powershell -ExecutionPolicy Bypass -File scripts/supabase-restore.ps1"
+    "db:backup": "powershell -NoProfile -File scripts/backup.ps1",
+    "db:restore": "powershell -NoProfile -File scripts/restore.ps1"
   },
   "dependencies": {
     "@internationalized/number": "^3.6.6",
-    "@supabase/ssr": "^0.10.2",
-    "@supabase/supabase-js": "^2.104.0",
+    "@modelcontextprotocol/server": "2.4.0",
+    "@neon/auth": "^0.8.2",
+    "@neon/neon-js": "^0.10.2",
+    "@neondatabase/serverless": "^1.2.2",
+    "jose": "^6.3.1",
     "next": "^16.5.0",
     "react": "^19.2.5",
-    "react-dom": "^19.2.5"
+    "react-dom": "^19.2.5",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.2.4",
@@ -31,7 +34,6 @@
     "@types/react-dom": "^19.2.3",
     "@vitest/coverage-v8": "^4.1.5",
     "autoprefixer": "^10.5.0",
-    "csv-parse": "^6.2.1",
     "eslint": "^9.39.4",
     "eslint-config-next": "^16.5.0",
     "jsdom": "^29.1.1",

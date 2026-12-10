@@ -1,11 +1,11 @@
 'use client'
 
 import { useState } from 'react'
-import { purchaseEnvironment, purchaseUrl } from '@/supabase/functions/boozer-mcp/purchase-links'
+import { purchaseEnvironment, purchaseUrl } from '@/lib/mcp/purchase-links'
 
 export default function CopyPurchaseLink({ id }: { id: string }) {
   const [status, setStatus] = useState<'idle' | 'copied' | 'manual'>('idle')
-  const environment = purchaseEnvironment(process.env.NEXT_PUBLIC_SUPABASE_URL)
+  const environment = purchaseEnvironment(process.env.NEXT_PUBLIC_NEON_DATA_API_URL, process.env.NEXT_PUBLIC_NEON_PROD_DATA_API_URL)
   const url = environment && purchaseUrl(environment, id)
   if (!url) return null
 

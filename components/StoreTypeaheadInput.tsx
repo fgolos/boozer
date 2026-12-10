@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { createClient } from '@/lib/supabase/client'
+import { createClient } from '@/lib/neon/client'
 import type { Store } from '@/lib/types'
 import { GEO_THRESHOLD_METRES, haversineDistance } from '@/lib/geo'
 import { route } from '@/lib/routes'
@@ -37,7 +37,7 @@ export default function StoreTypeaheadInput({
   const [draftQuery, setDraftQuery] = useState('')
   const [results, setResults] = useState<RankedStore[]>([])
   const [userCoords, setUserCoords] = useState<UserCoords | null>(null)
-  const supabase = createClient()
+  const db = createClient()
 
   const query = value?.name ?? draftQuery
 
@@ -121,7 +121,7 @@ export default function StoreTypeaheadInput({
       const trimmedQuery = q.trim()
 
       if (!q.trim()) {
-        const { data } = await supabase
+        const { data } = await db
           .from('stores')
           .select('*')
           .order('name')
@@ -129,14 +129,14 @@ export default function StoreTypeaheadInput({
         return
       }
 
-      const { data } = await supabase
+      const { data } = await db
         .from('stores')
         .select('*')
         .ilike('name', `%${trimmedQuery}%`)
         .order('name')
       setResults(rankStores(data ?? []))
     },
-    [rankStores, supabase]
+    [rankStores, db]
   )
 
   // Notify parent of pending new-store name whenever query doesn't match an existing store

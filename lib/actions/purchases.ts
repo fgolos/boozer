@@ -1,7 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, getUser } from '@/lib/neon/server'
 import type { ActionResult, Purchase } from '@/lib/types'
 import { ROUTES, route } from '@/lib/routes'
 
@@ -29,15 +29,15 @@ type CreatePurchaseInput = {
 export async function createPurchase(
   input: CreatePurchaseInput
 ): Promise<ActionResult<Purchase>> {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const db = await createClient()
+  const user = await getUser()
   if (!user) return { success: false, error: 'Not authenticated' }
 
   let store_id = input.store_id ?? null
 
   // Inline store creation
   if (input.new_store_name && !store_id) {
-    const { data: newStore, error: storeError } = await supabase
+    const { data: newStore, error: storeError } = await db
       .from('stores')
       .insert({
         user_id: user.id,
@@ -64,7 +64,7 @@ export async function createPurchase(
       return { success: false, error: 'Category is required for new items.' }
     }
 
-    const { data: newItem, error: itemError } = await supabase
+    const { data: newItem, error: itemError } = await db
       .from('items')
       .insert({
         user_id: user.id,
@@ -78,7 +78,7 @@ export async function createPurchase(
     item_id = newItem.id
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from('purchases')
     .insert({
       user_id: user.id,
@@ -132,8 +132,8 @@ export async function updatePurchase(
   id: string,
   updates: UpdatePurchaseInput
 ): Promise<ActionResult<Purchase>> {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const db = await createClient()
+  const user = await getUser()
   if (!user) return { success: false, error: 'Not authenticated' }
 
   const payload = { ...updates }
@@ -141,7 +141,7 @@ export async function updatePurchase(
 
   // Inline store creation
   if (payload.new_store_name && !store_id) {
-    const { data: newStore, error: storeError } = await supabase
+    const { data: newStore, error: storeError } = await db
       .from('stores')
       .insert({
         user_id: user.id,
@@ -170,7 +170,7 @@ export async function updatePurchase(
       return { success: false, error: 'Category is required for new items.' }
     }
 
-    const { data: newItem, error: itemError } = await supabase
+    const { data: newItem, error: itemError } = await db
       .from('items')
       .insert({
         user_id: user.id,
@@ -189,7 +189,7 @@ export async function updatePurchase(
 
   payload.item_id = item_id
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from('purchases')
     .update(payload)
     .eq('id', id)
@@ -206,17 +206,17 @@ export async function updatePurchase(
 }
 
 export async function deletePurchase(id: string): Promise<ActionResult> {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const db = await createClient()
+  const user = await getUser()
   if (!user) return { success: false, error: 'Not authenticated' }
 
-  const { data: existing } = await supabase
+  const { data: existing } = await db
     .from('purchases')
     .select('store_id, item_id')
     .eq('id', id)
     .single()
 
-  const { error } = await supabase
+  const { error } = await db
     .from('purchases')
     .delete()
     .eq('id', id)

@@ -2,13 +2,12 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import LoginPage from '@/app/login/page'
 
-const { signInWithOAuth, signInWithOtp } = vi.hoisted(() => ({
-  signInWithOAuth: vi.fn(),
-  signInWithOtp: vi.fn(),
+const { signInSocial } = vi.hoisted(() => ({
+  signInSocial: vi.fn(),
 }))
 
-vi.mock('@/lib/supabase/client', () => ({
-  createClient: () => ({ auth: { signInWithOAuth, signInWithOtp } }),
+vi.mock('@/lib/neon/client', () => ({
+  authClient: { signIn: { social: signInSocial } },
 }))
 
 describe('Boozer login', () => {
@@ -18,61 +17,41 @@ describe('Boozer login', () => {
   })
   afterEach(cleanup)
 
-  it('starts Google OAuth using the existing app callback', async () => {
-    signInWithOAuth.mockResolvedValue({ error: null })
+  it('starts Google OAuth with a local callback', async () => {
+    signInSocial.mockResolvedValue({ error: null })
     render(<LoginPage />)
     fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }))
-    await waitFor(() => expect(signInWithOAuth).toHaveBeenCalledWith({
+    await waitFor(() => expect(signInSocial).toHaveBeenCalledWith({
       provider: 'google',
-      options: { redirectTo: `${window.location.origin}/auth/callback` },
+      callbackURL: `${window.location.origin}/`,
     }))
-    expect(signInWithOtp).not.toHaveBeenCalled()
+    expect(screen.queryByLabelText('Email address')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Send magic link' })).toBeNull()
   })
 
-  it('preserves a purchase destination for Google and email', async () => {
+  it('preserves a purchase destination for Google', async () => {
     const next = '/purchases/12345678-1234-1234-1234-123456789abc/edit'
     window.history.replaceState({}, '', '/login?next=' + encodeURIComponent(next))
-    const expected = new URL('/auth/callback', window.location.origin)
-    expected.searchParams.set('next', next)
-    signInWithOAuth.mockResolvedValue({ error: null })
-    signInWithOtp.mockResolvedValue({ error: null })
+    const expected = new URL(next, window.location.origin)
+    signInSocial.mockResolvedValue({ error: null })
     render(<LoginPage />)
     fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }))
-    await waitFor(() => expect(signInWithOAuth).toHaveBeenCalledWith({ provider: 'google', options: { redirectTo: expected.toString() } }))
+    await waitFor(() => expect(signInSocial).toHaveBeenCalledWith({ provider: 'google', callbackURL: expected.toString() }))
   })
 
-  it('preserves a purchase destination for magic link', async () => {
-    const next = '/purchases/12345678-1234-1234-1234-123456789abc/edit'
-    window.history.replaceState({}, '', '/login?next=' + encodeURIComponent(next))
-    const expected = new URL('/auth/callback', window.location.origin)
-    expected.searchParams.set('next', next)
-    signInWithOtp.mockResolvedValue({ error: null })
+  it('shows an OAuth error and allows retrying', async () => {
+    signInSocial.mockResolvedValue({ error: { message: 'Provider unavailable' } })
     render(<LoginPage />)
-    fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'test@example.com' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Send magic link' }))
-    await waitFor(() => expect(signInWithOtp).toHaveBeenCalledWith({ email: 'test@example.com', options: { emailRedirectTo: expected.toString() } }))
-  })
-
-  it('shows an OAuth error and restores both login options', async () => {
-    signInWithOAuth.mockResolvedValue({ error: { message: 'Provider unavailable' } })
-    render(<LoginPage />)
-    fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'test@example.com' } })
     fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }))
     expect((await screen.findByRole('alert')).textContent).toContain('Provider unavailable')
     expect((screen.getByRole('button', { name: 'Continue with Google' }) as HTMLButtonElement).disabled).toBe(false)
-    expect((screen.getByRole('button', { name: 'Send magic link' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
-  it('preserves email magic link sign-in', async () => {
-    signInWithOtp.mockResolvedValue({ error: null })
+  it('shows an error and allows retrying when Google sign-in fails unexpectedly', async () => {
+    signInSocial.mockRejectedValue(new Error('Network unavailable'))
     render(<LoginPage />)
-    fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'test@example.com' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Send magic link' }))
-    await waitFor(() => expect(signInWithOtp).toHaveBeenCalledWith({
-      email: 'test@example.com',
-      options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
-    }))
-    expect(await screen.findByText('Check your email')).toBeTruthy()
-    expect(signInWithOAuth).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('Google sign-in failed')
+    expect((screen.getByRole('button', { name: 'Continue with Google' }) as HTMLButtonElement).disabled).toBe(false)
   })
 })

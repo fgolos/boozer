@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation'
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, getUser } from '@/lib/neon/server'
 import PageHeader from '@/components/PageHeader'
 import BottomNav from '@/components/BottomNav'
 import WishlistPanel from '@/components/WishlistPanel'
@@ -21,19 +21,19 @@ export const metadata: Metadata = {
 }
 
 export default async function DashboardPage() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const db = await createClient()
+  const user = await getUser()
   if (!user) redirect(ROUTES.login)
 
   const [{ data: wishlist }, { data: stores }, { data: recentPurchases }] =
     await Promise.all([
-      supabase
+      db
         .from('wishlist_entries')
         .select('*')
         .order('created_at', { ascending: false })
         .limit(10),
-      supabase.from('stores').select('*'),
-      supabase
+      db.from('stores').select('*'),
+      db
         .from('purchases')
         .select('*, store:stores(*), item:items(*)')
         .order('purchased_at', { ascending: false })
@@ -45,7 +45,7 @@ export default async function DashboardPage() {
 
   let itemPplRanges = {}
   if (itemIds.length > 0) {
-    const { data: rangeRows } = await supabase
+    const { data: rangeRows } = await db
       .from('purchases')
       .select('item_id, unit_price_eur, unit_volume_ml')
       .in('item_id', itemIds)

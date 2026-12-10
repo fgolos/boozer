@@ -1,7 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, getUser } from '@/lib/neon/server'
 import type { ActionResult, Item } from '@/lib/types'
 import { ROUTES, route } from '@/lib/routes'
 import { normalizeItemLink, type ItemLinks } from '@/lib/item-links'
@@ -15,8 +15,8 @@ export async function createItem(
   category: string,
   links: Partial<ItemLinks> = {}
 ): Promise<ActionResult<Item>> {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const db = await createClient()
+  const user = await getUser()
   if (!user) return { success: false, error: 'Not authenticated' }
 
   const trimmedName = name.trim()
@@ -40,7 +40,7 @@ export async function createItem(
   }
 
   // Check for duplicate item name (case-insensitive)
-  const { count } = await supabase
+  const { count } = await db
     .from('items')
     .select('id', { count: 'exact', head: true })
     .eq('user_id', user.id)
@@ -50,7 +50,7 @@ export async function createItem(
     return { success: false, error: 'An item with this name already exists.' }
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from('items')
     .insert({
       user_id: user.id,
@@ -71,8 +71,8 @@ export async function updateItem(
   id: string,
   updates: Partial<Pick<Item, 'name' | 'category' | 'manufacturer_url' | 'diffords_url'>>
 ): Promise<ActionResult<Item>> {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const db = await createClient()
+  const user = await getUser()
   if (!user) return { success: false, error: 'Not authenticated' }
 
   if (typeof updates.category === 'string') {
@@ -90,7 +90,7 @@ export async function updateItem(
     return { success: false, error: error instanceof Error ? error.message : 'Invalid URL' }
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from('items')
     .update(updates)
     .eq('id', id)
@@ -108,11 +108,11 @@ export async function updateItem(
 export async function getItemVolumeHistory(
   itemId: string
 ): Promise<ActionResult<ItemVolumeHistory>> {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const db = await createClient()
+  const user = await getUser()
   if (!user) return { success: false, error: 'Not authenticated' }
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from('purchases')
     .select('unit_volume_ml')
     .eq('user_id', user.id)
@@ -138,11 +138,11 @@ export async function getItemVolumeHistory(
 }
 
 export async function deleteItem(id: string): Promise<ActionResult> {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const db = await createClient()
+  const user = await getUser()
   if (!user) return { success: false, error: 'Not authenticated' }
 
-  const { count, error: countError } = await supabase
+  const { count, error: countError } = await db
     .from('purchases')
     .select('id', { count: 'exact', head: true })
     .eq('item_id', id)
@@ -156,7 +156,7 @@ export async function deleteItem(id: string): Promise<ActionResult> {
     }
   }
 
-  const { error } = await supabase
+  const { error } = await db
     .from('items')
     .delete()
     .eq('id', id)
