@@ -482,8 +482,8 @@ email/password owner signed in and read its wishlist before and after the
 data-only refresh; the second read returned the remapped source data. This
 does not test Google sign-in, a real ChatGPT client or recovery of Auth.
 
-The refresh drill also accepts the verified Supabase Production application
-backup directly using `-SourceKind supabase`. On 2026-12-09, an isolated branch from the empty Neon
+The retired refresh drill (removed on 2026-12-10) also accepted the verified
+Supabase Production application backup using `-SourceKind supabase`. On 2026-12-09, an isolated branch from the empty Neon
 root was provisioned with a synthetic Auth fixture and existing DEV data,
 without managed Auth or Data API. The retained Supabase backup was imported,
 fingerprints matched, the synthetic DEV owner and disabled MCP state were
@@ -518,5 +518,6 @@ unencrypted.
   application data, but its `neon_auth` objects lost managed-service access.
   Neon-native branch recovery is the operational path; synthetic Auth
   recovery was tested, but Google OAuth/account recovery from an independent
-  archive is not. Keep Supabase available for rollback until the owner
-  separately approves retiring it. No Supabase services were deleted.
+  archive is not. On 2026-12-10 the owner paused both Supabase projects;
+  they can be resumed for rollback. Deleting them requires separate owner
+  approval. No Supabase services were deleted.
