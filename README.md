@@ -33,6 +33,34 @@ the old Supabase plugins.
 3. Install dependencies: `npm install`
 4. Start the dev server: `npm run dev`
 
+### Testing on an iPhone
+
+The phone and computer must be on the same trusted network. Neon Auth requires
+HTTPS on a network hostname; plain HTTP works on `localhost`, but not on the phone.
+For this computer, the local development certificate and key are kept under
+`%LOCALAPPDATA%\Boozer\dev-local`, outside Git. Only install the public
+`boozer-dev-ca.cer` on the phone, never the private key. Transfer it securely,
+install the profile and enable full trust in iOS Certificate Trust Settings.
+Remove that trust when it is no longer needed.
+
+Set `BOOZER_DEV_ORIGIN` in `.env.development.local` to the computer's `.local`
+hostname (without scheme or port), and add the exact `https://<hostname>:3443`
+origin to Neon **DEV** Auth trusted domains. Keep Production separate. Stop
+any running dev server, then start:
+
+```powershell
+npm run dev:phone
+```
+
+The command binds to the current IPv4 address of the Windows `Wi-Fi` interface.
+For another interface, pass `-- -InterfaceAlias <name>`. Open
+`https://<hostname>:3443` on the phone. The name is independent of the IP, but
+requires local name discovery and communication between devices; some guest or
+corporate networks block these. The certificate must cover that hostname; if
+it changes or expires, issue a new certificate and install its CA on the phone.
+The current local certificate expires on 2027-12-10. Run this server only on a
+trusted network; devices that can reach it can access the development app.
+
 The Neon schema and private contract are in `neon/`. Applying them to a new
 environment requires separate Auth, owner binding and MCP configuration; do
 not apply DEV settings to Production. Apply the Neon migrations in order,
