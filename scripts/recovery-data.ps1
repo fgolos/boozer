@@ -9,6 +9,7 @@ $boozerAppTables = @(
   'public.profiles','public.stores','public.items','public.purchases','public.wishlist_entries',
   'boozer_import.owner_binding','boozer_import.drafts','boozer_import.aliases','boozer_mcp.binding'
 )
+$boozerRevisionTable = 'public.data_revisions'
 
 function Get-BoozerBackup {
   param([string]$Path, [string]$Environment)
@@ -102,7 +103,8 @@ function Invoke-BoozerDataRecovery {
   if ($identity.Count -ne 1 -or $identity[0].Trim() -ne "red-flower-26241035|$TargetBranchId|neondb|neondb_owner") {
     throw 'Neon target identity mismatch.'
   }
-  $tables = if ($Mode -eq 'restore') { @($boozerAuthTables + $boozerAppTables) } else { @($boozerAppTables) }
+  $dataTables = if ($Mode -eq 'restore') { @($boozerAuthTables + $boozerAppTables) } else { @($boozerAppTables) }
+  $tables = @($dataTables + $boozerRevisionTable)
   $tempDir = Join-Path ([IO.Path]::GetTempPath()) ("boozer-recovery-" + [guid]::NewGuid().ToString('N'))
   New-Item -ItemType Directory -Path $tempDir | Out-Null
   try {
@@ -118,7 +120,7 @@ function Invoke-BoozerDataRecovery {
         if ($sourceLines[$i] -cne $safetyLines[$i]) { throw 'Backup schema differs from target; manual schema recovery is required.' }
       }
     }
-    $sourceTables = if ($Mode -eq 'refresh') { @($tables | Where-Object { $_ -notin @('boozer_import.drafts','boozer_mcp.binding') }) } else { $tables }
+    $sourceTables = if ($Mode -eq 'refresh') { @($dataTables | Where-Object { $_ -notin @('boozer_import.drafts','boozer_mcp.binding') }) } else { $dataTables }
     $source = Write-BoozerStagedData -Dump $SourceDump -Tables $sourceTables -TableOrder $tables -Prefix 'source' -Directory $tempDir -Mode $Mode
     $safety = Write-BoozerStagedData -Dump $SafetyDump -Tables $tables -TableOrder $tables -Prefix 'safety' -Directory $tempDir -Mode $Mode
     $before = New-Object 'System.Collections.Generic.List[string]'
@@ -138,10 +140,11 @@ function Invoke-BoozerDataRecovery {
       }
       $after.Add("DO `$guard`$ BEGIN IF EXISTS ((SELECT to_jsonb(t) FROM $($names[$i]) t EXCEPT ALL SELECT to_jsonb(s) FROM pg_temp.safety_$i s) UNION ALL (SELECT to_jsonb(s) FROM pg_temp.safety_$i s EXCEPT ALL SELECT to_jsonb(t) FROM $($names[$i]) t)) THEN RAISE EXCEPTION 'Target changed since safety backup: $($tables[$i])'; END IF; END `$guard`$;")
     }
+    $after.Add('CREATE TEMP TABLE previous_data_revisions ON COMMIT DROP AS SELECT * FROM public.data_revisions;')
     if ($Mode -eq 'restore') {
-      for ($i = $tables.Count - 1; $i -ge 0; $i--) { $after.Add("DELETE FROM $($names[$i]);") }
-      for ($i = 0; $i -lt $tables.Count; $i++) { $after.Add("INSERT INTO $($names[$i]) SELECT * FROM pg_temp.source_$i;") }
-      for ($i = 0; $i -lt $tables.Count; $i++) {
+      for ($i = $dataTables.Count - 1; $i -ge 0; $i--) { $after.Add("DELETE FROM $($names[$i]);") }
+      for ($i = 0; $i -lt $dataTables.Count; $i++) { $after.Add("INSERT INTO $($names[$i]) SELECT * FROM pg_temp.source_$i;") }
+      for ($i = 0; $i -lt $dataTables.Count; $i++) {
         $after.Add("DO `$check`$ BEGIN IF EXISTS ((SELECT to_jsonb(t) FROM $($names[$i]) t EXCEPT ALL SELECT to_jsonb(s) FROM pg_temp.source_$i s) UNION ALL (SELECT to_jsonb(s) FROM pg_temp.source_$i s EXCEPT ALL SELECT to_jsonb(t) FROM $($names[$i]) t)) THEN RAISE EXCEPTION 'Restore verification failed: $($tables[$i])'; END IF; END `$check`$;")
       }
     } else {
@@ -180,6 +183,16 @@ END $refresh$;
         $after.Add("DO `$check`$ BEGIN IF EXISTS ((SELECT to_jsonb(t)-'$ownerField' FROM $($names[$index]) t EXCEPT ALL SELECT to_jsonb(s)-'$ownerField' FROM pg_temp.source_$index s) UNION ALL (SELECT to_jsonb(s)-'$ownerField' FROM pg_temp.source_$index s EXCEPT ALL SELECT to_jsonb(t)-'$ownerField' FROM $($names[$index]) t)) THEN RAISE EXCEPTION 'Refresh verification failed: $($tables[$index])'; END IF; END `$check`$;")
       }
     }
+    $after.Add(@'
+INSERT INTO public.data_revisions (owner_id, revision, updated_at)
+SELECT p.id, greatest(
+  coalesce((SELECT max(revision) FROM pg_temp.previous_data_revisions), 0),
+  coalesce((SELECT max(revision) FROM public.data_revisions), 0)
+) + 1, now()
+FROM public.profiles p
+WHERE true
+ON CONFLICT (owner_id) DO UPDATE SET revision = excluded.revision, updated_at = excluded.updated_at;
+'@)
     $beforePath = Join-Path $tempDir 'before.sql'
     $afterPath = Join-Path $tempDir 'after.sql'
     [IO.File]::WriteAllLines($beforePath, [string[]]$before)

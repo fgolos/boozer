@@ -38,6 +38,9 @@ This replaces the selected environment's entire database state, including
 `neon_auth`, drafts, sessions and MCP bindings. It is not a PROD-to-DEV refresh.
 Stop using the target while it is being restored. Production requires the
 owner's explicit approval before running the command.
+Neon-native recovery also rewinds revision counters. Close all open app tabs
+before restoring and reopen them afterwards; unlike archive recovery, native
+restore cannot guarantee automatic detection by clients left open.
 
 ```powershell
 npm run db:restore -- -Environment dev -Timestamp '2026-12-10T17:05:30Z' -ConfirmRestore
@@ -165,6 +168,11 @@ database transaction rolls back on SQL failure; if the connection drops during
 commit, check the target and safety backup before retrying. Verify Google login,
 PWA and MCP after restoration.
 
+Revision counters are included in backups for safety verification, but the
+source counters are not restored. The transaction advances the target
+revisions past their pre-restore values, including when restored data is empty.
+An overflow aborts and rolls back the recovery.
+
 If the schema differs, keep both the selected archive and the safety backup.
 The schema recorded in the archive can be extracted for inspection without
 changing a database:
@@ -190,7 +198,8 @@ purchases, wishlist and aliases with the PROD backup, remapping ownership to
 the existing DEV owner. DEV drafts are deleted; PROD drafts, approvals, Auth
 data and MCP bindings are not imported. DEV Auth, owner and MCP binding remain
 in place. PROD is read only. The command aborts if the DEV data changed after
-the safety backup or the expected ownership/schema checks fail. On a
+the safety backup or the expected ownership/schema checks fail. DEV revision
+counters are advanced transactionally rather than copied from PROD. On a
 disposable DEV child, 425 PROD purchases were imported while the DEV owner
 was retained; stale safety and schema mismatch cases were rejected. A synthetic
 PostgreSQL test also checks DEV MCP binding and Auth isolation.
