@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import InlineField, { inlineFieldTrailingClass } from '@/components/InlineField'
 import { parseGoogleMapsUrl } from '@/lib/actions/stores'
@@ -19,10 +19,11 @@ type Props = {
     name?: string
     geo_lat?: number | null
     geo_lng?: number | null
+    updated_at?: string
   }
   submitLabel: string
   submittingLabel: string
-  onSubmit: (values: StoreFormValues) => Promise<ActionResult<Store>>
+  onSubmit: (values: StoreFormValues, expectedUpdatedAt?: string) => Promise<ActionResult<Store>>
   onSuccess?: (store: Store) => void
   secondaryAction?: SecondaryAction
   sticky?: boolean
@@ -50,6 +51,20 @@ export default function StoreForm({
   const [error, setError] = useState<string | null>(null)
   const [locationError, setLocationError] = useState<string | null>(null)
   const [currentLocationError, setCurrentLocationError] = useState<string | null>(null)
+  const [dirty, setDirty] = useState(false)
+  const [baseVersion, setBaseVersion] = useState(initialValues?.updated_at)
+
+  useEffect(() => {
+    if (dirty || saving) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setName(initialValues?.name ?? '')
+    setCoordInput(
+      initialValues?.geo_lat != null && initialValues?.geo_lng != null
+        ? `${initialValues.geo_lat},${initialValues.geo_lng}`
+        : ''
+    )
+    setBaseVersion(initialValues?.updated_at)
+  }, [initialValues, dirty, saving])
 
   const parseCoordinates = (value: string): { geo_lat: number; geo_lng: number } | null => {
     const trimmed = value.trim()
@@ -85,6 +100,7 @@ export default function StoreForm({
     }
 
     setCoordInput(`${result.data.geo_lat},${result.data.geo_lng}`)
+    setDirty(true)
     setMapsUrl(result.data.resolved_url)
   }
 
@@ -103,6 +119,7 @@ export default function StoreForm({
         const lat = position.coords.latitude.toFixed(6)
         const lng = position.coords.longitude.toFixed(6)
         setCoordInput(`${lat},${lng}`)
+        setDirty(true)
         setResolvingCurrentLocation(false)
       },
       () => {
@@ -138,11 +155,12 @@ export default function StoreForm({
     setError(null)
     setLocationError(null)
 
-    const result = await onSubmit({
+    const values = {
       name: name.trim(),
       geo_lat,
       geo_lng,
-    })
+    }
+    const result = baseVersion ? await onSubmit(values, baseVersion) : await onSubmit(values)
 
     setSaving(false)
 
@@ -157,6 +175,7 @@ export default function StoreForm({
   return (
     <form
       onSubmit={handleSubmit}
+      data-unsaved-edit={dirty}
       noValidate
       className="max-w-lg mx-auto px-4 pt-4 pb-3 space-y-3"
     >
@@ -167,6 +186,7 @@ export default function StoreForm({
           value={name}
           onChange={(e) => {
             setName(e.target.value)
+            setDirty(true)
           }}
           placeholder="e.g. O'Brien's"
           className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -190,6 +210,7 @@ export default function StoreForm({
           value={coordInput}
           onChange={(e) => {
             setCoordInput(e.target.value)
+            setDirty(true)
             setLocationError(null)
             setCurrentLocationError(null)
           }}

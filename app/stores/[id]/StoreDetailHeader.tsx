@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { updateStore, deleteStore } from '@/lib/actions/stores'
 import ErrorAlert from '@/components/ErrorAlert'
 import StoreForm from '@/components/StoreForm'
@@ -18,6 +18,11 @@ export default function StoreDetailHeader({ store: initialStore, returnTo = null
   const [store, setStore] = useState(initialStore)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setStore(initialStore)
+  }, [initialStore])
 
   const handleDelete = async () => {
     if (!window.confirm(`Delete store "${store.name}"? This cannot be undone.`)) return
@@ -39,15 +44,16 @@ export default function StoreDetailHeader({ store: initialStore, returnTo = null
           name: store.name,
           geo_lat: store.geo_lat,
           geo_lng: store.geo_lng,
+          updated_at: store.updated_at,
         }}
         submitLabel="Save changes"
         submittingLabel="Saving…"
-        onSubmit={async (values) => {
+        onSubmit={async (values, expectedUpdatedAt) => {
           const result = await updateStore(store.id, {
             name: values.name,
             geo_lat: values.geo_lat,
             geo_lng: values.geo_lng,
-          })
+          }, expectedUpdatedAt)
           if (result.success) {
             setStore(result.data)
             router.push(returnTo ?? ROUTES.stores)

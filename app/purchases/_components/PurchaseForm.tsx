@@ -79,6 +79,8 @@ export default function PurchaseForm(props: Props) {
   const [fxPrice, setFxPrice] = useState(purchase?.fx_unit_price != null ? String(purchase.fx_unit_price) : '')
 
   const [saving, setSaving] = useState(false)
+  const [dirty, setDirty] = useState(false)
+  const [baseVersion] = useState(purchase?.updated_at)
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [removeFromWishlist, setRemoveFromWishlist] = useState(true)
@@ -362,7 +364,7 @@ export default function PurchaseForm(props: Props) {
             new_item_category: newItemCategory.trim(),
           }
         : {}),
-    })
+    }, baseVersion)
 
     setSaving(false)
 
@@ -383,7 +385,7 @@ export default function PurchaseForm(props: Props) {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="max-w-lg mx-auto px-4 pt-4 pb-3 space-y-3">
+    <form onSubmit={handleSubmit} onChangeCapture={() => setDirty(true)} onClickCapture={() => setDirty(true)} data-unsaved-edit={dirty} noValidate className="max-w-lg mx-auto px-4 pt-4 pb-3 space-y-3">
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">Store *</label>
         <StoreTypeaheadInput

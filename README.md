@@ -26,6 +26,19 @@ the old Supabase plugins.
 - **Auth:** Google sign-in
 - **Hosting:** Vercel
 
+The open app checks an owner-scoped database revision every 30 seconds while
+visible and active. It stops in hidden tabs and after five minutes without
+activity, then refreshes the current route immediately when the revision
+changes. If an edit is in progress, refresh waits until it is finished or
+cancelled; conflicting saves are rejected rather than overwriting changes.
+Purchase edits and their inline item/store creation commit atomically.
+The small authenticated revision endpoint never exposes application data and
+is also owner-isolated through Neon row-level security.
+
+The revision and atomic purchase-update migrations have been applied to DEV
+for testing, not Production.
+The current Production app does not yet include this refresh behavior.
+
 ## Getting Started
 
 1. Clone the repo

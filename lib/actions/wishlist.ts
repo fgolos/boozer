@@ -25,21 +25,25 @@ export async function createWishlistEntry(
 
 export async function updateWishlistEntry(
   id: string,
-  updates: Partial<Pick<WishlistEntry, 'text' | 'notes'>>
+  updates: Partial<Pick<WishlistEntry, 'text' | 'notes'>>,
+  expectedUpdatedAt?: string,
 ): Promise<ActionResult<WishlistEntry>> {
   const db = await createClient()
   const user = await getUser()
   if (!user) return { success: false, error: 'Not authenticated' }
 
-  const { data, error } = await db
+  let query = db
     .from('wishlist_entries')
     .update(updates)
     .eq('id', id)
     .eq('user_id', user.id)
+  if (expectedUpdatedAt) query = query.eq('updated_at', expectedUpdatedAt)
+  const { data, error } = await query
     .select()
-    .single()
+    .maybeSingle()
 
   if (error) return { success: false, error: error.message }
+  if (!data) return { success: false, error: 'This wishlist item changed or was deleted elsewhere. Copy your edits before reloading.' }
   revalidatePath('/')
   return { success: true, data }
 }
