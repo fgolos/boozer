@@ -298,6 +298,7 @@ Geolocation:
 - Wishlist is surfaced on dashboard via `WishlistPanel`.
 - Entry tap deep-links into purchase creation using `name` + `from_wishlist` query params.
 - Dashboard rows support inline edit mode for wishlist text/notes.
+- Notes show URL hostnames in view mode, linking to the full addresses. A one-line preview reserves room for part of the first hostname when necessary, with an expand/collapse control fixed at the top right. Hidden links are available after expansion. Add/edit notes fields retain full URLs, start at one line and grow for multiline text, with Add beside the field.
 - Dashboard rows expose secondary text actions: `Edit · Delete`.
 - Deleting a wishlist row from the dashboard requires confirmation.
 - Purchase creation supports `from_wishlist` parameter and post-save removal prompt.

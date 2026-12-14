@@ -1,9 +1,9 @@
 'use client'
 
-import { useEffect, useEffectEvent, useState, useTransition } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import LinkifiedText from '@/components/LinkifiedText'
+import LinkifiedText, { splitLinkifiedText } from '@/components/LinkifiedText'
 import SectionHeader from '@/components/SectionHeader'
 import ErrorAlert from '@/components/ErrorAlert'
 import { createWishlistEntry, deleteWishlistEntry, updateWishlistEntry } from '@/lib/actions/wishlist'
@@ -12,6 +12,169 @@ import { route } from '@/lib/routes'
 
 type Props = {
   entries: WishlistEntry[]
+}
+
+type AutoGrowingTextareaProps = {
+  value: string
+  onChange: (value: string) => void
+  onKeyDown: React.KeyboardEventHandler<HTMLTextAreaElement>
+  placeholder: string
+  className?: string
+  ariaLabel?: string
+  disabled?: boolean
+}
+
+function AutoGrowingTextarea({
+  value,
+  onChange,
+  onKeyDown,
+  placeholder,
+  className = '',
+  ariaLabel,
+  disabled,
+}: AutoGrowingTextareaProps) {
+  const ref = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => {
+    const textarea = ref.current
+    if (!textarea) return
+
+    const resize = () => {
+      textarea.style.height = 'auto'
+      textarea.style.overflowY = 'hidden'
+      const styles = window.getComputedStyle(textarea)
+      const lineHeight = Number.parseFloat(styles.lineHeight) || 20
+      const paddingTop = Number.parseFloat(styles.paddingTop) || 0
+      const paddingBottom = Number.parseFloat(styles.paddingBottom) || 0
+      const borderTop = Number.parseFloat(styles.borderTopWidth) || 0
+      const borderBottom = Number.parseFloat(styles.borderBottomWidth) || 0
+      const borders = borderTop + borderBottom
+      const chrome = paddingTop + paddingBottom + borders
+      const minHeight = lineHeight + chrome
+      const maxHeight = lineHeight * 12 + chrome
+      const contentHeight = textarea.scrollHeight + borders
+
+      textarea.style.height = `${Math.max(minHeight, Math.min(contentHeight, maxHeight))}px`
+      textarea.style.overflowY = contentHeight > maxHeight ? 'auto' : 'hidden'
+    }
+
+    resize()
+    let width = textarea.getBoundingClientRect().width
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
+      const nextWidth = textarea.getBoundingClientRect().width
+      if (nextWidth !== width) {
+        width = nextWidth
+        resize()
+      }
+    })
+    observer?.observe(textarea)
+    return () => observer?.disconnect()
+  }, [value])
+
+  return (
+    <textarea
+      ref={ref}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      onKeyDown={onKeyDown}
+      rows={1}
+      placeholder={placeholder}
+      aria-label={ariaLabel}
+      disabled={disabled}
+      className={`block w-full resize-none border border-gray-200 bg-white rounded-lg px-3 py-2 text-sm leading-5 text-gray-700 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-400 ${className}`}
+    />
+  )
+}
+
+function wishlistLinkText(url: string) {
+  try {
+    return new URL(url).hostname
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error
+    return url
+  }
+}
+
+function WishlistNote({ entryId, notes }: { entryId: string; notes: string }) {
+  const measureRef = useRef<HTMLDivElement>(null)
+  const [expanded, setExpanded] = useState(false)
+  const [overflowing, setOverflowing] = useState(false)
+  const parts = splitLinkifiedText(notes)
+  const firstUrlIndex = parts.findIndex((part) => part.isUrl)
+  const linkClassName = 'underline decoration-gray-400 underline-offset-2 hover:text-gray-800 focus-visible:outline-2 focus-visible:outline-offset-2'
+
+  useEffect(() => {
+    const note = measureRef.current
+    if (!note) return
+
+    const measure = () => {
+      const lineHeight = Number.parseFloat(window.getComputedStyle(note).lineHeight) || 16
+      setOverflowing(note.scrollHeight > lineHeight + 1)
+    }
+
+    measure()
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
+    observer?.observe(note)
+    return () => observer?.disconnect()
+  }, [notes])
+
+  return (
+    <div className="relative mt-1 min-w-0 text-xs leading-5 text-gray-500">
+      <div
+        ref={measureRef}
+        aria-hidden="true"
+        className="invisible pointer-events-none absolute inset-x-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere]"
+      >
+        <LinkifiedText text={notes} linkText={wishlistLinkText} />
+      </div>
+      <div className={`relative flow-root min-w-0 ${overflowing || expanded ? "before:float-right before:ml-1 before:h-5 before:w-14 before:content-['']" : ''}`}>
+        <span
+          id={`wishlist-note-${entryId}`}
+          className={overflowing && !expanded && firstUrlIndex !== -1
+            ? 'flex min-w-0 whitespace-nowrap'
+            : `whitespace-pre-wrap break-words [overflow-wrap:anywhere] ${expanded ? '' : 'line-clamp-1'}`}
+        >
+          {overflowing && !expanded && firstUrlIndex !== -1 ? (
+            <>
+              {firstUrlIndex > 0 ? (
+                <span className={`min-w-0 shrink truncate ${/\s$/.test(parts[firstUrlIndex - 1].text) ? 'mr-1' : ''}`}>
+                  {parts.slice(0, firstUrlIndex).map((part) => part.text).join('')}
+                </span>
+              ) : null}
+              <a
+                href={parts[firstUrlIndex].text}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={parts[firstUrlIndex].text}
+                title={parts[firstUrlIndex].text}
+                className={`shrink truncate [min-width:min(4rem,40%)] ${linkClassName}`}
+              >
+                {wishlistLinkText(parts[firstUrlIndex].text)}
+              </a>
+              <span className="min-w-0 flex-[1_1_0%] truncate">
+                {parts[firstUrlIndex + 1]?.isUrl === false ? parts[firstUrlIndex + 1].text : ''}
+                {parts.slice(firstUrlIndex + 1).some((part) => part.isUrl) ? '…' : ''}
+              </span>
+            </>
+          ) : (
+            <LinkifiedText text={notes} linkClassName={linkClassName} linkText={wishlistLinkText} />
+          )}
+        </span>
+        {overflowing || expanded ? (
+          <button
+            type="button"
+            onClick={() => setExpanded((current) => !current)}
+            aria-expanded={expanded}
+            aria-controls={`wishlist-note-${entryId}`}
+            aria-label={expanded ? 'Show less of the notes' : 'Show more of the notes'}
+            className="group absolute right-0 top-0 w-14 whitespace-nowrap text-right text-gray-400 hover:text-gray-600 focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            <span className="group-hover:underline">{expanded ? 'Less' : 'More'}</span>
+          </button>
+        ) : null}
+      </div>
+    </div>
+  )
 }
 
 export default function WishlistPanel({ entries: initialEntries }: Props) {
@@ -50,7 +213,7 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
   }, [initialEntries])
 
   const handleAdd = async () => {
-    if (!newText.trim()) return
+    if (adding || !newText.trim()) return
     setAdding(true)
     setError(null)
     const result = await createWishlistEntry(newText.trim(), newNotes.trim() || null)
@@ -93,7 +256,7 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
   }
 
   const handleEditSave = async (entryId: string) => {
-    if (!editText.trim()) return
+    if (saving || !editText.trim()) return
     setSaving(true)
     const result = await updateWishlistEntry(entryId, {
       text: editText.trim(),
@@ -109,6 +272,7 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
   }
 
   const handleEditKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, entryId: string) => {
+    if (e.nativeEvent.isComposing) return
     if (e.key === 'Enter') {
       e.preventDefault()
       void handleEditSave(entryId)
@@ -119,43 +283,25 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
     }
   }
 
-  if (entries.length === 0 && !adding) {
-    return (
-      <div data-unsaved-edit={!!(newText || newNotes)} className="bg-white rounded-xl border border-gray-200 px-3 py-2 shadow-sm">
-        <div className="mb-1.5">
-          <SectionHeader title="Wishlist" count={0} />
-        </div>
-        {error ? <ErrorAlert message={error} compact /> : null}
-        <form
-          onSubmit={(e) => { e.preventDefault(); handleAdd() }}
-          className="space-y-2 mt-2"
-        >
-          <input
-            type="text"
-            value={newText}
-            onChange={(e) => setNewText(e.target.value)}
-            placeholder="Wishlist item…"
-            className="w-full border border-gray-200 bg-white rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400"
-          />
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={newNotes}
-              onChange={(e) => setNewNotes(e.target.value)}
-              placeholder="Add notes"
-              className="flex-1 border border-gray-200 bg-white rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400"
-            />
-            <button
-              type="submit"
-              disabled={adding || !newText.trim()}
-              className="px-3 py-1.5 text-sm bg-gray-800 text-white rounded-lg disabled:opacity-50 active:bg-gray-900"
-            >
-              Add
-            </button>
-          </div>
-        </form>
-      </div>
-    )
+  const handleEditNotesKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>, entryId: string) => {
+    if (e.nativeEvent.isComposing) return
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault()
+      void handleEditSave(entryId)
+    } else if (e.key === 'Escape') {
+      e.preventDefault()
+      handleEditCancel()
+    }
+  }
+
+  const handleNewNotesKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.nativeEvent.isComposing) return
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault()
+      if (newText.trim() && !adding) {
+        void handleAdd()
+      }
+    }
   }
 
   return (
@@ -175,15 +321,16 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
                   onChange={(e) => setEditText(e.target.value)}
                   onKeyDown={(e) => handleEditKeyDown(e, entry.id)}
                   autoFocus
+                  disabled={saving}
                   className="w-full text-sm border border-gray-200 rounded px-2 py-1 focus:outline-none focus:ring-2 focus:ring-gray-400"
                 />
-                <input
-                  type="text"
+                <AutoGrowingTextarea
                   value={editNotes}
-                  onChange={(e) => setEditNotes(e.target.value)}
-                  onKeyDown={(e) => handleEditKeyDown(e, entry.id)}
+                  onChange={setEditNotes}
+                  onKeyDown={(event) => handleEditNotesKeyDown(event, entry.id)}
                   placeholder="Add notes"
-                  className="w-full text-xs border border-gray-200 rounded px-2 py-1 focus:outline-none focus:ring-2 focus:ring-gray-400 text-gray-500"
+                  ariaLabel="Wishlist notes"
+                  disabled={saving}
                 />
                 <div className="flex gap-2">
                   <button
@@ -197,32 +344,29 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
                   <button
                     type="button"
                     onClick={handleEditCancel}
-                    className="flex-1 text-xs px-2 py-1 border border-gray-200 text-gray-600 rounded hover:bg-gray-100"
+                    disabled={saving}
+                    className="flex-1 text-xs px-2 py-1 border border-gray-200 text-gray-600 rounded hover:bg-gray-100 disabled:opacity-50"
                   >
                     Cancel
                   </button>
                 </div>
               </div>
             ) : (
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex-1 min-w-0">
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2">
+                <div className="min-w-0">
                   <Link
                     href={route.purchaseNewFromWishlist(entry.text, entry.id, pathname)}
-                    className="text-sm text-gray-700 truncate hover:underline block"
+                    className="text-sm font-normal text-gray-700 truncate hover:underline block"
                   >
                     {entry.text}
                   </Link>
-                  {entry.notes ? (
-                    <p className="text-xs text-gray-400 truncate">
-                      <LinkifiedText text={entry.notes} linkClassName="hover:underline" />
-                    </p>
-                  ) : null}
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
                   <button
                     type="button"
                     onClick={() => handleEditStart(entry)}
-                    className="text-xs text-gray-400 hover:text-gray-600 hover:underline focus:outline-none"
+                    disabled={saving}
+                    className="text-xs text-gray-400 hover:text-gray-600 hover:underline focus:outline-none disabled:opacity-50"
                     aria-label="Edit"
                   >
                     Edit
@@ -237,6 +381,11 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
                     Delete
                   </button>
                 </div>
+                {entry.notes ? (
+                  <div className="col-span-2 min-w-0">
+                    <WishlistNote entryId={entry.id} notes={entry.notes} />
+                  </div>
+                ) : null}
               </div>
             )}
           </li>
@@ -253,21 +402,24 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
           type="text"
           value={newText}
           onChange={(e) => setNewText(e.target.value)}
+          disabled={adding}
           placeholder="Wishlist item…"
           className="w-full border border-gray-200 bg-white rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400"
         />
-        <div className="flex gap-2">
-          <input
-            type="text"
+        <div className="flex items-start gap-2">
+          <AutoGrowingTextarea
             value={newNotes}
-            onChange={(e) => setNewNotes(e.target.value)}
+            onChange={setNewNotes}
+            onKeyDown={handleNewNotesKeyDown}
             placeholder="Add notes"
-            className="flex-1 border border-gray-200 bg-white rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400"
+            ariaLabel="New wishlist item notes"
+            className="min-w-0 flex-1"
+            disabled={adding}
           />
           <button
             type="submit"
             disabled={adding || !newText.trim()}
-            className="px-3 py-1.5 text-sm bg-gray-800 text-white rounded-lg disabled:opacity-50 active:bg-gray-900"
+            className="shrink-0 border border-transparent px-3 py-2 text-sm leading-5 bg-gray-800 text-white rounded-lg disabled:opacity-50 active:bg-gray-900"
           >
             Add
           </button>
