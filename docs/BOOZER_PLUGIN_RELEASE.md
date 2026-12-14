@@ -1,10 +1,13 @@
 # Boozer plugin release channels
 
-> **Current status (2026-12-10):** Boozer and Boozer DEV use separate Neon
-> backends and Vercel MCP endpoints. The full protocol version `1.1.0` is
-> published in both plugin channels. Production OAuth and binding are verified;
-> read-only calls report 425 purchases. DEV draft, revision, commit, replay and
-> discard passed. The owner reports uninstalling the old Supabase plugins.
+> **Latest known status (2026-12-14):** Production plugin `1.1.0` and DEV
+> plugin `1.1.2` are published independently. DEV skill discovery succeeds,
+> but reading the discovered skill failed internally in a fresh chat after
+> `1.1.2` was published. The cause is not established; packaging preservation
+> alone has not been shown to fix it. Previous DEV draft, revision, commit,
+> replay and discard tests passed before this reader regression. Production
+> OAuth and binding were verified; read-only calls reported 425 purchases.
+> The owner reports uninstalling the old Supabase plugins.
 > Keep the Supabase service until the Neon recovery path and final cleanup are
 > reviewed; do not delete it as part of plugin publishing.
 
@@ -23,11 +26,59 @@ Each channel uses its own App ID, plugin ID, OAuth client, MCP resource, bound o
 
 ## Build and publish
 
-- Edit the canonical skill in GitHub; bump its protocol version for behavior changes. Review the rendered DEV guard if environment language changes. Plugin package versions and backend contracts are independent.
-- Read the current **target** plugin source and release ID with Plugin Creator. Assemble a private ZIP containing its exact current root manifest (if present), legacy manifest and App binding, from the verified source; or use the private current-release archive. Never commit App bindings, OAuth credentials, session tokens or private archives to this public repository.
-- From the repository root run `python scripts/build-boozer-plugin.py --check` and `python -m unittest discover -s tests -p test_boozer_plugin_channels.py`. Build an overlay ZIP: `python scripts/build-boozer-plugin.py --channel dev --base PRIVATE_DEV_BASE.zip --version NEXT_VERSION --output PRIVATE_DEV_UPDATE.zip` (choose a version strictly greater than that channel's current version). For Production use `--channel prod` and the Production base/version. The builder requires the exact verified Neon App ID for each channel, refuses a mismatched channel manifest or non-increasing version, preserves the App binding and presentation, and adds only the generated skill and updated manifests. Do not use a Supabase plugin as the base.
-- Publish to the appropriate Neon plugin with the exact current release ID via Plugin Creator. Do not repoint or delete the old app before verification. Verify the saved source, App identity, rendered skill equality, and direct read-only MCP calls. No CI job publishes or deploys.
-- In a new normal Chat test explicit DEV routing, unqualified Boozer defaulting to Production, and synthetic DEV draft prepare/revise/approval/commit/replay/cleanup as appropriate. Record UAT results and exact source commit. Only after DEV passes and owner approves, publish the reviewed source to Production with its own next version. Never copy a DEV package into the Production plugin or copy DEV test data.
+1. Review the canonical skill and its source commit; bump the protocol version
+   for behavior changes. Check the rendered DEV guard when environment language
+   changes. Plugin versions and backend contracts are independent.
+2. Obtain the **complete current release export** for the target channel and
+   verify its release ID, version, inventory, manifest and App identity against
+   the installed plugin. Preserve supporting files and App-owned configuration;
+   never construct a partial base from manifests alone. Keep exports and
+   archives private. Do not use a Supabase plugin as the base.
+3. From the repository root, with the reviewed source and builder checked out,
+   run the following PowerShell commands. Replace the three placeholders with
+   the private current export, a strictly greater version, and private output
+   paths. Use `--channel prod` and the Production export only for Production.
+
+   ```powershell
+   python scripts\build-boozer-plugin.py --check
+   python -m unittest discover -s tests -p test_boozer_plugin_channels.py
+   python scripts\build-boozer-plugin.py --channel dev --base PRIVATE_DEV_BASE.zip --version NEXT_VERSION --output PRIVATE_DEV_UPDATE.zip
+   python scripts\build-boozer-plugin.py --channel dev --base PRIVATE_DEV_BASE.zip --version NEXT_VERSION --output PRIVATE_DEV_UPDATE_REBUILD.zip
+   Get-FileHash PRIVATE_DEV_UPDATE.zip, PRIVATE_DEV_UPDATE_REBUILD.zip -Algorithm SHA256
+   ```
+
+   Both hashes must match. The builder retains every base entry except the two
+   updated manifests and rendered channel skill; it preserves file contents and
+   permission attributes, rejects unsafe paths, duplicates and symlinks, and
+   writes sorted, uncompressed entries with fixed timestamps. For the same base
+   bytes, source and builder, output is reproducible without zlib-version
+   dependence. ZIP timestamps, compression and other archive metadata are
+   normalized, not preserved. An existing `skills` binding must be `./skills`;
+   if absent, it is added. Only when a legacy-only base has no root manifest does
+   the existing builder synthesize one, after rejecting unsupported legacy
+   fields. Review this migration before publication; an existing root manifest
+   is not migrated.
+4. Inspect the complete candidate and compare it with the export: verify both
+   manifest versions and identity, App bytes and binding, supporting files,
+   skill frontmatter, UTF-8, referenced files, ZIP integrity and rendered skill
+   equality. Record base release, source commit, any uncommitted builder changes,
+   inventory and SHA-256. A changed plugin namespace, App ID, skill name or
+   connection is not an implicit migration.
+5. Publication requires explicit owner approval, separately for DEV and
+   Production. Reconfirm the current target release/version has not changed,
+   then upload the reviewed ZIP to that same plugin through its supported
+   editor or Plugin Creator, without repointing the existing App. Verify the
+   saved version, complete inventory, App binding and rendered skill; compare
+   a fresh export where available. No CI job publishes or deploys.
+6. In a new normal Chat, verify discovery **and reading** of the exact skill,
+   then verify the correct connection with a read-only MCP call. Test explicit
+   DEV routing, unqualified Boozer defaulting to Production, and synthetic DEV
+   draft prepare/revise/approval/commit/replay/cleanup as separately authorized.
+   Record UAT and any failures; successful discovery alone is not a pass.
+   Only after DEV passes and the owner separately approves, publish the reviewed
+   source to Production with its own next version. Never copy a DEV package or
+   DEV test data into Production.
+
 - Real Production commit remains a separate explicit approved draft operation. Do not use synthetic purchases in Production. The previously disabled standalone protocol is retained as a rollback/reference until owner decides otherwise.
 - At the owner's request, DEV remains available for development and testing:
   Vercel `Require Log In` is off and the DEV singleton MCP binding is enabled.

@@ -5,7 +5,8 @@ import copy
 import json
 from pathlib import Path
 import re
-from zipfile import ZipFile, ZIP_DEFLATED
+import stat
+from zipfile import ZipFile, ZipInfo, ZIP_STORED
 
 SOURCE = Path(__file__).resolve().parents[1] / 'plugins/boozer-protocol/skills/boozer-protocol/SKILL.md'
 SCHEMA = 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json'
@@ -60,11 +61,29 @@ def version_tuple(version):
 def build(source, channel, base, version, output):
     display, skill_name = CHANNELS[channel]
     with ZipFile(base) as archive:
-        app_bytes = archive.read(APP)
-        app = json.loads(app_bytes)
-        legacy = json.loads(archive.read(LEGACY))
-        root = json.loads(archive.read(ROOT)) if ROOT in archive.namelist() else None
+        files = {}
+        for info in archive.infolist():
+            name = info.orig_filename
+            parts = name.rstrip('/').split('/')
+            require(name == info.filename and name and not name.startswith('/')
+                    and not name.endswith('//') and '\\' not in name
+                    and all(part not in ('', '.', '..') for part in parts)
+                    and not re.match(r'^[A-Za-z]:', name), 'Unsafe archive path: ' + name)
+            require(name not in files, 'Duplicate archive entry: ' + name)
+            require(not (info.create_system == 3 and stat.S_ISLNK(info.external_attr >> 16)),
+                    'Unsupported symbolic link: ' + name)
+            files[name] = (archive.read(info), info)
+    for name in files:
+        parts = name.rstrip('/').split('/')
+        require(not (name.endswith('/') and name[:-1] in files),
+                'Conflicting archive paths: ' + name)
+        for i in range(1, len(parts)):
+            require('/'.join(parts[:i]) not in files, 'Conflicting archive paths: ' + name)
+    app = json.loads(files[APP][0])
+    legacy = json.loads(files[LEGACY][0])
+    root = json.loads(files[ROOT][0]) if ROOT in files else None
     require(legacy['interface']['displayName'] == display and legacy['apps'] == './.app.json', 'Wrong channel or binding')
+    require(legacy.get('skills', './skills') == './skills', 'Review existing skill binding')
     require(set(app['apps']) == {legacy['name']}, 'Expected one existing App binding')
     require(re.fullmatch(r'asdk_app_[a-zA-Z0-9_-]+', app['apps'][legacy['name']]['id']) is not None, 'Invalid App ID')
     if channel == 'prod':
@@ -81,13 +100,26 @@ def build(source, channel, base, version, output):
     require(ext['apps'] == legacy['apps'] and ext['interface'] == legacy['interface'], 'Manifest binding/presentation mismatch')
     root['version'] = legacy['version'] = version
     legacy['skills'] = './skills'
+    updates = {
+        ROOT: (json.dumps(root, indent=2, ensure_ascii=False) + '\n').encode('utf-8'),
+        LEGACY: (json.dumps(legacy, indent=2, ensure_ascii=False) + '\n').encode('utf-8'),
+        f'skills/{skill_name}/SKILL.md': render(source, channel).encode('utf-8'),
+    }
+    for name, content in updates.items():
+        require(name + '/' not in files, 'Conflicting archive paths: ' + name)
+        parts = name.split('/')
+        require(all('/'.join(parts[:i]) not in files for i in range(1, len(parts))),
+                'Conflicting archive paths: ' + name)
+        files[name] = (content, files[name][1] if name in files else None)
     output.parent.mkdir(parents=True, exist_ok=True)
     require(output.resolve() != base.resolve(), 'Output must not overwrite base archive')
-    with ZipFile(output, 'w', compression=ZIP_DEFLATED) as archive:
-        archive.writestr(ROOT, json.dumps(root, indent=2, ensure_ascii=False) + '\n')
-        archive.writestr(LEGACY, json.dumps(legacy, indent=2, ensure_ascii=False) + '\n')
-        archive.writestr(APP, app_bytes)
-        archive.writestr(f'skills/{skill_name}/SKILL.md', render(source, channel))
+    with ZipFile(output, 'w', compression=ZIP_STORED) as archive:
+        for name in sorted(files):
+            content, original = files[name]
+            info = ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+            info.create_system = original.create_system if original else 3
+            info.external_attr = original.external_attr if original else 0o100644 << 16
+            archive.writestr(info, content)
     return output
 
 
