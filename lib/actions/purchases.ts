@@ -130,76 +130,24 @@ type UpdatePurchaseInput = Partial<
 
 export async function updatePurchase(
   id: string,
-  updates: UpdatePurchaseInput
+  updates: UpdatePurchaseInput,
+  expectedUpdatedAt?: string,
 ): Promise<ActionResult<Purchase>> {
   const db = await createClient()
   const user = await getUser()
   if (!user) return { success: false, error: 'Not authenticated' }
 
-  const payload = { ...updates }
-  let store_id = payload.store_id
-
-  // Inline store creation
-  if (payload.new_store_name && !store_id) {
-    const { data: newStore, error: storeError } = await db
-      .from('stores')
-      .insert({
-        user_id: user.id,
-        name: payload.new_store_name,
-        geo_lat: payload.new_store_geo_lat ?? null,
-        geo_lng: payload.new_store_geo_lng ?? null,
-      })
-      .select()
-      .single()
-
-    if (storeError) return { success: false, error: storeError.message }
-    store_id = newStore.id
-    revalidatePath(ROUTES.stores)
-  }
-
-  delete payload.new_store_name
-  delete payload.new_store_geo_lat
-  delete payload.new_store_geo_lng
-  payload.store_id = store_id
-
-  let item_id = payload.item_id
-
-  if (!item_id && payload.new_item_name) {
-    const normalizedCategory = payload.new_item_category?.trim() ?? ''
-    if (!normalizedCategory) {
-      return { success: false, error: 'Category is required for new items.' }
-    }
-
-    const { data: newItem, error: itemError } = await db
-      .from('items')
-      .insert({
-        user_id: user.id,
-        name: payload.new_item_name,
-        category: normalizedCategory,
-      })
-      .select()
-      .single()
-
-    if (itemError) return { success: false, error: itemError.message }
-    item_id = newItem.id
-  }
-
-  delete payload.new_item_name
-  delete payload.new_item_category
-
-  payload.item_id = item_id
-
-  const { data, error } = await db
-    .from('purchases')
-    .update(payload)
-    .eq('id', id)
-    .eq('user_id', user.id)
-    .select('*, store:stores(*), item:items(*)')
-    .single()
+  const { data, error } = await db.rpc('update_purchase_atomic', {
+    p_id: id,
+    p_updates: updates,
+    p_expected_updated_at: expectedUpdatedAt ?? null,
+  })
 
   if (error) return { success: false, error: error.message }
+  if (!data) return { success: false, error: 'This purchase changed or was deleted elsewhere. Copy your edits before reloading.' }
   revalidatePath(ROUTES.home)
   revalidatePath(ROUTES.purchases)
+  if (updates.new_store_name && !updates.store_id) revalidatePath(ROUTES.stores)
   if (data.store_id) revalidatePath(route.storeDetail(data.store_id))
   if (data.item_id) revalidatePath(route.itemDetail(data.item_id))
   return { success: true, data }

@@ -21,5 +21,6 @@ values ('11111111-1111-4111-8111-111111111111', 'dev');
 \ir maximum_enrichment.sql
 \ir store_enrichment_preview.sql
 \ir analytics_management.sql
+\ir data_revision.sql
 
 rollback;

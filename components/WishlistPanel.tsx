@@ -1,10 +1,11 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useEffect, useEffectEvent, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import LinkifiedText from '@/components/LinkifiedText'
 import SectionHeader from '@/components/SectionHeader'
+import ErrorAlert from '@/components/ErrorAlert'
 import { createWishlistEntry, deleteWishlistEntry, updateWishlistEntry } from '@/lib/actions/wishlist'
 import type { WishlistEntry } from '@/lib/types'
 import { route } from '@/lib/routes'
@@ -24,17 +25,41 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
   const [editText, setEditText] = useState('')
   const [editNotes, setEditNotes] = useState('')
   const [saving, setSaving] = useState(false)
+  const [editVersion, setEditVersion] = useState<string | undefined>()
+  const [error, setError] = useState<string | null>(null)
+
+  const reconcileEntries = useEffectEvent((remoteEntries: WishlistEntry[]) => {
+    setEntries((current) => {
+      const remoteById = new Map(remoteEntries.map((entry) => [entry.id, entry]))
+      const next = current
+        .filter((entry) => remoteById.has(entry.id) || entry.id === editingId)
+        .map((entry) => entry.id === editingId ? entry : remoteById.get(entry.id) ?? entry)
+
+      for (const entry of remoteEntries) {
+        if (!next.some((currentEntry) => currentEntry.id === entry.id)) {
+          next.push(entry)
+        }
+      }
+      return next
+    })
+  })
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    reconcileEntries(initialEntries)
+  }, [initialEntries])
 
   const handleAdd = async () => {
     if (!newText.trim()) return
     setAdding(true)
+    setError(null)
     const result = await createWishlistEntry(newText.trim(), newNotes.trim() || null)
     setAdding(false)
     if (result.success) {
-      setEntries((prev) => [...prev, result.data])
+      setEntries((prev) => prev.some((entry) => entry.id === result.data.id) ? prev : [...prev, result.data])
       setNewText('')
       setNewNotes('')
-    }
+    } else setError(result.error)
   }
 
   const handleDelete = (id: string) => {
@@ -48,7 +73,7 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
       const result = await deleteWishlistEntry(id)
       if (result.success) {
         setEntries((prev) => prev.filter((e) => e.id !== id))
-      }
+      } else setError(result.error)
     })
   }
 
@@ -56,12 +81,15 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
     setEditingId(entry.id)
     setEditText(entry.text)
     setEditNotes(entry.notes ?? '')
+    setEditVersion(entry.updated_at)
+    setError(null)
   }
 
   const handleEditCancel = () => {
     setEditingId(null)
     setEditText('')
     setEditNotes('')
+    setError(null)
   }
 
   const handleEditSave = async (entryId: string) => {
@@ -70,14 +98,14 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
     const result = await updateWishlistEntry(entryId, {
       text: editText.trim(),
       notes: editNotes.trim() || null,
-    })
+    }, editVersion)
     setSaving(false)
     if (result.success) {
       setEntries((prev) =>
         prev.map((e) => (e.id === entryId ? result.data : e))
       )
       handleEditCancel()
-    }
+    } else setError(result.error)
   }
 
   const handleEditKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, entryId: string) => {
@@ -93,10 +121,11 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
 
   if (entries.length === 0 && !adding) {
     return (
-      <div className="bg-white rounded-xl border border-gray-200 px-3 py-2 shadow-sm">
+      <div data-unsaved-edit={!!(newText || newNotes)} className="bg-white rounded-xl border border-gray-200 px-3 py-2 shadow-sm">
         <div className="mb-1.5">
           <SectionHeader title="Wishlist" count={0} />
         </div>
+        {error ? <ErrorAlert message={error} compact /> : null}
         <form
           onSubmit={(e) => { e.preventDefault(); handleAdd() }}
           className="space-y-2 mt-2"
@@ -130,7 +159,7 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
   }
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 px-3 py-2 shadow-sm">
+    <div data-unsaved-edit={!!(editingId || newText || newNotes)} className="bg-white rounded-xl border border-gray-200 px-3 py-2 shadow-sm">
       <div className="mb-1.5">
         <SectionHeader title="Wishlist" count={entries.length} />
       </div>
@@ -213,6 +242,8 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
           </li>
         ))}
       </ul>
+
+      {error ? <ErrorAlert message={error} compact /> : null}
 
       <form
         onSubmit={(e) => { e.preventDefault(); handleAdd() }}

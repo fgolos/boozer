@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 type Props = {
   label: string
@@ -20,8 +20,19 @@ export default function InlineEditor({
   const [editing, setEditing] = useState(false)
   const [value, setValue] = useState(initialValue)
   const [saving, setSaving] = useState(false)
+  const [baseValue, setBaseValue] = useState(initialValue)
+  const [conflict, setConflict] = useState(false)
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (!editing && !saving) setValue(initialValue)
+  }, [initialValue, editing, saving])
 
   const handleSave = async () => {
+    if (initialValue !== baseValue) {
+      setConflict(true)
+      return
+    }
     if (value === initialValue) {
       setEditing(false)
       return
@@ -46,7 +57,7 @@ export default function InlineEditor({
         </div>
         <button
           type="button"
-          onClick={() => setEditing(true)}
+          onClick={() => { setBaseValue(initialValue); setConflict(false); setEditing(true) }}
           className="text-xs text-indigo-500 opacity-0 group-hover:opacity-100 transition-opacity shrink-0 mt-0.5"
         >
           Edit
@@ -56,7 +67,7 @@ export default function InlineEditor({
   }
 
   return (
-    <div>
+    <div data-unsaved-edit="true">
       <span className="text-xs text-gray-400">{label}</span>
       {multiline ? (
         <textarea
@@ -79,6 +90,7 @@ export default function InlineEditor({
           autoFocus
         />
       )}
+      {conflict ? <p role="alert" className="text-xs text-red-600 mt-1">This value changed elsewhere. Copy your edits before cancelling.</p> : null}
       <div className="flex gap-2 mt-1">
         <button
           type="button"

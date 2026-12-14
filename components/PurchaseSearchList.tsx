@@ -66,6 +66,8 @@ export default function PurchaseSearchList({
   const [results, setResults] = useState<Purchase[]>(() => (hasQuery ? [] : initialPurchases))
   const [resolvedQuery, setResolvedQuery] = useState('')
   const [loading, setLoading] = useState(() => hasQuery)
+  const [revision, setRevision] = useState(0)
+  const [searchError, setSearchError] = useState(false)
   const [itemPplRanges, setItemPplRanges] = useState<Record<string, ItemPplRange>>({})
   const [viewMode, setViewMode] = useState<ViewMode>(() => {
     if (typeof window === 'undefined') {
@@ -85,6 +87,15 @@ export default function PurchaseSearchList({
   const lastLocalUrlQueryRef = useRef(q)
   const requestVersionRef = useRef(0)
   const db = useMemo(() => createClient(), [])
+
+  useEffect(() => {
+    const refresh = () => {
+      requestVersionRef.current++
+      setRevision((value) => value + 1)
+    }
+    window.addEventListener('boozer:data-revision', refresh)
+    return () => window.removeEventListener('boozer:data-revision', refresh)
+  }, [])
 
   // Sync URL to input only for external navigation (e.g. back/forward), never our own writes.
   useEffect(() => {
@@ -125,7 +136,19 @@ export default function PurchaseSearchList({
       }
 
       setLoading(true)
-      const nextResults = await runSearch(db, searchQuery, viewMode === 'table' ? undefined : 50)
+      setSearchError(false)
+      let nextResults: Purchase[]
+      try {
+        nextResults = await runSearch(db, searchQuery, viewMode === 'table' ? undefined : 50)
+      } catch (error) {
+        if (requestVersion !== requestVersionRef.current) {
+          return
+        }
+        console.error('Purchase search failed', error)
+        setSearchError(true)
+        setLoading(false)
+        return
+      }
 
       // Keep only the latest query response so stale async responses cannot overwrite input/results.
       if (requestVersion !== requestVersionRef.current) {
@@ -137,8 +160,11 @@ export default function PurchaseSearchList({
       setLoading(false)
     }, 300)
 
-    return () => clearTimeout(timer)
-  }, [deferredInput, initialPurchases, runSearch, db, viewMode])
+    return () => {
+      clearTimeout(timer)
+      requestVersionRef.current++
+    }
+  }, [deferredInput, initialPurchases, runSearch, db, viewMode, revision])
 
   useEffect(() => {
     try {
@@ -309,6 +335,7 @@ export default function PurchaseSearchList({
       )}
 
       {purchaseContext === 'item' ? <ItemPriceReport purchases={results} returnTo={returnTo} /> : null}
+      {searchError ? <p role="alert" className="text-sm text-red-600 mt-2">Could not refresh search results. Please try again.</p> : null}
 
       {showSection && (
         <>

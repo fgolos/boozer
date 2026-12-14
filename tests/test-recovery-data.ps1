@@ -38,6 +38,8 @@ function Get-Scalar {
 }
 
 $source = Join-Path $root 'source.dump'
+$emptySource = Join-Path $root 'empty-source.dump'
+$highRevisionSource = Join-Path $root 'high-revision-source.dump'
 $safety = Join-Path $root 'safety.dump'
 $current = Join-Path $root 'current.dump'
 try {
@@ -56,6 +58,9 @@ INSERT INTO boozer_mcp.binding(environment,owner_id,client_id,resource,enabled)
 VALUES ('prod','11111111-1111-4111-8111-111111111111','prod-client','https://prod.invalid',false);
 '@
   Save-Dump $source
+  Run-Sql 'DELETE FROM public.stores'
+  & pg_dump --format=custom --no-owner --exclude-table-data=public.data_revisions "--file=$emptySource"
+  if ($LASTEXITCODE -ne 0) { throw 'Fixture backup without revision metadata failed.' }
   Run-Sql @'
 DELETE FROM boozer_mcp.binding;
 DELETE FROM boozer_import.drafts;
@@ -69,7 +74,11 @@ INSERT INTO boozer_mcp.binding(environment,owner_id,client_id,resource,enabled)
 VALUES ('dev','22222222-2222-4222-8222-222222222222','dev-client','https://dev.invalid',true);
 '@
   Save-Dump $safety
+  $revisionBefore = [long](Get-Scalar 'select revision from public.data_revisions')
   Invoke-BoozerDataRecovery -SourceDump $source -SafetyDump $safety -Mode refresh -TargetBranchId 'br-synthetic-recovery'
+  if ([long](Get-Scalar 'select revision from public.data_revisions') -le $revisionBefore) {
+    throw 'DEV refresh did not advance the target revision.'
+  }
   $result = Get-Scalar @'
 SELECT (SELECT count(*) FROM public.stores WHERE name='PROD store' AND user_id='22222222-2222-4222-8222-222222222222')||'|'||
        (SELECT count(*) FROM neon_auth."user" WHERE id='22222222-2222-4222-8222-222222222222')||'|'||
@@ -80,6 +89,16 @@ SELECT (SELECT count(*) FROM public.stores WHERE name='PROD store' AND user_id='
   if ($result -ne '1|1|0|1|0') { throw "Refresh result mismatch: $result" }
 
   Save-Dump $current
+  Run-Sql 'UPDATE public.data_revisions SET revision = revision + 1'
+  $revisionBefore = [long](Get-Scalar 'select revision from public.data_revisions')
+  $failed = $false
+  try { Invoke-BoozerDataRecovery -SourceDump $source -SafetyDump $current -Mode refresh -TargetBranchId 'br-synthetic-recovery' }
+  catch { if ($_.Exception.Message -notmatch 'psql failed') { throw }; $failed = $true }
+  if (-not $failed -or [long](Get-Scalar 'select revision from public.data_revisions') -ne $revisionBefore -or
+      (Get-Scalar "select count(*) from public.stores where name='PROD store'") -ne '1') {
+    throw 'Stale revision safety backup did not preserve data and metadata.'
+  }
+  Save-Dump $current
   Run-Sql "INSERT INTO public.wishlist_entries(id,user_id,text) VALUES ('dddddddd-dddd-4ddd-8ddd-dddddddddddd','22222222-2222-4222-8222-222222222222','Concurrent change')"
   $failed = $false
   try { Invoke-BoozerDataRecovery -SourceDump $source -SafetyDump $current -Mode refresh -TargetBranchId 'br-synthetic-recovery' }
@@ -88,13 +107,27 @@ SELECT (SELECT count(*) FROM public.stores WHERE name='PROD store' AND user_id='
     throw 'Stale safety backup did not preserve the concurrent change.'
   }
   Save-Dump $current
+  $revisionBefore = [long](Get-Scalar 'select revision from public.data_revisions')
   Invoke-BoozerDataRecovery -SourceDump $safety -SafetyDump $current -Mode restore -TargetBranchId 'br-synthetic-recovery'
+  if ([long](Get-Scalar 'select revision from public.data_revisions') -le $revisionBefore) {
+    throw 'Archive restore reused or decreased the target revision.'
+  }
   $result = Get-Scalar @'
 SELECT (SELECT count(*) FROM public.wishlist_entries WHERE text='Old DEV')||'|'||
        (SELECT count(*) FROM public.stores)||'|'||
        (SELECT count(*) FROM neon_auth."user" WHERE id='22222222-2222-4222-8222-222222222222')
 '@
   if ($result -ne '1|0|1') { throw "Archive restore result mismatch: $result" }
+  $revisionBefore = [long](Get-Scalar 'select revision from public.data_revisions')
+  Run-Sql 'UPDATE public.data_revisions SET revision = 1000000'
+  Save-Dump $highRevisionSource
+  Run-Sql "UPDATE public.data_revisions SET revision = $revisionBefore"
+  Save-Dump $current
+  Invoke-BoozerDataRecovery -SourceDump $highRevisionSource -SafetyDump $current -Mode restore -TargetBranchId 'br-synthetic-recovery'
+  if ([long](Get-Scalar 'select revision from public.data_revisions') -le $revisionBefore -or
+      [long](Get-Scalar 'select revision from public.data_revisions') -eq 1000000) {
+    throw 'Archive restore reused the archived revision instead of advancing the target revision.'
+  }
   Run-Sql 'ALTER TABLE public.stores ADD COLUMN recovery_schema_drift integer'
   Save-Dump $current
   $failed = $false
@@ -103,9 +136,31 @@ SELECT (SELECT count(*) FROM public.wishlist_entries WHERE text='Old DEV')||'|'|
   if (-not $failed -or (Get-Scalar "select count(*) from public.wishlist_entries where text='Old DEV'") -ne '1') {
     throw 'Schema mismatch was not rejected without changing data.'
   }
+  Run-Sql 'ALTER TABLE public.stores DROP COLUMN recovery_schema_drift; DELETE FROM public.wishlist_entries; DELETE FROM public.data_revisions'
+  Save-Dump $current
+  $revisionBefore = 0
+  Invoke-BoozerDataRecovery -SourceDump $emptySource -SafetyDump $current -Mode refresh -TargetBranchId 'br-synthetic-recovery'
+  if ([long](Get-Scalar 'select revision from public.data_revisions') -le $revisionBefore) {
+    throw 'Empty refresh did not advance the target revision.'
+  }
+  if ((Get-Scalar "select count(*) from public.profiles where id='22222222-2222-4222-8222-222222222222'") -ne '1') {
+    throw 'Empty refresh changed the target owner.'
+  }
+  Run-Sql @'
+INSERT INTO public.stores(id,user_id,name) VALUES ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','22222222-2222-4222-8222-222222222222','Rollback store');
+UPDATE public.data_revisions SET revision = 9223372036854775806;
+'@
+  Save-Dump $current
+  $failed = $false
+  try { Invoke-BoozerDataRecovery -SourceDump $emptySource -SafetyDump $current -Mode refresh -TargetBranchId 'br-synthetic-recovery' }
+  catch { if ($_.Exception.Message -notmatch 'psql failed') { throw }; $failed = $true }
+  if (-not $failed -or (Get-Scalar "select count(*) from public.stores where name='Rollback store'") -ne '1' -or
+      (Get-Scalar 'select revision from public.data_revisions') -ne '9223372036854775806') {
+    throw 'Revision overflow did not roll back data and metadata together.'
+  }
   Write-Host 'PASS: refresh isolation, stale safety protection, archive data restore and schema drift rejection.'
 } finally {
-  foreach ($file in @($source,$safety,$current)) {
+  foreach ($file in @($source,$emptySource,$highRevisionSource,$safety,$current)) {
     if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file -Force }
   }
   if (Test-Path -LiteralPath $root) { Remove-Item -LiteralPath $root -Force }

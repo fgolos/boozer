@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import ErrorAlert from '@/components/ErrorAlert'
 import CategoryTypeaheadInput from '@/components/CategoryTypeaheadInput'
 import FormActions, { type SecondaryAction } from '@/components/FormActions'
@@ -19,10 +19,11 @@ type Props = {
     category?: string
     manufacturer_url?: string | null
     diffords_url?: string | null
+    updated_at?: string
   }
   submitLabel: string
   submittingLabel: string
-  onSubmit: (values: ItemFormValues) => Promise<ActionResult<Item>>
+  onSubmit: (values: ItemFormValues, expectedUpdatedAt?: string) => Promise<ActionResult<Item>>
   onSuccess?: (item: Item) => void
   secondaryAction?: SecondaryAction
   sticky?: boolean
@@ -43,6 +44,18 @@ export default function ItemForm({
   const [diffordsUrl, setDiffordsUrl] = useState(initialValues?.diffords_url ?? '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [dirty, setDirty] = useState(false)
+  const [baseVersion, setBaseVersion] = useState(initialValues?.updated_at)
+
+  useEffect(() => {
+    if (dirty || saving) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setName(initialValues?.name ?? '')
+    setCategory(initialValues?.category ?? '')
+    setManufacturerUrl(initialValues?.manufacturer_url ?? '')
+    setDiffordsUrl(initialValues?.diffords_url ?? '')
+    setBaseVersion(initialValues?.updated_at)
+  }, [initialValues, dirty, saving])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -67,11 +80,12 @@ export default function ItemForm({
 
     setSaving(true)
     setError(null)
-    const result = await onSubmit({
+    const values = {
       name: name.trim(),
       category: category.trim(),
       ...links,
-    })
+    }
+    const result = baseVersion ? await onSubmit(values, baseVersion) : await onSubmit(values)
     setSaving(false)
 
     if (!result.success) {
@@ -85,6 +99,7 @@ export default function ItemForm({
   return (
     <form
       onSubmit={handleSubmit}
+      data-unsaved-edit={dirty}
       noValidate
       className="max-w-lg mx-auto px-4 pt-4 pb-3 space-y-3"
     >
@@ -95,6 +110,7 @@ export default function ItemForm({
           value={name}
           onChange={(e) => {
             setName(e.target.value)
+            setDirty(true)
           }}
           placeholder="e.g. Jameson"
           className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -107,6 +123,7 @@ export default function ItemForm({
           value={category}
           onChange={(value) => {
             setCategory(value)
+            setDirty(true)
           }}
           placeholder="e.g. Whiskey, Wine, Beer"
         />
@@ -119,7 +136,10 @@ export default function ItemForm({
         return (
           <div key={key}>
             <label htmlFor={key} className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
-            <InlineUrlField id={key} value={value} onChange={setValue} />
+            <InlineUrlField id={key} value={value} onChange={(nextValue) => {
+              setValue(nextValue)
+              setDirty(true)
+            }} />
           </div>
         )
       })}

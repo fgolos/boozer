@@ -266,21 +266,25 @@ export async function createStore(
 
 export async function updateStore(
   id: string,
-  updates: Partial<Pick<Store, 'name' | 'geo_lat' | 'geo_lng'>>
+  updates: Partial<Pick<Store, 'name' | 'geo_lat' | 'geo_lng'>>,
+  expectedUpdatedAt?: string,
 ): Promise<ActionResult<Store>> {
   const db = await createClient()
   const user = await getUser()
   if (!user) return { success: false, error: 'Not authenticated' }
 
-  const { data, error } = await db
+  let query = db
     .from('stores')
     .update(updates)
     .eq('id', id)
     .eq('user_id', user.id)
+  if (expectedUpdatedAt) query = query.eq('updated_at', expectedUpdatedAt)
+  const { data, error } = await query
     .select()
-    .single()
+    .maybeSingle()
 
   if (error) return { success: false, error: error.message }
+  if (!data) return { success: false, error: 'This store changed or was deleted elsewhere. Copy your edits before reloading.' }
   revalidatePath(ROUTES.stores)
   revalidatePath(route.storeDetail(id))
   revalidatePath(ROUTES.home)

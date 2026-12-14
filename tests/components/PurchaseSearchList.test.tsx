@@ -67,6 +67,24 @@ beforeEach(() => {
 })
 
 describe('PurchaseSearchList price ranges', () => {
+  it('reruns an active search after a revision and ignores an older response', async () => {
+    const user = userEvent.setup()
+    let resolveOld!: (value: Purchase[]) => void
+    const runSearch = vi.fn()
+      .mockImplementationOnce(() => new Promise<Purchase[]>((resolve) => { resolveOld = resolve }))
+      .mockResolvedValue([{ ...purchase, id: 'new-result' }])
+    render(<PurchaseSearchList {...props} runSearch={runSearch} />)
+
+    await user.type(screen.getByPlaceholderText('Search purchases'), 'whisky')
+    await waitFor(() => expect(runSearch).toHaveBeenCalledTimes(1))
+    act(() => { window.dispatchEvent(new Event('boozer:data-revision')) })
+    await waitFor(() => expect(runSearch).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(screen.getByText('new-result')).toBeTruthy())
+    await act(async () => { resolveOld([{ ...purchase, id: 'stale-result' }]) })
+    expect(screen.queryByText('stale-result')).toBeNull()
+    expect(screen.getByText('new-result')).toBeTruthy()
+  })
+
   it('does not fetch ranges when there are no purchases', () => {
     render(<PurchaseSearchList {...props} />)
 

@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { deleteItem, updateItem } from '@/lib/actions/items'
 import ErrorAlert from '@/components/ErrorAlert'
 import ItemForm from '@/components/ItemForm'
@@ -18,6 +18,11 @@ export default function ItemDetailHeader({ item: initialItem, returnTo = null }:
   const [item, setItem] = useState(initialItem)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setItem(initialItem)
+  }, [initialItem])
 
   const handleDelete = async () => {
     if (!window.confirm(`Delete item "${item.name}"? This cannot be undone.`)) return
@@ -40,16 +45,17 @@ export default function ItemDetailHeader({ item: initialItem, returnTo = null }:
           category: item.category,
           manufacturer_url: item.manufacturer_url,
           diffords_url: item.diffords_url,
+          updated_at: item.updated_at,
         }}
         submitLabel="Save changes"
         submittingLabel="Saving…"
-        onSubmit={async (values) => {
+        onSubmit={async (values, expectedUpdatedAt) => {
           const result = await updateItem(item.id, {
             name: values.name,
             category: values.category,
             manufacturer_url: values.manufacturer_url,
             diffords_url: values.diffords_url,
-          })
+          }, expectedUpdatedAt)
           if (result.success) {
             setItem(result.data)
             router.push(returnTo ?? ROUTES.items)

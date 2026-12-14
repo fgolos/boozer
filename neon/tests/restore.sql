@@ -16,7 +16,7 @@ end $fixture$;
 select current_setting('neon.branch_id') as restore_branch \gset
 
 truncate table public.profiles, public.stores, public.items, public.purchases,
-  public.wishlist_entries, boozer_import.owner_binding, boozer_import.drafts,
+  public.wishlist_entries, public.data_revisions, boozer_import.owner_binding, boozer_import.drafts,
   boozer_import.aliases, boozer_mcp.binding;
 insert into neon_auth."user" (id, name, email, "emailVerified")
 values ('99999999-9999-4999-8999-999999999999', 'Restore fixture', 'restore@example.invalid', true);

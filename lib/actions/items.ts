@@ -69,7 +69,8 @@ export async function createItem(
 
 export async function updateItem(
   id: string,
-  updates: Partial<Pick<Item, 'name' | 'category' | 'manufacturer_url' | 'diffords_url'>>
+  updates: Partial<Pick<Item, 'name' | 'category' | 'manufacturer_url' | 'diffords_url'>>,
+  expectedUpdatedAt?: string,
 ): Promise<ActionResult<Item>> {
   const db = await createClient()
   const user = await getUser()
@@ -90,15 +91,18 @@ export async function updateItem(
     return { success: false, error: error instanceof Error ? error.message : 'Invalid URL' }
   }
 
-  const { data, error } = await db
+  let query = db
     .from('items')
     .update(updates)
     .eq('id', id)
     .eq('user_id', user.id)
+  if (expectedUpdatedAt) query = query.eq('updated_at', expectedUpdatedAt)
+  const { data, error } = await query
     .select()
-    .single()
+    .maybeSingle()
 
   if (error) return { success: false, error: error.message }
+  if (!data) return { success: false, error: 'This item changed or was deleted elsewhere. Copy your edits before reloading.' }
   revalidatePath(ROUTES.items)
   revalidatePath(route.itemDetail(id))
   revalidatePath(ROUTES.home)
