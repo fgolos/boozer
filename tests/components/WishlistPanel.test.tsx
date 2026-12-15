@@ -315,7 +315,36 @@ it('uses the server order immediately after creation and after refresh', async (
   await waitFor(() => expect(names()).toEqual(['apple', 'Banana', 'Zebra']))
 })
 
-it('shows the first ten alphabetically ordered entries after creation', async () => {
+it('shows all twelve entries with working notes, editing and purchase links', async () => {
+  const notes = 'https://www.example.com/path\nNext line'
+  const entries = Array.from({ length: 12 }, (_, index) => ({
+    ...entry,
+    id: String(index).padStart(2, '0'),
+    text: `Item ${String(index).padStart(2, '0')}`,
+    notes: index === 11 ? notes : null,
+  }))
+  vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(32)
+  const user = userEvent.setup()
+  render(<WishlistPanel entries={entries} />)
+
+  const rows = within(screen.getByRole('list')).getAllByRole('listitem')
+  expect(rows).toHaveLength(12)
+  expect(rows.map((row) => within(row).getByRole('link', { name: /^Item / }).textContent))
+    .toEqual(entries.map((item) => item.text))
+  expect(screen.getByText('12')).toBeTruthy()
+  const row = rows[11]
+  const purchaseUrl = new URL(within(row).getByRole('link', { name: 'Item 11' }).getAttribute('href')!, 'https://example.test')
+  expect(purchaseUrl.pathname).toBe('/purchases/new')
+  expect(purchaseUrl.searchParams.get('name')).toBe('Item 11')
+  expect(purchaseUrl.searchParams.get('from_wishlist')).toBe('11')
+  expect(within(row).getByRole('link', { name: 'https://www.example.com/path' }).textContent).toBe('example.com')
+  await user.click(within(row).getByRole('button', { name: 'Show more of the notes' }))
+  expect(row.querySelector('#wishlist-note-11')?.textContent).toBe('example.com\nNext line')
+  await user.click(within(row).getByRole('button', { name: 'Edit' }))
+  expect((within(row).getByRole('textbox', { name: 'Wishlist notes' }) as HTMLTextAreaElement).value).toBe(notes)
+})
+
+it('keeps every entry in alphabetical order after creation', async () => {
   const existing = Array.from({ length: 10 }, (_, index) => ({
     ...entry, id: String(index).padStart(2, '0'), text: `Item ${index}`,
   }))
@@ -327,11 +356,11 @@ it('shows the first ten alphabetically ordered entries after creation', async ()
   await user.type(screen.getByPlaceholderText('Wishlist item…'), 'A new item')
   await user.click(screen.getByRole('button', { name: 'Add' }))
   await waitFor(() => expect(screen.getByRole('link', { name: 'A new item' })).toBeTruthy())
-  expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(10)
-  expect(screen.queryByRole('link', { name: 'Item 9' })).toBeNull()
+  expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(11)
+  expect(screen.getByRole('link', { name: 'Item 9' })).toBeTruthy()
 })
 
-it('moves a renamed item immediately and reveals the next alphabetical entry', async () => {
+it('moves a renamed item immediately without hiding entries', async () => {
   const existing = Array.from({ length: 11 }, (_, index) => ({
     ...entry, id: String(index).padStart(2, '0'), text: `Item ${String(index).padStart(2, '0')}`,
   }))
@@ -345,10 +374,11 @@ it('moves a renamed item immediately and reveals the next alphabetical entry', a
   await user.clear(title)
   await user.type(title, 'Zebra')
   await user.click(screen.getByRole('button', { name: 'Save' }))
-  await waitFor(() => expect(screen.getByRole('link', { name: 'Item 10' })).toBeTruthy())
-  expect(screen.queryByRole('link', { name: 'Zebra' })).toBeNull()
+  await waitFor(() => expect(screen.getByRole('link', { name: 'Zebra' })).toBeTruthy())
+  expect(within(screen.getByRole('list')).getAllByRole('link').map((link) => link.textContent))
+    .toEqual(sorted.map((item) => item.text))
   rerender(<WishlistPanel entries={sorted} />)
-  expect(screen.getByRole('link', { name: 'Item 10' })).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Zebra' })).toBeTruthy()
 })
 
 it('moves a renamed item to its new visible position immediately', async () => {
@@ -367,7 +397,7 @@ it('moves a renamed item to its new visible position immediately', async () => {
     .toEqual(['Apple', 'Apricot']))
 })
 
-it('reveals the next alphabetical entry after deleting a visible item', async () => {
+it('retains the remaining entries after deleting an item', async () => {
   const existing = Array.from({ length: 11 }, (_, index) => ({
     ...entry, id: String(index).padStart(2, '0'), text: `Item ${String(index).padStart(2, '0')}`,
   }))
@@ -376,8 +406,9 @@ it('reveals the next alphabetical entry after deleting a visible item', async ()
   const user = userEvent.setup()
   render(<WishlistPanel entries={existing} />)
   await user.click(within(screen.getByRole('link', { name: 'Item 00' }).closest('li')!).getByRole('button', { name: 'Delete' }))
-  await waitFor(() => expect(screen.getByRole('link', { name: 'Item 10' })).toBeTruthy())
-  expect(screen.queryByRole('link', { name: 'Item 00' })).toBeNull()
+  await waitFor(() => expect(screen.queryByRole('link', { name: 'Item 00' })).toBeNull())
+  expect(screen.getByRole('link', { name: 'Item 10' })).toBeTruthy()
+  expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(10)
 })
 
 it('reorders refreshed entries without discarding an active edit', async () => {
@@ -414,8 +445,8 @@ it('retains an edit started while an add request is pending', async () => {
   expect(screen.getByDisplayValue('Item 9')).toBeTruthy()
   expect((screen.getByRole('textbox', { name: 'Wishlist notes' }) as HTMLTextAreaElement).value).toBe('Draft')
   await user.click(screen.getByRole('button', { name: 'Cancel' }))
-  expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(10)
-  expect(screen.queryByRole('link', { name: 'Item 9' })).toBeNull()
+  expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(11)
+  expect(screen.getByRole('link', { name: 'Item 9' })).toBeTruthy()
 })
 
 it('measures compact URLs and preserves full addresses when editing', async () => {

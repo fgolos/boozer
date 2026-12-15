@@ -10,8 +10,6 @@ import { createWishlistEntry, deleteWishlistEntry, updateWishlistEntry } from '@
 import type { WishlistEntry } from '@/lib/types'
 import { route } from '@/lib/routes'
 
-const WISHLIST_LIMIT = 10
-
 type Props = {
   entries: WishlistEntry[]
 }
@@ -314,20 +312,14 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
     }
   }
 
-  const visibleEntries = entries.slice(0, WISHLIST_LIMIT)
-  const editedEntry = entries.find((entry) => entry.id === editingId)
-  if (editedEntry && !visibleEntries.some((entry) => entry.id === editedEntry.id)) {
-    visibleEntries.push(editedEntry)
-  }
-
   return (
     <div data-unsaved-edit={!!(editingId || newText || newNotes)} className="bg-white rounded-xl border border-gray-200 px-3 py-2 shadow-sm">
       <div className="mb-1.5">
-        <SectionHeader title="Wishlist" count={visibleEntries.length} />
+        <SectionHeader title="Wishlist" count={entries.length} />
       </div>
 
       <ul className="space-y-1">
-        {visibleEntries.map((entry) => (
+        {entries.map((entry) => (
           <li key={entry.id}>
             {editingId === entry.id ? (
               <div className="space-y-2 p-2 bg-gray-50 rounded-lg border border-gray-200">

@@ -40,13 +40,13 @@ beforeEach(() => {
   mocks.fail = false
 })
 
-it('loads every page and sorts before the dashboard applies its ten-item limit', async () => {
+it('loads and sorts the complete wishlist across data-fetch batches', async () => {
   const page = await DashboardPage()
   const panel = page.props.children[1].props.children[1]
   const titles = (panel.props.entries as WishlistEntry[]).map((entry) => entry.text)
   expect(titles).toHaveLength(12)
   expect(titles[0]).toBe('Aardvark')
-  expect(titles.slice(0, 10)).not.toContain('Item 09')
+  expect(titles).toContain('Item 09')
   expect(mocks.pages).toHaveBeenCalledTimes(5)
 })
 
