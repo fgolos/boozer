@@ -4,6 +4,27 @@ Boozer is a private single-user hobby project. Optimize for current UX and simpl
 
 For normal ChatGPT purchase import/enrichment, analytics and management use only the released Boozer (Production) app and its bound Production environment. Use Boozer DEV only on explicit DEV selection/request for development, regression and synthetic test operations. Never reuse drafts, approvals, IDs or data across environments, silently fall back, or bypass the fixed tools using direct SQL, raw domain mutations or unrestricted queries in conversational workflows. The shared skill source and independent plugin-channel release procedure are documented in docs/BOOZER_PLUGIN_RELEASE.md. Administrative maintenance is separately authorized.
 
+## Mandatory DEV deployment and acceptance testing
+
+All deployed application testing, including visual, functional, browser, mobile, integration and user acceptance testing, must use the permanent Boozer DEV environment:
+
+https://boozer-dev-fgolos.vercel.app/
+
+Before requesting UAT:
+
+1. Deploy the candidate branch or commit to the permanent DEV environment.
+2. Verify the deployed commit SHA and DEV environment binding.
+3. Preserve the existing DEV authentication, Supabase and MCP configuration.
+4. Provide only the permanent DEV URL for acceptance testing.
+
+Temporary Vercel preview URLs must not be used as substitutes for the permanent DEV environment.
+
+If DEV deployment is unavailable, report the blocker rather than switching to another environment.
+
+Local automated tests, linting, type checking and build validation remain permitted.
+
+Production deployment and testing against Production data require explicit owner approval.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
