@@ -1,9 +1,10 @@
 type Props = {
   text: string
   linkClassName?: string
+  linkText?: (url: string) => string
 }
 
-export default function LinkifiedText({ text, linkClassName }: Props) {
+export function splitLinkifiedText(text: string) {
   const urlRegex = /https?:\/\/[^\s]+/g
   const parts: { text: string; isUrl: boolean }[] = []
   let lastIndex = 0
@@ -21,9 +22,13 @@ export default function LinkifiedText({ text, linkClassName }: Props) {
     parts.push({ text: text.slice(lastIndex), isUrl: false })
   }
 
+  return parts
+}
+
+export default function LinkifiedText({ text, linkClassName, linkText }: Props) {
   return (
     <>
-      {parts.map((part, index) =>
+      {splitLinkifiedText(text).map((part, index) =>
         part.isUrl ? (
           <a
             key={index}
@@ -31,8 +36,10 @@ export default function LinkifiedText({ text, linkClassName }: Props) {
             target="_blank"
             rel="noopener noreferrer"
             className={linkClassName}
+            aria-label={linkText ? part.text : undefined}
+            title={linkText ? part.text : undefined}
           >
-            {part.text}
+            {linkText ? linkText(part.text) : part.text}
           </a>
         ) : (
           <span key={index}>{part.text}</span>
