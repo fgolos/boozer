@@ -9,6 +9,7 @@ import ErrorAlert from '@/components/ErrorAlert'
 import { createWishlistEntry, deleteWishlistEntry, updateWishlistEntry } from '@/lib/actions/wishlist'
 import type { WishlistEntry } from '@/lib/types'
 import { route } from '@/lib/routes'
+import { orderWishlistEntries } from '@/lib/wishlist-order'
 
 type Props = {
   entries: WishlistEntry[]
@@ -88,7 +89,9 @@ function AutoGrowingTextarea({
 
 function wishlistLinkText(url: string) {
   try {
-    return new URL(url).hostname
+    const parsed = new URL(url)
+    const hostname = url.match(/^https?:\/\/(?:[^/?#]*@)?(\[[^\]]+\]|[^:/?#]+)(?::\d+)?(?:[/?#]|$)/i)?.[1] ?? parsed.hostname
+    return hostname.replace(/^www\./i, '')
   } catch (error) {
     if (!(error instanceof TypeError)) throw error
     return url
@@ -99,7 +102,7 @@ function WishlistNote({ entryId, notes }: { entryId: string; notes: string }) {
   const measureRef = useRef<HTMLDivElement>(null)
   const [expanded, setExpanded] = useState(false)
   const [overflowing, setOverflowing] = useState(false)
-  const parts = splitLinkifiedText(notes)
+  const parts = splitLinkifiedText(notes.replace(/\s+/g, ' '))
   const firstUrlIndex = parts.findIndex((part) => part.isUrl)
   const linkClassName = 'underline decoration-gray-400 underline-offset-2 hover:text-gray-800 focus-visible:outline-2 focus-visible:outline-offset-2'
 
@@ -137,7 +140,7 @@ function WishlistNote({ entryId, notes }: { entryId: string; notes: string }) {
           {overflowing && !expanded && firstUrlIndex !== -1 ? (
             <>
               {firstUrlIndex > 0 ? (
-                <span className={`min-w-0 shrink truncate ${/\s$/.test(parts[firstUrlIndex - 1].text) ? 'mr-1' : ''}`}>
+                <span className="min-w-0 shrink truncate" style={{ whiteSpace: 'pre' }}>
                   {parts.slice(0, firstUrlIndex).map((part) => part.text).join('')}
                 </span>
               ) : null}
@@ -151,13 +154,13 @@ function WishlistNote({ entryId, notes }: { entryId: string; notes: string }) {
               >
                 {wishlistLinkText(parts[firstUrlIndex].text)}
               </a>
-              <span className="min-w-0 flex-[1_1_0%] truncate">
+              <span className="min-w-0 flex-[1_1_0%] truncate" style={{ whiteSpace: 'pre' }}>
                 {parts[firstUrlIndex + 1]?.isUrl === false ? parts[firstUrlIndex + 1].text : ''}
                 {parts.slice(firstUrlIndex + 1).some((part) => part.isUrl) ? '…' : ''}
               </span>
             </>
           ) : (
-            <LinkifiedText text={notes} linkClassName={linkClassName} linkText={wishlistLinkText} />
+            <LinkifiedText text={expanded ? notes : notes.replace(/\s+/g, ' ')} linkClassName={linkClassName} linkText={wishlistLinkText} />
           )}
         </span>
         {overflowing || expanded ? (
@@ -185,6 +188,7 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
   const [adding, setAdding] = useState(false)
   const [, startTransition] = useTransition()
   const [editingId, setEditingId] = useState<string | null>(null)
+  const editingIdRef = useRef<string | null>(null)
   const [editText, setEditText] = useState('')
   const [editNotes, setEditNotes] = useState('')
   const [saving, setSaving] = useState(false)
@@ -203,7 +207,7 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
           next.push(entry)
         }
       }
-      return next
+      return orderWishlistEntries(next, editingId)
     })
   })
 
@@ -219,7 +223,11 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
     const result = await createWishlistEntry(newText.trim(), newNotes.trim() || null)
     setAdding(false)
     if (result.success) {
-      setEntries((prev) => prev.some((entry) => entry.id === result.data.id) ? prev : [...prev, result.data])
+      const activeEditingId = editingIdRef.current
+      setEntries((prev) => orderWishlistEntries(
+        prev.some((entry) => entry.id === result.data.id) ? prev : [...prev, result.data],
+        activeEditingId,
+      ))
       setNewText('')
       setNewNotes('')
     } else setError(result.error)
@@ -241,6 +249,7 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
   }
 
   const handleEditStart = (entry: WishlistEntry) => {
+    editingIdRef.current = entry.id
     setEditingId(entry.id)
     setEditText(entry.text)
     setEditNotes(entry.notes ?? '')
@@ -249,6 +258,8 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
   }
 
   const handleEditCancel = () => {
+    editingIdRef.current = null
+    setEntries((current) => orderWishlistEntries(current))
     setEditingId(null)
     setEditText('')
     setEditNotes('')

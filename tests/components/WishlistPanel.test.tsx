@@ -97,7 +97,7 @@ it('protects an in-flight edit and retains it after a conflict', async () => {
   const user = userEvent.setup()
   render(<WishlistPanel entries={[entry, { ...entry, id: 'two', text: 'Other' }]} />)
 
-  await user.click(screen.getAllByRole('button', { name: 'Edit' })[0])
+  await user.click(within(screen.getByRole('link', { name: 'Original' }).closest('li')!).getByRole('button', { name: 'Edit' }))
   const notes = screen.getByRole('textbox', { name: 'Wishlist notes' }) as HTMLTextAreaElement
   await user.type(notes, 'Unsaved{Enter}notes')
   await user.click(screen.getByRole('button', { name: 'Save' }))
@@ -245,6 +245,118 @@ it('keeps the original address when a collapsed note begins with an HTTP link', 
   const link = screen.getByRole('link', { name: 'http://example.com/path' })
   expect(link.textContent).toBe('example.com')
   expect(link.getAttribute('href')).toBe('http://example.com/path')
+})
+
+it('removes only the leading www from displayed hostnames while retaining the complete URL', async () => {
+  const url = 'https://www.ikiPasimatymo.lt/produktai/monin?ref=one#details'
+  const other = 'https://shop.example.com/path'
+  vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(32)
+  const user = userEvent.setup()
+  render(<WishlistPanel entries={[{ ...entry, notes: `${url}\n${other}` }]} />)
+
+  const link = screen.getByRole('link', { name: url })
+  expect(link.textContent).toBe('ikiPasimatymo.lt')
+  expect(link.getAttribute('href')).toBe(url)
+  expect(link.getAttribute('title')).toBe(url)
+  await user.click(screen.getByRole('button', { name: 'Show more of the notes' }))
+  expect(screen.getByRole('link', { name: url }).textContent).toBe('ikiPasimatymo.lt')
+  expect(screen.getByRole('link', { name: other }).textContent).toBe('shop.example.com')
+})
+
+it('separates collapsed text and links without changing expanded or editable notes', async () => {
+  const notes = 'Before\nhttps://www.example.com/path\n\tAlternative option'
+  vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(32)
+  const user = userEvent.setup()
+  render(<WishlistPanel entries={[{ ...entry, notes }]} />)
+
+  const preview = document.getElementById('wishlist-note-one')!
+  expect(preview.textContent).toBe('Before example.com Alternative option')
+  expect(preview.querySelector('a')?.previousElementSibling?.getAttribute('style')).toContain('white-space: pre')
+  expect(preview.querySelector('a')?.nextElementSibling?.getAttribute('style')).toContain('white-space: pre')
+  await user.click(screen.getByRole('button', { name: 'Show more of the notes' }))
+  expect(preview.textContent).toBe('Before\nexample.com\n\tAlternative option')
+  await user.click(screen.getByRole('button', { name: 'Edit' }))
+  expect((screen.getByRole('textbox', { name: 'Wishlist notes' }) as HTMLTextAreaElement).value).toBe(notes)
+})
+
+it('normalizes collapsed multiline notes without links', async () => {
+  vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(32)
+  const user = userEvent.setup()
+  render(<WishlistPanel entries={[{ ...entry, notes: 'First\n\tSecond' }]} />)
+  const preview = document.getElementById('wishlist-note-one')!
+  expect(preview.textContent).toBe('First Second')
+  await user.click(screen.getByRole('button', { name: 'Show more of the notes' }))
+  expect(preview.textContent).toBe('First\n\tSecond')
+})
+
+it('orders newly created and refreshed items newest-first with deterministic ties', async () => {
+  const older = { ...entry, id: '00000000-0000-0000-0000-000000000001', text: 'Older', created_at: '2026-01-01T00:00:00.123400+00:00' }
+  const tie = { ...entry, id: '00000000-0000-0000-0000-000000000002', text: 'Tie', created_at: '2026-01-01T00:00:00.123456+00:00' }
+  const created = { ...tie, id: '00000000-0000-0000-0000-000000000003', text: 'New' }
+  mocks.create.mockResolvedValue({ success: true, data: created })
+  const user = userEvent.setup()
+  const { rerender } = render(<WishlistPanel entries={[tie, older]} />)
+  const names = () => within(screen.getByRole('list')).getAllByRole('link').map((link) => link.textContent)
+
+  await user.type(screen.getByPlaceholderText('Wishlist item…'), 'New')
+  await user.click(screen.getByRole('button', { name: 'Add' }))
+  await waitFor(() => expect(names()).toEqual(['New', 'Tie', 'Older']))
+  rerender(<WishlistPanel entries={[created, tie, older]} />)
+  await waitFor(() => expect(names()).toEqual(['New', 'Tie', 'Older']))
+})
+
+it('keeps the ten newest entries after creation', async () => {
+  const existing = Array.from({ length: 10 }, (_, index) => ({
+    ...entry, id: String(index).padStart(2, '0'), text: `Item ${index}`,
+  })).reverse()
+  const created = { ...entry, id: 'new', text: 'Newest', created_at: '2026-01-02' }
+  mocks.create.mockResolvedValue({ success: true, data: created })
+  const user = userEvent.setup()
+  render(<WishlistPanel entries={existing} />)
+
+  await user.type(screen.getByPlaceholderText('Wishlist item…'), 'Newest')
+  await user.click(screen.getByRole('button', { name: 'Add' }))
+  await waitFor(() => expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(10))
+  expect(screen.getByRole('link', { name: 'Newest' })).toBeTruthy()
+  expect(screen.queryByRole('link', { name: 'Item 0' })).toBeNull()
+})
+
+it('reorders refreshed entries without discarding an active edit', async () => {
+  const first = { ...entry, id: 'first', text: 'First', created_at: '2026-01-02' }
+  const second = { ...entry, id: 'second', text: 'Second', created_at: '2026-01-01' }
+  const newest = { ...entry, id: 'newest', text: 'Newest', created_at: '2026-01-03' }
+  const user = userEvent.setup()
+  const { rerender } = render(<WishlistPanel entries={[first, second]} />)
+  await user.click(within(screen.getByRole('link', { name: 'First' }).closest('li')!).getByRole('button', { name: 'Edit' }))
+  const notes = screen.getByRole('textbox', { name: 'Wishlist notes' }) as HTMLTextAreaElement
+  await user.type(notes, 'Draft')
+  rerender(<WishlistPanel entries={[newest, first, second]} />)
+  const rows = within(screen.getByRole('list')).getAllByRole('listitem')
+  expect(rows[0].textContent).toContain('Newest')
+  expect(within(rows[1]).getByDisplayValue('First')).toBeTruthy()
+  expect(notes.value).toBe('Draft')
+})
+
+it('retains an edit started while an add request is pending', async () => {
+  const existing = Array.from({ length: 10 }, (_, index) => ({
+    ...entry, id: String(index).padStart(2, '0'), text: `Item ${index}`,
+  })).reverse()
+  const created = { ...entry, id: 'new', text: 'Newest', created_at: '2026-01-02' }
+  let finish!: (result: { success: true; data: WishlistEntry }) => void
+  mocks.create.mockReturnValue(new Promise((resolve) => { finish = resolve }))
+  const user = userEvent.setup()
+  render(<WishlistPanel entries={existing} />)
+
+  await user.type(screen.getByPlaceholderText('Wishlist item…'), 'Newest')
+  await user.click(screen.getByRole('button', { name: 'Add' }))
+  await user.click(within(screen.getByRole('link', { name: 'Item 0' }).closest('li')!).getByRole('button', { name: 'Edit' }))
+  await user.type(screen.getByRole('textbox', { name: 'Wishlist notes' }), 'Draft')
+  await act(async () => finish({ success: true, data: created }))
+  expect(screen.getByDisplayValue('Item 0')).toBeTruthy()
+  expect((screen.getByRole('textbox', { name: 'Wishlist notes' }) as HTMLTextAreaElement).value).toBe('Draft')
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(10)
+  expect(screen.queryByRole('link', { name: 'Item 0' })).toBeNull()
 })
 
 it('measures compact URLs and preserves full addresses when editing', async () => {

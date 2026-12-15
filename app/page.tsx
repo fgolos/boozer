@@ -15,6 +15,7 @@ import SearchResults from './SearchResults'
 import HideWhenSearching from './HideWhenSearching'
 import { buildItemPplRanges, getPurchasePplColor } from '@/lib/types'
 import { ROUTES, route } from '@/lib/routes'
+import { WISHLIST_LIMIT } from '@/lib/wishlist-order'
 
 export const metadata: Metadata = {
   title: 'Home',
@@ -31,7 +32,8 @@ export default async function DashboardPage() {
         .from('wishlist_entries')
         .select('*')
         .order('created_at', { ascending: false })
-        .limit(10),
+        .order('id', { ascending: false })
+        .limit(WISHLIST_LIMIT),
       db.from('stores').select('*'),
       db
         .from('purchases')
