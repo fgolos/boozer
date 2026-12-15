@@ -9,10 +9,18 @@ import ErrorAlert from '@/components/ErrorAlert'
 import { createWishlistEntry, deleteWishlistEntry, updateWishlistEntry } from '@/lib/actions/wishlist'
 import type { WishlistEntry } from '@/lib/types'
 import { route } from '@/lib/routes'
-import { orderWishlistEntries } from '@/lib/wishlist-order'
+
+const WISHLIST_LIMIT = 10
 
 type Props = {
   entries: WishlistEntry[]
+}
+
+function reconcileWishlistEntries(current: WishlistEntry[], remote: WishlistEntry[], editingId: string | null) {
+  const edited = current.find((entry) => entry.id === editingId)
+  const next = remote.map((entry) => entry.id === editingId && edited ? edited : entry)
+  if (edited && !remote.some((entry) => entry.id === edited.id)) next.push(edited)
+  return next
 }
 
 type AutoGrowingTextareaProps = {
@@ -196,19 +204,7 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
   const [error, setError] = useState<string | null>(null)
 
   const reconcileEntries = useEffectEvent((remoteEntries: WishlistEntry[]) => {
-    setEntries((current) => {
-      const remoteById = new Map(remoteEntries.map((entry) => [entry.id, entry]))
-      const next = current
-        .filter((entry) => remoteById.has(entry.id) || entry.id === editingId)
-        .map((entry) => entry.id === editingId ? entry : remoteById.get(entry.id) ?? entry)
-
-      for (const entry of remoteEntries) {
-        if (!next.some((currentEntry) => currentEntry.id === entry.id)) {
-          next.push(entry)
-        }
-      }
-      return orderWishlistEntries(next, editingId)
-    })
+    setEntries((current) => reconcileWishlistEntries(current, remoteEntries, editingId))
   })
 
   useEffect(() => {
@@ -224,13 +220,16 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
     setAdding(false)
     if (result.success) {
       const activeEditingId = editingIdRef.current
-      setEntries((prev) => orderWishlistEntries(
-        prev.some((entry) => entry.id === result.data.id) ? prev : [...prev, result.data],
-        activeEditingId,
-      ))
+      setEntries((prev) => reconcileWishlistEntries(prev, result.data, activeEditingId))
       setNewText('')
       setNewNotes('')
-    } else setError(result.error)
+    } else {
+      if ('saved' in result && result.saved) {
+        setNewText('')
+        setNewNotes('')
+      }
+      setError(result.error)
+    }
   }
 
   const handleDelete = (id: string) => {
@@ -259,7 +258,6 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
 
   const handleEditCancel = () => {
     editingIdRef.current = null
-    setEntries((current) => orderWishlistEntries(current))
     setEditingId(null)
     setEditText('')
     setEditNotes('')
@@ -275,11 +273,12 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
     }, editVersion)
     setSaving(false)
     if (result.success) {
-      setEntries((prev) =>
-        prev.map((e) => (e.id === entryId ? result.data : e))
-      )
+      setEntries(result.data)
       handleEditCancel()
-    } else setError(result.error)
+    } else {
+      if ('saved' in result && result.saved) handleEditCancel()
+      setError(result.error)
+    }
   }
 
   const handleEditKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, entryId: string) => {
@@ -315,14 +314,20 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
     }
   }
 
+  const visibleEntries = entries.slice(0, WISHLIST_LIMIT)
+  const editedEntry = entries.find((entry) => entry.id === editingId)
+  if (editedEntry && !visibleEntries.some((entry) => entry.id === editedEntry.id)) {
+    visibleEntries.push(editedEntry)
+  }
+
   return (
     <div data-unsaved-edit={!!(editingId || newText || newNotes)} className="bg-white rounded-xl border border-gray-200 px-3 py-2 shadow-sm">
       <div className="mb-1.5">
-        <SectionHeader title="Wishlist" count={entries.length} />
+        <SectionHeader title="Wishlist" count={visibleEntries.length} />
       </div>
 
       <ul className="space-y-1">
-        {entries.map((entry) => (
+        {visibleEntries.map((entry) => (
           <li key={entry.id}>
             {editingId === entry.id ? (
               <div className="space-y-2 p-2 bg-gray-50 rounded-lg border border-gray-200">

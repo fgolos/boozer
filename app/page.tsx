@@ -15,7 +15,7 @@ import SearchResults from './SearchResults'
 import HideWhenSearching from './HideWhenSearching'
 import { buildItemPplRanges, getPurchasePplColor } from '@/lib/types'
 import { ROUTES, route } from '@/lib/routes'
-import { WISHLIST_LIMIT } from '@/lib/wishlist-order'
+import { loadWishlistEntries } from '@/lib/wishlist-server'
 
 export const metadata: Metadata = {
   title: 'Home',
@@ -26,14 +26,9 @@ export default async function DashboardPage() {
   const user = await getUser()
   if (!user) redirect(ROUTES.login)
 
-  const [{ data: wishlist }, { data: stores }, { data: recentPurchases }] =
+  const [wishlist, { data: stores }, { data: recentPurchases }] =
     await Promise.all([
-      db
-        .from('wishlist_entries')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .order('id', { ascending: false })
-        .limit(WISHLIST_LIMIT),
+      loadWishlistEntries(db, user.id),
       db.from('stores').select('*'),
       db
         .from('purchases')
@@ -42,6 +37,7 @@ export default async function DashboardPage() {
         .order('created_at', { ascending: false })
         .limit(20),
     ])
+  if (!wishlist.success) throw new Error(`Could not load wishlist: ${wishlist.error}`)
   const purchases = recentPurchases ?? []
   const itemIds = [...new Set(purchases.map((purchase) => purchase.item_id).filter(Boolean))]
 
@@ -61,7 +57,7 @@ export default async function DashboardPage() {
       <main className="max-w-lg mx-auto px-4 pt-4 space-y-5">
         <GeoLocator stores={stores ?? []} />
 
-        <WishlistPanel entries={wishlist ?? []} />
+        <WishlistPanel entries={wishlist.data} />
 
         <GeoStoreLink />
 
