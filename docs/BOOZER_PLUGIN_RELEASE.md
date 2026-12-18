@@ -1,9 +1,9 @@
 # Boozer plugin release channels
 
 > **Latest known status (2026-12-18):** Production backend import preview v5
-> and MCP 0.2.7 are deployed. Production plugin `1.1.2` is installed and its
-> settings show protocol `0.4.8`; fresh-chat verification remains pending.
-> Pause Production imports until that verification. DEV plugin `1.1.4` is
+> and MCP 0.2.7 are deployed. Production plugin `1.1.2` is installed, its
+> tools are refreshed, and the owner reports independent read-only acceptance
+> passed with protocol `0.4.8`. The release is complete. DEV plugin `1.1.4` is
 > installed. Reading the DEV skill
 > was reported to fail with `1.1.3`; a fresh chat using `1.1.4` later reported
 > reading protocol `0.4.8` successfully. The cause of the earlier failure is
@@ -66,9 +66,10 @@ preserving its App binding and identities; its reproducible SHA-256 is
 `20e6c7a2aabc28b98b89af720d72d825bd9196a5f4393533b6278b70d50c8932`.
 ZIP integrity, manifests and protocol `0.4.8` were checked. The installed
 plugin settings show version `1.1.2`, the Production endpoint and protocol
-`0.4.8`. Fresh export comparison and a new-chat skill read and Production
-smoke test remain pending. MCP 0.2.7 was verified from the deployed source; an
-authenticated raw MCP initialize version handshake was not independently
+`0.4.8`. The owner confirmed tools were refreshed and independent read-only
+acceptance passed with protocol `0.4.8`. The installed plugin's fresh export
+was not independently compared. MCP 0.2.7 was verified from the deployed source;
+an authenticated raw MCP initialize version handshake was not independently
 inspected.
 
 ## Architecture

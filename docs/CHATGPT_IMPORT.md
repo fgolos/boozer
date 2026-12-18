@@ -49,10 +49,10 @@ returned analytics contract v4. The owner reported successful conversational
 DEV acceptance of completeness blocking, revision, approval and commit; the
 synthetic fixture was subsequently cleaned up. See
 [plugin release channels](BOOZER_PLUGIN_RELEASE.md) for verification details.
-Production backend deployment is complete and the Production plugin update is
-installed, but fresh-chat verification remains pending. Pause Production
-imports until the update is verified in a fresh chat. No
-Production purchases or catalog records were changed for release testing.
+The Production backend and plugin release is complete. The owner confirmed
+that plugin `1.1.2` is installed, tools are refreshed, and independent
+read-only acceptance passed with protocol `0.4.8`. No Production purchases or
+catalog records were changed for release testing.
 
 The current transport is the fixed Boozer MCP gateway, not a SQL connector.
 Environment, owner, client and available tools are bound and validated by the
