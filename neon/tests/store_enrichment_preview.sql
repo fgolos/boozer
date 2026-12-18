@@ -24,16 +24,16 @@ begin
   insert into public.items(user_id,name,category) values(o,marker||'_existing','Test') returning id into i;
   insert into public.purchases(user_id,item_id,store_id,purchased_at,quantity,unit_price_eur) values(o,i,s,current_date-1,1,1) returning id into oldp;
   p:=jsonb_build_object('lines',jsonb_build_array(
-    jsonb_build_object('store_name',marker||'_new_store','geo_lat',54.7,'geo_lng',25.3,'item_name',marker||'_new_item','category',marker||'_category','purchased_at',current_date,'quantity',2,'unit_price_eur',5),
-    jsonb_build_object('store_name',marker||'_new_store','geo_lat',54.7,'geo_lng',25.3,'item_name',marker||'_new_item','category',marker||'_category','purchased_at',current_date-2,'quantity',1,'unit_price_eur',6),
-    jsonb_build_object('store_id',s,'item_id',i,'purchased_at',current_date,'quantity',1,'unit_price_eur',7)),
+    jsonb_build_object('store_name',marker||'_new_store','geo_lat',54.7,'geo_lng',25.3,'item_name',marker||'_new_item','category',marker||'_category','manufacturer_url','https://maker.example/product','diffords_url','https://www.diffordsguide.com/beer-wine-spirits/123/test','purchased_at',current_date,'quantity',2,'unit_price_eur',5,'product_url','https://seller.example/product'),
+    jsonb_build_object('store_name',marker||'_new_store','geo_lat',54.7,'geo_lng',25.3,'item_name',marker||'_new_item','category',marker||'_category','manufacturer_url','https://maker.example/product','diffords_url','https://www.diffordsguide.com/beer-wine-spirits/123/test','purchased_at',current_date-2,'quantity',1,'unit_price_eur',6,'product_url','https://seller.example/product'),
+    jsonb_build_object('store_id',s,'item_id',i,'purchased_at',current_date,'quantity',1,'unit_price_eur',7,'product_url','https://seller.example/product')),
     'item_enrichments',jsonb_build_array(jsonb_build_object('item_id',i,'manufacturer_url','https://maker.example/product','diffords_url','https://www.diffordsguide.com/beer-wine-spirits/123/test')),
     'purchase_enrichments',jsonb_build_array(jsonb_build_object('purchase_id',oldp,'product_url','https://seller.example/product')),
     'store_enrichments',jsonb_build_array(jsonb_build_object('store_id',s,'geo_lat',0,'geo_lng',0,'provenance',jsonb_build_object('source','synthetic'))),
     'receipt_total_eur',23);
   d:=boozer_import.prepare_import('dev',p);
   v:=d->'preview';
-  if v->>'contract_version'<>'4' or v->'catalog_changes' is distinct from '{"new_purchases":3,"new_items":1,"new_categories":1,"new_stores":1,"enriched_items":1,"enriched_purchases":1,"enriched_stores":1}'::jsonb then raise exception 'Wrong unique-object summary: %',v->'catalog_changes'; end if;
+  if v->>'contract_version'<>'5' or v->'catalog_changes' is distinct from '{"new_purchases":3,"new_items":1,"new_categories":1,"new_stores":1,"enriched_items":1,"enriched_purchases":1,"enriched_stores":1}'::jsonb then raise exception 'Wrong unique-object summary: %',v->'catalog_changes'; end if;
   if v->'lines'->0->>'new_item'<>'true' or v->'lines'->0->>'new_store'<>'true' or v->'lines'->0->>'new_category'<>'true' or v->'lines'->2->>'new_item'<>'false' or v->'lines'->2->>'new_store'<>'false' or v->'lines'->2->>'new_category'<>'false' then raise exception 'Wrong inline flags'; end if;
   if (select geo_lat from public.stores where id=s) is not null or exists(select 1 from public.stores where name=marker||'_new_store') then raise exception 'Prepare mutated stores'; end if;
   -- Invalid complete/partial coordinates, repeated new store conflicts, wrong mode.

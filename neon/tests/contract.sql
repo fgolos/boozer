@@ -20,6 +20,7 @@ values ('11111111-1111-4111-8111-111111111111', 'dev');
 \ir chatgpt_import.sql
 \ir maximum_enrichment.sql
 \ir store_enrichment_preview.sql
+\ir import_completeness.sql
 \ir analytics_management.sql
 \ir data_revision.sql
 

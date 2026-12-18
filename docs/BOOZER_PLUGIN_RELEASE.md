@@ -1,15 +1,51 @@
 # Boozer plugin release channels
 
-> **Latest known status (2026-12-14):** Production plugin `1.1.0` and DEV
-> plugin `1.1.2` are published independently. DEV skill discovery succeeds,
-> but reading the discovered skill failed internally in a fresh chat after
-> `1.1.2` was published. The cause is not established; packaging preservation
-> alone has not been shown to fix it. Previous DEV draft, revision, commit,
-> replay and discard tests passed before this reader regression. Production
+> **Latest known status (2026-12-18):** Production plugin `1.1.0` was reported
+> published; DEV plugin `1.1.4` is installed. Reading the DEV skill
+> was reported to fail with `1.1.3`; a fresh chat using `1.1.4` later reported
+> reading protocol `0.4.8` successfully. The cause of the earlier failure is
+> not established. Previous DEV draft, revision, commit, replay and discard
+> tests passed before that reader regression. Production
 > OAuth and binding were verified; read-only calls reported 425 purchases.
 > The owner reports uninstalling the old Supabase plugins.
 > Keep the Supabase service until the Neon recovery path and final cleanup are
 > reviewed; do not delete it as part of plugin publishing.
+
+The import-completeness candidate is protocol 0.4.8, import preview contract
+v5 and MCP server 0.2.7; context, analytics and management remain v4. On
+2026-12-18 the DEV database migration was applied after a verified DEV backup,
+and commit `291a43b137c1f22b2cf4e2e08bf083733a8f13d6` was deployed as
+`dpl_GE5a92EkmDrECVngFKZ4BybHtWaw` to the permanent DEV URL. The DEV database
+binding and import preview v5 were verified. The 1.1.4 DEV candidate
+was built from the current 1.1.3 export (SHA-256
+`1f196003fe35a4e0ac8df2032299eeb00e5d832dd49b4fec0effea74683e1549`)
+using protocol 0.4.8 at commit `dcc525725a1f4371c51b5f6452a60b7bd9a6b23d`.
+Its reproducible SHA-256 is
+`b245c94cf19cb1c2b5acd53a426e721d98e7eb63b4e52849b5d77ee285c77bcd`;
+the export's App binding and support files were preserved. After the owner
+uploaded it, the DEV plugin page displayed version `1.1.4`, one App and one
+skill. A fresh chat listed the DEV skill as a source, reported a successful
+skill read and used the DEV App for a read-only query that returned environment
+`dev`, analytics contract v4 and zero matches for a synthetic purchase ID.
+Installed App settings confirmed the permanent DEV MCP endpoint. Its registered
+tool descriptions still said v4 until the DEV App's tools were refreshed; the
+listing then showed import v5 and the completeness commit gate. A fresh `1.1.4`
+export (SHA-256 `cef89dbdf66dea7a09b25114e7bb5cef7758699b6524eb878044959ce5eaf808`)
+passed ZIP integrity and had identical skill, App binding and support files to
+the candidate. The manifests differed in serialization and an optional empty
+`keywords` field.
+
+The owner reported independent conversational DEV acceptance: preview v5
+returned eight unresolved findings, rejected revision 1 at commit, and accepted
+the explicitly approved revision 3 after unavailable reasons and enrichment.
+Read-back confirmed two synthetic purchases and the supplied URLs; all 17
+wishlist entries remained. After a verified DEV backup, the two purchases, new
+item and store were removed through the DEV app and the existing item's URLs
+restored to their pre-test empty values. A post-cleanup backup comparison
+confirmed all other public and import records unchanged, with the expected
+data-revision increment. The committed draft and receipt remain intact.
+This acceptance did not report a replay or complete the remaining routing
+checks. Production was not deployed or migrated.
 
 ## Architecture
 
