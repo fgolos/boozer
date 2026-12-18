@@ -3,7 +3,7 @@ name: boozer-protocol
 description: Use for requested Boozer purchase imports from receipts, bottle photos, documents, orders, URLs or text, and for Boozer catalog, price history and wishlist reads. Use also for requested analytics across the full purchase history, enrichment and explicitly requested management of Boozer items, stores, purchases and wishlist. Generic wine or cocktail discussion alone is not permission to import.
 ---
 
-# Boozer Protocol (Production, v0.4.5)
+# Boozer Protocol (Production, v0.4.6)
 
 Use exclusively the already-connected **Boozer (Production)** app (display name: `Boozer`) for all conversational Boozer operations. It is the dedicated Neon Production MCP endpoint `https://boozer-app.vercel.app/api/mcp`. Use the exposed tools of that connected app; do not make manual HTTP requests, execute SQL, use administrative database connections as a fallback, or use credentials. Never use Boozer DEV, another project, raw domain-table mutations, or DDL in this workflow. If the user requests DEV or a release/maintenance operation, stop this production workflow and use a separately authorized development/maintenance workflow; never reinterpret DEV as PROD. If Production MCP is unavailable, stop and explain that the user needs to connect or select it; do not silently switch transports. Every response must have outer `environment: "prod"`; reject errors, mismatched environments, and obsolete contracts. Check `result.contract_version` equals 4 on live context or analytics, and preview contract_version 4 before writes. Do not treat successful OAuth connection or this protocol release as authorization for a domain mutation. The server independently gates access; explicit human approval of the current draft remains mandatory.
 
@@ -77,6 +77,15 @@ Use `query_purchases({filters, group_by, order, limit, offset, snapshot})` throu
 - Permanent purchase links: when showing individual purchases in detail results, use the returned canonical `purchase_url` as a clickable link to the exact record in Boozer (e.g. link the purchase date or an Open in Boozer label). It is distinct from merchant `product_url` and Item manufacturer/Difford URLs. Only use actual returned links in the verified environment; never invent URLs or link aggregate rows as purchases. If absent, do not synthesize a link.
 - Native purchase card: when the user asks for purchase cards, resolve every exact ID via query_purchases in the connected environment. For multiple purchases (up to 10), call show_purchase_card once with ids in the requested order, not multiple single-card calls. For more than 10, disclose the limit and agree a subset or provide complete text details; never silently truncate or claim several host widgets are visible. Prefer the actual native app; tool success alone is not proof of host rendering. If unavailable, explicitly provide the grounded text fallback. Reject mismatched environments, never reuse card IDs from the other channel. The tool is read-only and has no approval or commit side effects.
 - Exact record read: `get_management_record({kind, id})`; kind is item, store, purchase or wish, id is verified UUID. Returns current owned record without user_id or purchase photo_urls. Use context or query_purchases to discover exact IDs. Never invent IDs.
+
+## Wishlist notes formatting
+
+When composing notes for add_wish or explicitly requested update_wish operations:
+- Write concise, readable notes in the user's language. Avoid redundant merchant names and generic marketing copy.
+- Use full, verified, direct HTTP(S) product URLs as plain text. When a URL clearly identifies the merchant or marketplace, use the URL in place of its name (not both). For example, use "21,99 € at https://example.com/product" instead of "21,99 € at Example: https://example.com/product". Preserve context that cannot be inferred from the hostname, such as a supermarket selling via a separate delivery platform, a particular branch, or relevant conditions.
+- Put each alternative on its own line when helpful. Separate URLs from following punctuation or prose with whitespace or a line break so the web UI can linkify the exact address. Do not use Markdown links, URL shorteners, escaped URL syntax, or remove parts of verified URLs. If no verified direct URL is available, keep the merchant name and state relevant uncertainty.
+- Preserve useful product identifiers, volume, ABV, price, alternatives, relevant availability or conditions, and the date the price was actually verified, when known. Never invent any of these facts. Avoid repeating the wishlist title in notes when it adds no information.
+- These formatting rules apply only to new or explicitly revised notes. Do not rewrite existing records without a request. All management draft, preview, approval, environment binding and commit safeguards remain unchanged.
 
 ## Management (contract version 4, explicit requests only)
 
