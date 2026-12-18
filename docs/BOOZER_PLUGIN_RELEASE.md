@@ -11,8 +11,8 @@
 > Keep the Supabase service until the Neon recovery path and final cleanup are
 > reviewed; do not delete it as part of plugin publishing.
 
-The candidate source for import completeness is protocol 0.4.7, with import
-preview contract v5 and MCP server 0.2.6. It is not yet deployed or published;
+The candidate source for import completeness is protocol 0.4.8, with import
+preview contract v5 and MCP server 0.2.7. It is not yet deployed or published;
 the release status above remains unchanged. Context, analytics and management
 continue to use contract v4. Deploy and verify the backend and matching DEV
 skill together before considering the candidate for Production publication.

@@ -24,9 +24,9 @@ begin
   insert into public.items(user_id,name,category) values(o,marker||'_existing','Test') returning id into i;
   insert into public.purchases(user_id,item_id,store_id,purchased_at,quantity,unit_price_eur) values(o,i,s,current_date-1,1,1) returning id into oldp;
   p:=jsonb_build_object('lines',jsonb_build_array(
-    jsonb_build_object('store_name',marker||'_new_store','geo_lat',54.7,'geo_lng',25.3,'item_name',marker||'_new_item','category',marker||'_category','manufacturer_url','https://maker.example/product','diffords_url','https://www.diffordsguide.com/beer-wine-spirits/123/test','purchased_at',current_date,'quantity',2,'unit_price_eur',5),
-    jsonb_build_object('store_name',marker||'_new_store','geo_lat',54.7,'geo_lng',25.3,'item_name',marker||'_new_item','category',marker||'_category','manufacturer_url','https://maker.example/product','diffords_url','https://www.diffordsguide.com/beer-wine-spirits/123/test','purchased_at',current_date-2,'quantity',1,'unit_price_eur',6),
-    jsonb_build_object('store_id',s,'item_id',i,'purchased_at',current_date,'quantity',1,'unit_price_eur',7)),
+    jsonb_build_object('store_name',marker||'_new_store','geo_lat',54.7,'geo_lng',25.3,'item_name',marker||'_new_item','category',marker||'_category','manufacturer_url','https://maker.example/product','diffords_url','https://www.diffordsguide.com/beer-wine-spirits/123/test','purchased_at',current_date,'quantity',2,'unit_price_eur',5,'product_url','https://seller.example/product'),
+    jsonb_build_object('store_name',marker||'_new_store','geo_lat',54.7,'geo_lng',25.3,'item_name',marker||'_new_item','category',marker||'_category','manufacturer_url','https://maker.example/product','diffords_url','https://www.diffordsguide.com/beer-wine-spirits/123/test','purchased_at',current_date-2,'quantity',1,'unit_price_eur',6,'product_url','https://seller.example/product'),
+    jsonb_build_object('store_id',s,'item_id',i,'purchased_at',current_date,'quantity',1,'unit_price_eur',7,'product_url','https://seller.example/product')),
     'item_enrichments',jsonb_build_array(jsonb_build_object('item_id',i,'manufacturer_url','https://maker.example/product','diffords_url','https://www.diffordsguide.com/beer-wine-spirits/123/test')),
     'purchase_enrichments',jsonb_build_array(jsonb_build_object('purchase_id',oldp,'product_url','https://seller.example/product')),
     'store_enrichments',jsonb_build_array(jsonb_build_object('store_id',s,'geo_lat',0,'geo_lng',0,'provenance',jsonb_build_object('source','synthetic'))),

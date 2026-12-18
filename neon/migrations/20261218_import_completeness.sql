@@ -15,7 +15,7 @@ begin
  if p_payload ? 'changes' then
   return boozer_import.validate_payload_v4(p_owner,p_payload);
  end if;
- if jsonb_typeof(reasons) is distinct from 'array' or jsonb_array_length(reasons)>600 then
+ if jsonb_typeof(reasons) is distinct from 'array' or jsonb_array_length(reasons)>800 then
   raise exception 'Invalid metadata_unavailable array';
  end if;
  for r in select value from jsonb_array_elements(reasons) loop
@@ -23,7 +23,7 @@ begin
    or exists(select 1 from jsonb_object_keys(r) k where k not in ('line','field','reason'))
    or jsonb_typeof(r->'line') is distinct from 'number'
    or (r->>'line') !~ '^[1-9][0-9]{0,2}$'
-   or coalesce(r->>'field','') not in ('manufacturer_url','diffords_url','store_coordinates')
+   or coalesce(r->>'field','') not in ('manufacturer_url','diffords_url','store_coordinates','product_url')
    or jsonb_typeof(r->'reason') is distinct from 'string'
    or length(btrim(r->>'reason')) not between 20 and 1000
    or btrim(r->>'reason') !~ '[^[:space:][:punct:][:digit:]]'
@@ -42,13 +42,16 @@ begin
   if l->>'store_id' is not null then
    select * into store_row from public.stores where id=(l->>'store_id')::uuid and user_id=p_owner;
   end if;
-  for field_name in select unnest(array['manufacturer_url','diffords_url','store_coordinates']) loop
+  for field_name in select unnest(array['manufacturer_url','diffords_url','store_coordinates','product_url']) loop
    if field_name='store_coordinates' then
     select value into e from jsonb_array_elements(preview->'store_enrichments')
       where value->>'store_id'=l->>'store_id';
-    effective:=jsonb_build_array(coalesce(e->'geo_lat',to_jsonb(store_row.geo_lat),l->'geo_lat'),
-                                 coalesce(e->'geo_lng',to_jsonb(store_row.geo_lng),l->'geo_lng'));
+    effective:=jsonb_build_array(coalesce(nullif(e->'geo_lat','null'::jsonb),to_jsonb(store_row.geo_lat),nullif(l->'geo_lat','null'::jsonb)),
+                                 coalesce(nullif(e->'geo_lng','null'::jsonb),to_jsonb(store_row.geo_lng),nullif(l->'geo_lng','null'::jsonb)));
     value_present:=effective->0<>'null'::jsonb and effective->1<>'null'::jsonb;
+   elsif field_name='product_url' then
+    effective:=coalesce(l->'product_url','null'::jsonb);
+    value_present:=nullif(btrim(effective#>>'{}'),'') is not null;
    else
     select value into e from jsonb_array_elements(preview->'item_enrichments')
       where value->>'item_id'=l->>'item_id';
@@ -69,8 +72,8 @@ begin
    end if;
    checks:=checks||jsonb_build_array(jsonb_build_object(
     'line',line_no,'field',field_name,
-    'entity',case when field_name='store_coordinates' then 'store' else 'item' end,
-    'id',case when field_name='store_coordinates' then l->'store_id' else l->'item_id' end,
+    'entity',case when field_name='store_coordinates' then 'store' when field_name='product_url' then 'purchase' else 'item' end,
+    'id',case when field_name='store_coordinates' then l->'store_id' when field_name='product_url' then null else l->'item_id' end,
     'name',case when field_name='store_coordinates' then l->'store_name' else l->'item_name' end,
     'value',effective,'status',case when value_present then 'complete' when reason is not null then 'unavailable' else 'unresolved' end,
     'reason',reason));

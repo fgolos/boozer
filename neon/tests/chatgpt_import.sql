@@ -25,10 +25,10 @@ begin
   insert into public.wishlist_entries(user_id,text) values(o,marker||'_remove') returning id into w1;
   insert into public.wishlist_entries(user_id,text) values(o,marker||'_keep') returning id into w2;
   payload:=jsonb_build_object('lines',jsonb_build_array(
-    jsonb_build_object('store_id',s,'item_id',i,'purchased_at',current_date,'quantity',1,'unit_price_eur',31.99,'confirmed_alias',marker),
+    jsonb_build_object('store_id',s,'item_id',i,'purchased_at',current_date,'quantity',1,'unit_price_eur',31.99,'confirmed_alias',marker,'product_url','https://seller.example/product'),
     jsonb_build_object('store_name',marker||'_new_store','geo_lat',1,'geo_lng',2,'item_name',marker||'_new_item','category','Test',
       'manufacturer_url','https://maker.example/product','diffords_url','https://www.diffordsguide.com/beer-wine-spirits/123/test','purchased_at',current_date,
-      'quantity',2,'unit_volume_ml',700,'unit_price_eur',10,'fx_currency','USD','fx_unit_price',11.10)),
+      'quantity',2,'unit_volume_ml',700,'unit_price_eur',10,'fx_currency','USD','fx_unit_price',11.10,'product_url','https://seller.example/product')),
     'wishlist_ids',jsonb_build_array(w1),'receipt_key',marker,'receipt_total_eur',50.99,'adjustment_eur',-1,'adjustment_note','Synthetic discount');
   -- A second real auth identity is required for this cross-owner DEV test.
   begin
@@ -121,7 +121,7 @@ begin
     or not exists(select 1 from boozer_import.aliases where owner_id=o and store_id=s and item_id=i and alias_key=marker)
     or not exists(select 1 from public.purchases where item_id=i and store_id=s and unit_volume_ml is null and unit_price_eur=31.99) then raise exception 'Wishlist/alias/optional volume failed'; end if;
   new_item:=(receipt->'new_item_ids'->>0)::uuid; new_store:=(receipt->'new_store_ids'->>0)::uuid;
-  payload:=jsonb_build_object('lines',jsonb_build_array(jsonb_build_object('store_id',new_store,'item_id',new_item,'purchased_at',current_date,'quantity',2,'unit_price_eur',10)),'receipt_key',marker);
+  payload:=jsonb_build_object('lines',jsonb_build_array(jsonb_build_object('store_id',new_store,'item_id',new_item,'purchased_at',current_date,'quantity',2,'unit_price_eur',10,'product_url','https://seller.example/product')),'receipt_key',marker);
   z:=boozer_import.prepare_import('dev',payload);
   if not (z->'preview'->>'receipt_key_already_imported')::boolean or not (z->'preview'->>'duplicate_candidates')::boolean then raise exception 'Missing duplicate flags'; end if;
   begin

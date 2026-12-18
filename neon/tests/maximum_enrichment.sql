@@ -14,7 +14,7 @@ begin
   insert into public.purchases(user_id,item_id,store_id,purchased_at,quantity,unit_price_eur,unit_volume_ml) values(o,i,s,current_date-1,1,7.50,700) returning id into p;
   payload:=jsonb_build_object('lines',jsonb_build_array(
     jsonb_build_object('store_id',s,'item_id',i,'purchased_at',current_date,'quantity',1,'unit_price_eur',8,'product_url',seller),
-    jsonb_build_object('store_id',s,'item_name',marker||'_new','category','Test','manufacturer_url',maker,'diffords_url',difford,'purchased_at',current_date,'quantity',1,'unit_price_eur',9)),
+    jsonb_build_object('store_id',s,'item_name',marker||'_new','category','Test','manufacturer_url',maker,'diffords_url',difford,'purchased_at',current_date,'quantity',1,'unit_price_eur',9,'product_url',seller)),
     'item_enrichments',jsonb_build_array(jsonb_build_object('item_id',i,'manufacturer_url',maker,'diffords_url',difford)),
     'purchase_enrichments',jsonb_build_array(jsonb_build_object('purchase_id',p,'product_url',seller)), 'receipt_total_eur',17);
   d:=boozer_import.prepare_import('dev',payload);
