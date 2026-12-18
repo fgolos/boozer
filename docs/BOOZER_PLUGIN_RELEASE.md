@@ -54,7 +54,7 @@ the verified Neon Production branch after a pre-release backup. The archive was
 fully read and its checksum verified, but a full operational restore was not
 tested; it excludes OAuth secrets, database roles and external configuration.
 PR #43 was merged as `6a7aedba5e6cd5fc6bb8fccf2d2c076ac57b1005`, and
-deployment `dpl_8uaLYXaQspWKodtj6RUvs5YE56xd` serves the Production alias.
+deployment `dpl_8uaLYXaQspWKodtj6RUvs5YE56xd` served the Production alias.
 A read-only preview returned contract v5; Production domain fingerprints
 matched before and after the migration, and no test purchases or catalog
 changes were made. The Production App retained its endpoint; refreshing its
