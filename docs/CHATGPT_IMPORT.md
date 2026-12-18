@@ -20,6 +20,31 @@ documentation for active procedures.
 
 Canonical shared skill: [Boozer Protocol](../plugins/boozer-protocol/skills/boozer-protocol/SKILL.md). It documents the current MCP contract. Build separate App-backed channel update archives with the existing private App manifests as described in [plugin release channels](BOOZER_PLUGIN_RELEASE.md). Direct SQL is not a conversational fallback.
 
+### Candidate: import completeness (import preview v5, protocol 0.4.7)
+
+Migration `20261218_import_completeness.sql` is a candidate, not yet deployed.
+Import drafts check the effective manufacturer URL, Difford URL and store
+coordinates for every line, including existing catalog records and same-draft
+enrichments. `preview.completeness` reports each field as `complete`,
+`unresolved` or `unavailable`, with the effective value and reason. To
+acknowledge genuinely unavailable data, supply `metadata_unavailable` entries
+with a 1-based `line`, `field` (`manufacturer_url`, `diffords_url` or
+`store_coordinates`) and a meaningful `reason` describing the investigation
+or limitation (20–1000 characters after trimming). Reasons apply only to
+missing fields. A partially populated
+existing coordinate pair cannot be filled through import; acknowledge it or
+separately request management correction.
+
+Unresolved findings block commit; the payload and full preview remain covered
+by the existing revision and approval hash and are revalidated at commit.
+Existing import drafts must be revised; committed receipt replay is unchanged.
+Context, analytics and management remain contract v4. URLs remain nullable
+database fields, and retailer URL research remains a protocol obligation, not
+a commit-blocking catalog field. The protocol asks for one final approval,
+including any explicitly selected wishlist removals. Candidate deployment,
+DEV verification and plugin publication are separate release steps; no
+Production migration, publication or data change is authorized by this work.
+
 The current transport is the fixed Boozer MCP gateway, not a SQL connector.
 Environment, owner, client and available tools are bound and validated by the
 server. Reads are owner-scoped; writes use reviewed, revision-bound previews

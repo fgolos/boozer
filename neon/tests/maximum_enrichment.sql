@@ -9,7 +9,7 @@ begin
  select count(*) into baseline from public.purchases;
  if (boozer_import.get_import_context('dev',marker)->>'contract_version')::int<>4 then raise exception 'Wrong contract version'; end if;
  begin
-  insert into public.stores(user_id,name) values(o,marker) returning id into s;
+  insert into public.stores(user_id,name,geo_lat,geo_lng) values(o,marker,1,2) returning id into s;
   insert into public.items(user_id,name,category) values(o,marker,'Test') returning id into i;
   insert into public.purchases(user_id,item_id,store_id,purchased_at,quantity,unit_price_eur,unit_volume_ml) values(o,i,s,current_date-1,1,7.50,700) returning id into p;
   payload:=jsonb_build_object('lines',jsonb_build_array(

@@ -19,13 +19,15 @@ begin
   raise exception 'Wrong environment accepted' using errcode='ZX001';
  exception when raise_exception then null; end;
  begin
-  insert into public.stores(user_id,name) values(o,marker||'_store') returning id into s;
-  insert into public.items(user_id,name,category) values(o,marker||'_item','Test') returning id into i;
+  insert into public.stores(user_id,name,geo_lat,geo_lng) values(o,marker||'_store',1,2) returning id into s;
+  insert into public.items(user_id,name,category,manufacturer_url,diffords_url) values(o,marker||'_item','Test',
+    'https://maker.example/product','https://www.diffordsguide.com/beer-wine-spirits/123/test') returning id into i;
   insert into public.wishlist_entries(user_id,text) values(o,marker||'_remove') returning id into w1;
   insert into public.wishlist_entries(user_id,text) values(o,marker||'_keep') returning id into w2;
   payload:=jsonb_build_object('lines',jsonb_build_array(
     jsonb_build_object('store_id',s,'item_id',i,'purchased_at',current_date,'quantity',1,'unit_price_eur',31.99,'confirmed_alias',marker),
-    jsonb_build_object('store_name',marker||'_new_store','item_name',marker||'_new_item','category','Test','purchased_at',current_date,
+    jsonb_build_object('store_name',marker||'_new_store','geo_lat',1,'geo_lng',2,'item_name',marker||'_new_item','category','Test',
+      'manufacturer_url','https://maker.example/product','diffords_url','https://www.diffordsguide.com/beer-wine-spirits/123/test','purchased_at',current_date,
       'quantity',2,'unit_volume_ml',700,'unit_price_eur',10,'fx_currency','USD','fx_unit_price',11.10)),
     'wishlist_ids',jsonb_build_array(w1),'receipt_key',marker,'receipt_total_eur',50.99,'adjustment_eur',-1,'adjustment_note','Synthetic discount');
   -- A second real auth identity is required for this cross-owner DEV test.
