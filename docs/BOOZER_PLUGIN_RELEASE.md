@@ -1,11 +1,11 @@
 # Boozer plugin release channels
 
 > **Latest known status (2026-12-18):** Production plugin `1.1.0` and DEV
-> plugin `1.1.3` were reported published independently. DEV skill discovery succeeds,
-> but reading the discovered skill was reported to fail even after `1.1.3`
-> was published. The cause is not established; packaging preservation
-> alone has not been shown to fix it. Previous DEV draft, revision, commit,
-> replay and discard tests passed before this reader regression. Production
+> plugin `1.1.3` were reported published independently. Reading the DEV skill
+> was reported to fail with `1.1.3`; a fresh chat using `1.1.4` later reported
+> reading protocol `0.4.8` successfully. The cause of the earlier failure is
+> not established. Previous DEV draft, revision, commit, replay and discard
+> tests passed before that reader regression. Production
 > OAuth and binding were verified; read-only calls reported 425 purchases.
 > The owner reports uninstalling the old Supabase plugins.
 > Keep the Supabase service until the Neon recovery path and final cleanup are
@@ -16,15 +16,20 @@ v5 and MCP server 0.2.7; context, analytics and management remain v4. On
 2026-12-18 the DEV database migration was applied after a verified DEV backup,
 and commit `291a43b137c1f22b2cf4e2e08bf083733a8f13d6` was deployed as
 `dpl_GE5a92EkmDrECVngFKZ4BybHtWaw` to the permanent DEV URL. The DEV database
-binding and import preview v5 were verified; authenticated MCP verification,
-plugin publication and acceptance remain pending. The 1.1.4 DEV candidate
+binding and import preview v5 were verified. The 1.1.4 DEV candidate
 was built from the current 1.1.3 export (SHA-256
 `1f196003fe35a4e0ac8df2032299eeb00e5d832dd49b4fec0effea74683e1549`)
 using protocol 0.4.8 at commit `dcc525725a1f4371c51b5f6452a60b7bd9a6b23d`.
 Its reproducible SHA-256 is
 `b245c94cf19cb1c2b5acd53a426e721d98e7eb63b4e52849b5d77ee285c77bcd`;
-the export's App binding and support files were preserved. It has not been
-published. Production was not deployed or migrated.
+the export's App binding and support files were preserved. After the owner
+uploaded it, the DEV plugin page displayed version `1.1.4`, one App and one
+skill. A fresh chat listed the DEV skill as a source, reported a successful
+skill read and used the DEV App for a read-only query that returned environment
+`dev`, analytics contract v4 and zero matches for a synthetic purchase ID.
+The installed App endpoint and a fresh export were not independently inspected.
+Synthetic import approval, commit, replay and cleanup, routing checks and owner
+acceptance remain pending. Production was not deployed or migrated.
 
 ## Architecture
 
