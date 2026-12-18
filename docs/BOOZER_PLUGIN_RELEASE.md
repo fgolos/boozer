@@ -1,9 +1,9 @@
 # Boozer plugin release channels
 
-> **Latest known status (2026-12-14):** Production plugin `1.1.0` and DEV
-> plugin `1.1.2` are published independently. DEV skill discovery succeeds,
-> but reading the discovered skill failed internally in a fresh chat after
-> `1.1.2` was published. The cause is not established; packaging preservation
+> **Latest known status (2026-12-18):** Production plugin `1.1.0` and DEV
+> plugin `1.1.3` were reported published independently. DEV skill discovery succeeds,
+> but reading the discovered skill was reported to fail even after `1.1.3`
+> was published. The cause is not established; packaging preservation
 > alone has not been shown to fix it. Previous DEV draft, revision, commit,
 > replay and discard tests passed before this reader regression. Production
 > OAuth and binding were verified; read-only calls reported 425 purchases.
@@ -11,11 +11,15 @@
 > Keep the Supabase service until the Neon recovery path and final cleanup are
 > reviewed; do not delete it as part of plugin publishing.
 
-The candidate source for import completeness is protocol 0.4.8, with import
-preview contract v5 and MCP server 0.2.7. It is not yet deployed or published;
-the release status above remains unchanged. Context, analytics and management
-continue to use contract v4. Deploy and verify the backend and matching DEV
-skill together before considering the candidate for Production publication.
+The import-completeness candidate is protocol 0.4.8, import preview contract
+v5 and MCP server 0.2.7; context, analytics and management remain v4. On
+2026-12-18 the DEV database migration was applied after a verified DEV backup,
+and commit `291a43b137c1f22b2cf4e2e08bf083733a8f13d6` was deployed as
+`dpl_GE5a92EkmDrECVngFKZ4BybHtWaw` to the permanent DEV URL. The DEV database
+binding and import preview v5 were verified; an authenticated MCP call and
+matching plugin package, publication and acceptance remain pending. A complete
+current DEV release export is required before building its update package.
+Production was not deployed or migrated.
 
 ## Architecture
 

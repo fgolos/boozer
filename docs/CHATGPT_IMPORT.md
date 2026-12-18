@@ -22,7 +22,8 @@ Canonical shared skill: [Boozer Protocol](../plugins/boozer-protocol/skills/booz
 
 ### Candidate: import completeness (import preview v5, protocol 0.4.8)
 
-Migration `20261218_import_completeness.sql` is a candidate, not yet deployed.
+Migration `20261218_import_completeness.sql` was applied to DEV on 2026-12-18;
+it has not been applied to Production.
 Import drafts check the effective manufacturer URL, Difford URL, retailer
 product URL and store coordinates for every line, including existing catalog records and same-draft
 enrichments. `preview.completeness` reports each field as `complete`,
@@ -41,9 +42,10 @@ Existing import drafts must be revised; committed receipt replay is unchanged.
 Context, analytics and management remain contract v4. URLs remain nullable
 database fields. Retailer URL research is required, with an explicit reason
 when unavailable or not applicable. The protocol asks for one final approval,
-including any explicitly selected wishlist removals. Candidate deployment,
-DEV verification and plugin publication are separate release steps; no
-Production migration, publication or data change is authorized by this work.
+including any explicitly selected wishlist removals. DEV backend deployment is
+complete, while authenticated MCP verification, the matching DEV plugin package
+and acceptance remain pending. No Production migration, publication or data
+change is authorized by this work.
 
 The current transport is the fixed Boozer MCP gateway, not a SQL connector.
 Environment, owner, client and available tools are bound and validated by the
