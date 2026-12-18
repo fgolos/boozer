@@ -16,10 +16,15 @@ v5 and MCP server 0.2.7; context, analytics and management remain v4. On
 2026-12-18 the DEV database migration was applied after a verified DEV backup,
 and commit `291a43b137c1f22b2cf4e2e08bf083733a8f13d6` was deployed as
 `dpl_GE5a92EkmDrECVngFKZ4BybHtWaw` to the permanent DEV URL. The DEV database
-binding and import preview v5 were verified; an authenticated MCP call and
-matching plugin package, publication and acceptance remain pending. A complete
-current DEV release export is required before building its update package.
-Production was not deployed or migrated.
+binding and import preview v5 were verified; authenticated MCP verification,
+plugin publication and acceptance remain pending. The 1.1.4 DEV candidate
+was built from the current 1.1.3 export (SHA-256
+`1f196003fe35a4e0ac8df2032299eeb00e5d832dd49b4fec0effea74683e1549`)
+using protocol 0.4.8 at commit `dcc525725a1f4371c51b5f6452a60b7bd9a6b23d`.
+Its reproducible SHA-256 is
+`b245c94cf19cb1c2b5acd53a426e721d98e7eb63b4e52849b5d77ee285c77bcd`;
+the export's App binding and support files were preserved. It has not been
+published. Production was not deployed or migrated.
 
 ## Architecture
 

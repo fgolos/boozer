@@ -43,9 +43,9 @@ Context, analytics and management remain contract v4. URLs remain nullable
 database fields. Retailer URL research is required, with an explicit reason
 when unavailable or not applicable. The protocol asks for one final approval,
 including any explicitly selected wishlist removals. DEV backend deployment is
-complete, while authenticated MCP verification, the matching DEV plugin package
-and acceptance remain pending. No Production migration, publication or data
-change is authorized by this work.
+complete, and the matching DEV plugin package has been prepared. Authenticated
+MCP verification, plugin publication and acceptance remain pending. No
+Production migration, publication or data change is authorized by this work.
 
 The current transport is the fixed Boozer MCP gateway, not a SQL connector.
 Environment, owner, client and available tools are bound and validated by the
