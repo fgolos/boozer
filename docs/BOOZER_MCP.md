@@ -1,6 +1,13 @@
 # Boozer MCP — Neon/Vercel deployment and migration history
 
-> **Current state (2026-12-10):** the Production PWA now runs on Vercel and
+> **Current release (2026-12-18):** Production serves merge commit
+> `6a7aedba5e6cd5fc6bb8fccf2d2c076ac57b1005`, MCP 0.2.7 and import
+> preview v5 at `https://boozer-app.vercel.app/api/mcp`. The Production
+> migration is applied and the App tool descriptions refreshed. Installation
+> of Production plugin 1.1.2 / protocol 0.4.8 is visible in settings; fresh-chat
+> verification is pending. See [plugin release channels](BOOZER_PLUGIN_RELEASE.md).
+
+> **Release state (2026-12-10):** the Production PWA runs on Vercel and
 > Neon. The owner reports uninstalling the old Supabase DEV and PROD plugins;
 > their endpoints and app identities have not been changed. The new
 > `https://boozer-app.vercel.app/api/mcp` route and resource metadata are

@@ -1,7 +1,10 @@
 # Boozer plugin release channels
 
-> **Latest known status (2026-12-18):** Production plugin `1.1.0` was reported
-> published; DEV plugin `1.1.4` is installed. Reading the DEV skill
+> **Latest known status (2026-12-18):** Production backend import preview v5
+> and MCP 0.2.7 are deployed. Production plugin `1.1.2` is installed and its
+> settings show protocol `0.4.8`; fresh-chat verification remains pending.
+> Pause Production imports until that verification. DEV plugin `1.1.4` is
+> installed. Reading the DEV skill
 > was reported to fail with `1.1.3`; a fresh chat using `1.1.4` later reported
 > reading protocol `0.4.8` successfully. The cause of the earlier failure is
 > not established. Previous DEV draft, revision, commit, replay and discard
@@ -11,7 +14,7 @@
 > Keep the Supabase service until the Neon recovery path and final cleanup are
 > reviewed; do not delete it as part of plugin publishing.
 
-The import-completeness candidate is protocol 0.4.8, import preview contract
+The import-completeness release is protocol 0.4.8, import preview contract
 v5 and MCP server 0.2.7; context, analytics and management remain v4. On
 2026-12-18 the DEV database migration was applied after a verified DEV backup,
 and commit `291a43b137c1f22b2cf4e2e08bf083733a8f13d6` was deployed as
@@ -44,8 +47,29 @@ item and store were removed through the DEV app and the existing item's URLs
 restored to their pre-test empty values. A post-cleanup backup comparison
 confirmed all other public and import records unchanged, with the expected
 data-revision increment. The committed draft and receipt remain intact.
-This acceptance did not report a replay or complete the remaining routing
-checks. Production was not deployed or migrated.
+This acceptance did not report a replay.
+
+On 2026-12-18, after owner approval, the Production migration was applied to
+the verified Neon Production branch after a pre-release backup. The archive was
+fully read and its checksum verified, but a full operational restore was not
+tested; it excludes OAuth secrets, database roles and external configuration.
+PR #43 was merged as `6a7aedba5e6cd5fc6bb8fccf2d2c076ac57b1005`, and
+deployment `dpl_8uaLYXaQspWKodtj6RUvs5YE56xd` serves the Production alias.
+A read-only preview returned contract v5; Production domain fingerprints
+matched before and after the migration, and no test purchases or catalog
+changes were made. The Production App retained its endpoint; refreshing its
+tools exposed the v5 descriptions. Read-only fresh-chat checks returned `prod`
+for ordinary Boozer and `dev` for explicit Boozer DEV.
+
+The Production `1.1.2` package was built from the current `1.1.1` export,
+preserving its App binding and identities; its reproducible SHA-256 is
+`20e6c7a2aabc28b98b89af720d72d825bd9196a5f4393533b6278b70d50c8932`.
+ZIP integrity, manifests and protocol `0.4.8` were checked. The installed
+plugin settings show version `1.1.2`, the Production endpoint and protocol
+`0.4.8`. Fresh export comparison and a new-chat skill read and Production
+smoke test remain pending. MCP 0.2.7 was verified from the deployed source; an
+authenticated raw MCP initialize version handshake was not independently
+inspected.
 
 ## Architecture
 
@@ -65,6 +89,11 @@ Each channel uses its own App ID, plugin ID, OAuth client, MCP resource, bound o
 1. Review the canonical skill and its source commit; bump the protocol version
    for behavior changes. Check the rendered DEV guard when environment language
    changes. Plugin versions and backend contracts are independent.
+   When promoting an accepted DEV release, use its plugin version for
+   Production if available and newer than the installed Production version.
+   Otherwise, use the next version above both channels for their next
+   coordinated release. DEV may run ahead during testing; matching versions
+   identify the same protocol, not interchangeable packages or App bindings.
 2. Obtain the **complete current release export** for the target channel and
    verify its release ID, version, inventory, manifest and App identity against
    the installed plugin. Preserve supporting files and App-owned configuration;

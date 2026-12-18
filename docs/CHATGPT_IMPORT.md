@@ -20,10 +20,10 @@ documentation for active procedures.
 
 Canonical shared skill: [Boozer Protocol](../plugins/boozer-protocol/skills/boozer-protocol/SKILL.md). It documents the current MCP contract. Build separate App-backed channel update archives with the existing private App manifests as described in [plugin release channels](BOOZER_PLUGIN_RELEASE.md). Direct SQL is not a conversational fallback.
 
-### Candidate: import completeness (import preview v5, protocol 0.4.8)
+### Import completeness (import preview v5, protocol 0.4.8)
 
-Migration `20261218_import_completeness.sql` was applied to DEV on 2026-12-18;
-it has not been applied to Production.
+Migration `20261218_import_completeness.sql` was applied to DEV and Production
+on 2026-12-18.
 Import drafts check the effective manufacturer URL, Difford URL, retailer
 product URL and store coordinates for every line, including existing catalog records and same-draft
 enrichments. `preview.completeness` reports each field as `complete`,
@@ -48,9 +48,11 @@ reported reading protocol `0.4.8` and an authenticated read-only DEV query
 returned analytics contract v4. The owner reported successful conversational
 DEV acceptance of completeness blocking, revision, approval and commit; the
 synthetic fixture was subsequently cleaned up. See
-[plugin release channels](BOOZER_PLUGIN_RELEASE.md) for verification details
-and remaining checks. No Production migration, publication or data change is
-authorized by this work.
+[plugin release channels](BOOZER_PLUGIN_RELEASE.md) for verification details.
+Production backend deployment is complete and the Production plugin update is
+installed, but fresh-chat verification remains pending. Pause Production
+imports until the update is verified in a fresh chat. No
+Production purchases or catalog records were changed for release testing.
 
 The current transport is the fixed Boozer MCP gateway, not a SQL connector.
 Environment, owner, client and available tools are bound and validated by the
