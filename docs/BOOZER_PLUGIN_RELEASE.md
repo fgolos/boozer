@@ -1,7 +1,7 @@
 # Boozer plugin release channels
 
-> **Latest known status (2026-12-18):** Production plugin `1.1.0` and DEV
-> plugin `1.1.3` were reported published independently. Reading the DEV skill
+> **Latest known status (2026-12-18):** Production plugin `1.1.0` was reported
+> published; DEV plugin `1.1.4` is installed. Reading the DEV skill
 > was reported to fail with `1.1.3`; a fresh chat using `1.1.4` later reported
 > reading protocol `0.4.8` successfully. The cause of the earlier failure is
 > not established. Previous DEV draft, revision, commit, replay and discard
@@ -27,9 +27,25 @@ uploaded it, the DEV plugin page displayed version `1.1.4`, one App and one
 skill. A fresh chat listed the DEV skill as a source, reported a successful
 skill read and used the DEV App for a read-only query that returned environment
 `dev`, analytics contract v4 and zero matches for a synthetic purchase ID.
-The installed App endpoint and a fresh export were not independently inspected.
-Synthetic import approval, commit, replay and cleanup, routing checks and owner
-acceptance remain pending. Production was not deployed or migrated.
+Installed App settings confirmed the permanent DEV MCP endpoint. Its registered
+tool descriptions still said v4 until the DEV App's tools were refreshed; the
+listing then showed import v5 and the completeness commit gate. A fresh `1.1.4`
+export (SHA-256 `cef89dbdf66dea7a09b25114e7bb5cef7758699b6524eb878044959ce5eaf808`)
+passed ZIP integrity and had identical skill, App binding and support files to
+the candidate. The manifests differed in serialization and an optional empty
+`keywords` field.
+
+The owner reported independent conversational DEV acceptance: preview v5
+returned eight unresolved findings, rejected revision 1 at commit, and accepted
+the explicitly approved revision 3 after unavailable reasons and enrichment.
+Read-back confirmed two synthetic purchases and the supplied URLs; all 17
+wishlist entries remained. After a verified DEV backup, the two purchases, new
+item and store were removed through the DEV app and the existing item's URLs
+restored to their pre-test empty values. A post-cleanup backup comparison
+confirmed all other public and import records unchanged, with the expected
+data-revision increment. The committed draft and receipt remain intact.
+This acceptance did not report a replay or complete the remaining routing
+checks. Production was not deployed or migrated.
 
 ## Architecture
 

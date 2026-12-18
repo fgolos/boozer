@@ -43,10 +43,14 @@ Context, analytics and management remain contract v4. URLs remain nullable
 database fields. Retailer URL research is required, with an explicit reason
 when unavailable or not applicable. The protocol asks for one final approval,
 including any explicitly selected wishlist removals. DEV backend deployment is
-complete, and the DEV plugin page displays version `1.1.4`. A fresh
-chat reported reading protocol `0.4.8` and an authenticated read-only DEV query
-returned analytics contract v4. Synthetic import acceptance remains pending.
-No Production migration, publication or data change is authorized by this work.
+complete, and the DEV plugin page displays version `1.1.4`. A fresh chat
+reported reading protocol `0.4.8` and an authenticated read-only DEV query
+returned analytics contract v4. The owner reported successful conversational
+DEV acceptance of completeness blocking, revision, approval and commit; the
+synthetic fixture was subsequently cleaned up. See
+[plugin release channels](BOOZER_PLUGIN_RELEASE.md) for verification details
+and remaining checks. No Production migration, publication or data change is
+authorized by this work.
 
 The current transport is the fixed Boozer MCP gateway, not a SQL connector.
 Environment, owner, client and available tools are bound and validated by the
