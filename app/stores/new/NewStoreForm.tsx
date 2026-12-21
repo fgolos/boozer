@@ -16,6 +16,7 @@ export default function NewStoreForm({ returnTo = null }: Props) {
     <StoreForm
       submitLabel="Create"
       submittingLabel="Creating…"
+      cancelHref={returnTo ?? ROUTES.stores}
       onSubmit={(values) => createStore(values.name, values.geo_lat, values.geo_lng)}
       onSuccess={() => {
         router.push(returnTo ?? ROUTES.stores)

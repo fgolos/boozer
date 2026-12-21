@@ -11,17 +11,10 @@ export default function BottomNav() {
 
   // Determine [+] href based on current route
   let addHref: string = ROUTES.purchasesNew
-  const storeMatch = pathname.match(/^\/stores\/([^/]+)$/)
-  const itemMatch = pathname.match(/^\/items\/([^/]+)$/)
-
   if (pathname === ROUTES.stores) {
     addHref = route.storeNew(currentHref)
   } else if (pathname === ROUTES.items) {
     addHref = route.itemNew(currentHref)
-  } else if (storeMatch) {
-    addHref = route.purchaseNewWithStore(storeMatch[1], pathname)
-  } else if (itemMatch) {
-    addHref = route.purchaseNewWithItem(itemMatch[1], pathname)
   } else {
     addHref = route.purchaseNew(currentHref)
   }
@@ -49,9 +42,10 @@ export default function BottomNav() {
               key={item.href + item.label}
               href={item.href}
               title={item.title}
+              aria-label={item.isAdd ? item.title : undefined}
               className={
                 item.isAdd
-                  ? 'flex items-center justify-center w-12 h-12 rounded-full bg-indigo-600 text-white text-2xl font-bold shadow-lg active:bg-indigo-700'
+                  ? 'flex items-center justify-center w-12 h-12 rounded-full bg-indigo-600 text-white shadow-lg active:bg-indigo-700'
                   : `flex flex-col items-center justify-center text-xs gap-0.5 px-3 py-1 rounded-lg transition-colors ${
                       isActive
                         ? 'text-indigo-600'
@@ -59,11 +53,15 @@ export default function BottomNav() {
                     }`
               }
             >
-              <span className={item.isAdd ? '' : 'text-xl leading-none'}>
-                {item.label}
-              </span>
-              {!item.isAdd && (
-                <span className="leading-none">{item.title}</span>
+              {item.isAdd ? (
+                <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.75" strokeLinecap="round">
+                  <path d="M12 6v12M6 12h12" />
+                </svg>
+              ) : (
+                <>
+                  <span className="text-xl leading-none">{item.label}</span>
+                  <span className="leading-none">{item.title}</span>
+                </>
               )}
             </Link>
           )

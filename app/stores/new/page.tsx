@@ -2,7 +2,6 @@ import { redirect } from 'next/navigation'
 import type { Metadata } from 'next'
 import { getUser } from '@/lib/neon/server'
 import PageHeader from '@/components/PageHeader'
-import CancelLink from '@/components/CancelLink'
 import NewStoreForm from './NewStoreForm'
 import { ROUTES } from '@/lib/routes'
 
@@ -18,11 +17,10 @@ export default async function NewStorePage({
   const user = await getUser()
   if (!user) redirect(ROUTES.login)
   const { returnTo } = await searchParams
-  const cancelHref = returnTo ?? ROUTES.stores
 
   return (
     <div className="min-h-screen pb-bottom-nav">
-      <PageHeader title="Add Store" leadingAction={<CancelLink href={cancelHref} />} />
+      <PageHeader title="Add Store" />
 
       <NewStoreForm returnTo={returnTo ?? null} />
     </div>

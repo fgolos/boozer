@@ -7,6 +7,7 @@ import FormActions, { type SecondaryAction } from '@/components/FormActions'
 import type { ActionResult, Item } from '@/lib/types'
 import InlineUrlField from '@/components/InlineUrlField'
 import { normalizeItemLink, type ItemLinks } from '@/lib/item-links'
+import { ROUTES } from '@/lib/routes'
 
 type ItemFormValues = {
   name: string
@@ -25,6 +26,7 @@ type Props = {
   submittingLabel: string
   onSubmit: (values: ItemFormValues, expectedUpdatedAt?: string) => Promise<ActionResult<Item>>
   onSuccess?: (item: Item) => void
+  cancelHref?: string
   secondaryAction?: SecondaryAction
   sticky?: boolean
 }
@@ -35,6 +37,7 @@ export default function ItemForm({
   submittingLabel,
   onSubmit,
   onSuccess,
+  cancelHref = ROUTES.items,
   secondaryAction,
   sticky,
 }: Props) {
@@ -150,6 +153,7 @@ export default function ItemForm({
         submitLabel={submitLabel}
         submittingLabel={submittingLabel}
         saving={saving}
+        cancelHref={cancelHref}
         secondaryAction={secondaryAction}
         sticky={sticky}
       />

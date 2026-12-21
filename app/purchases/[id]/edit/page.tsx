@@ -2,7 +2,6 @@ import { redirect, notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import { createClient, getUser } from '@/lib/neon/server'
 import PageHeader from '@/components/PageHeader'
-import CancelLink from '@/components/CancelLink'
 import PurchaseForm from '@/app/purchases/_components/PurchaseForm'
 import { ROUTES, route } from '@/lib/routes'
 import { loginPath, safeNext } from '@/lib/auth-next'
@@ -47,13 +46,14 @@ export default async function EditPurchasePage({
 
   return (
     <div className="min-h-screen pb-bottom-nav">
-      <PageHeader title="Edit Purchase" leadingAction={<CancelLink href={cancelHref} />} />
+      <PageHeader title="Edit Purchase" />
 
       <PurchaseForm
         mode="edit"
         purchase={purchase}
         lastStoreId={latestPurchase?.store_id ?? null}
         returnTo={safeReturnTo ?? null}
+        cancelHref={cancelHref}
       />
     </div>
   )

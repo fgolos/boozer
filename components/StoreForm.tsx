@@ -7,6 +7,7 @@ import { parseGoogleMapsUrl } from '@/lib/actions/stores'
 import ErrorAlert from '@/components/ErrorAlert'
 import FormActions, { type SecondaryAction } from '@/components/FormActions'
 import type { ActionResult, Store } from '@/lib/types'
+import { ROUTES } from '@/lib/routes'
 
 type StoreFormValues = {
   name: string
@@ -25,6 +26,7 @@ type Props = {
   submittingLabel: string
   onSubmit: (values: StoreFormValues, expectedUpdatedAt?: string) => Promise<ActionResult<Store>>
   onSuccess?: (store: Store) => void
+  cancelHref?: string
   secondaryAction?: SecondaryAction
   sticky?: boolean
 }
@@ -35,6 +37,7 @@ export default function StoreForm({
   submittingLabel,
   onSubmit,
   onSuccess,
+  cancelHref = ROUTES.stores,
   secondaryAction,
   sticky,
 }: Props) {
@@ -260,6 +263,7 @@ export default function StoreForm({
         submitLabel={submitLabel}
         submittingLabel={submittingLabel}
         saving={saving}
+        cancelHref={cancelHref}
         secondaryAction={secondaryAction}
         sticky={sticky}
       />

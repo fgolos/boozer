@@ -16,12 +16,16 @@ describe('FormActions', () => {
           submitLabel="Save purchase"
           submittingLabel="Saving..."
           saving={false}
+          cancelHref="/purchases?q=wine"
           sticky={sticky}
         />
       </form>
     )
 
     expect(container.querySelector('.fixed') !== null).toBe(sticky)
+    const cancel = screen.getByRole('link', { name: 'Cancel' })
+    expect(cancel.getAttribute('href')).toBe('/purchases?q=wine')
+    expect(screen.getByRole('button', { name: 'Save purchase' }).compareDocumentPosition(cancel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Save purchase' }))
     expect(onSubmit).toHaveBeenCalledOnce()
   })
@@ -32,6 +36,7 @@ describe('FormActions', () => {
         submitLabel="Save changes"
         submittingLabel="Saving..."
         saving
+        cancelHref="/purchases"
         sticky
       />
     )
@@ -48,6 +53,7 @@ describe('FormActions', () => {
       submitLabel: 'Save changes',
       submittingLabel: 'Saving...',
       saving: false,
+      cancelHref: '/purchases',
       sticky: true,
       secondaryAction: {
         label: 'Delete',
@@ -62,6 +68,7 @@ describe('FormActions', () => {
       </form>
     )
 
+    expect(screen.getByRole('button', { name: 'Delete' }).compareDocumentPosition(screen.getByRole('link', { name: 'Cancel' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Delete' }))
     expect(onDelete).toHaveBeenCalledOnce()
     expect(onSubmit).not.toHaveBeenCalled()

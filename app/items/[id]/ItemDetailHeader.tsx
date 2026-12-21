@@ -49,6 +49,7 @@ export default function ItemDetailHeader({ item: initialItem, returnTo = null }:
         }}
         submitLabel="Save changes"
         submittingLabel="Saving…"
+        cancelHref={returnTo ?? ROUTES.items}
         onSubmit={async (values, expectedUpdatedAt) => {
           const result = await updateItem(item.id, {
             name: values.name,
@@ -68,6 +69,7 @@ export default function ItemDetailHeader({ item: initialItem, returnTo = null }:
           busy: deleting,
           onClick: handleDelete,
         }}
+        sticky
       />
 
       {deleteError ? <ErrorAlert message={deleteError} compact={true} /> : null}

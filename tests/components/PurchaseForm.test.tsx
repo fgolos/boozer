@@ -121,7 +121,7 @@ describe('PurchaseForm', () => {
 
   it('shows the purchase URL and inline map link without fixed padding', async () => {
     const user = userEvent.setup()
-    render(<PurchaseForm mode="create" />)
+    render(<PurchaseForm mode="create" cancelHref="/purchases" />)
     const url = screen.getByPlaceholderText('https://example.com')
     await user.type(url, 'https://www.example.com/long/product')
     const link = screen.getByRole('link', { name: 'example.com' })
@@ -136,10 +136,17 @@ describe('PurchaseForm', () => {
     expect(map.getAttribute('href')).toBe('https://www.google.com/maps?q=54.7,25.3')
   })
 
+  it('places the provided Cancel destination beside the save action', () => {
+    render(<PurchaseForm mode="create" cancelHref="/?q=wine" />)
+    const cancel = screen.getByRole('link', { name: 'Cancel' })
+    expect(cancel.getAttribute('href')).toBe('/?q=wine')
+    expect(screen.getByRole('button', { name: 'Save purchase' }).parentElement).toBe(cancel.parentElement)
+  })
+
   it('requires an item value before submit', async () => {
     const user = userEvent.setup()
 
-    render(<PurchaseForm mode="create" />)
+    render(<PurchaseForm mode="create" cancelHref="/purchases" />)
 
     await user.type(screen.getByTestId('store-input'), 'My Store')
     await user.click(screen.getByRole('button', { name: 'Save purchase' }))
@@ -151,7 +158,7 @@ describe('PurchaseForm', () => {
   it('rejects zero and negative prices as out of range', async () => {
     const user = userEvent.setup()
 
-    render(<PurchaseForm mode="create" />)
+    render(<PurchaseForm mode="create" cancelHref="/purchases" />)
 
     await user.type(screen.getByTestId('store-input'), 'My Store')
     await user.type(screen.getByTestId('item-input'), 'Jameson')
@@ -174,7 +181,7 @@ describe('PurchaseForm', () => {
   it('submits successfully for valid create input', async () => {
     const user = userEvent.setup()
 
-    render(<PurchaseForm mode="create" />)
+    render(<PurchaseForm mode="create" cancelHref="/purchases" />)
 
     await user.type(screen.getByTestId('store-input'), 'My Store')
     await user.type(screen.getByTestId('item-input'), 'Jameson')

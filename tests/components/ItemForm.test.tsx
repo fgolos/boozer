@@ -39,15 +39,20 @@ vi.mock('@/components/FormActions', () => ({
   default: function MockFormActions({
     submitLabel,
     saving,
+    cancelHref,
   }: {
     submitLabel: string
     submittingLabel: string
     saving: boolean
+    cancelHref: string
   }) {
     return (
-      <button type="submit" disabled={saving} data-testid="submit-button">
-        {submitLabel}
-      </button>
+      <>
+        <button type="submit" disabled={saving} data-testid="submit-button">
+          {submitLabel}
+        </button>
+        <a href={cancelHref}>Cancel</a>
+      </>
     )
   },
 }))
@@ -74,6 +79,11 @@ describe('ItemForm', () => {
   )
 
   const mockOnSuccess = vi.fn()
+
+  it('passes the return destination to its actions', () => {
+    render(<ItemForm submitLabel="Save" submittingLabel="Saving" onSubmit={mockOnSubmit} cancelHref="/purchases?q=wine" />)
+    expect(screen.getByRole('link', { name: 'Cancel' }).getAttribute('href')).toBe('/purchases?q=wine')
+  })
 
   describe('Form Validation', () => {
     it('rejects empty item name', async () => {

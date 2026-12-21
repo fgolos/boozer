@@ -8,7 +8,7 @@ export default function CancelLink({ href }: Props) {
   return (
     <Link
       href={href}
-      className="inline-flex min-h-11 items-center text-sm font-semibold text-gray-500 hover:text-gray-700 active:text-gray-800 transition-colors"
+      className="inline-flex min-h-11 min-w-11 items-center justify-center px-4 py-2 border border-gray-300 text-gray-700 rounded-xl text-sm font-semibold hover:bg-gray-50 transition-colors"
     >
       Cancel
     </Link>

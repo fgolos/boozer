@@ -48,6 +48,7 @@ export default function StoreDetailHeader({ store: initialStore, returnTo = null
         }}
         submitLabel="Save changes"
         submittingLabel="Saving…"
+        cancelHref={returnTo ?? ROUTES.stores}
         onSubmit={async (values, expectedUpdatedAt) => {
           const result = await updateStore(store.id, {
             name: values.name,
@@ -66,6 +67,7 @@ export default function StoreDetailHeader({ store: initialStore, returnTo = null
           busy: deleting,
           onClick: handleDelete,
         }}
+        sticky
       />
 
       {deleteError ? <ErrorAlert message={deleteError} compact={true} /> : null}

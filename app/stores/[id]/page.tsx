@@ -2,8 +2,6 @@ import { redirect, notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import { createClient, getUser } from '@/lib/neon/server'
 import PageHeader from '@/components/PageHeader'
-import CancelLink from '@/components/CancelLink'
-import BottomNav from '@/components/BottomNav'
 import StoreDetailHeader from './StoreDetailHeader'
 import { Suspense } from 'react'
 import StorePurchasesSearchList from './StorePurchasesSearchList'
@@ -40,7 +38,7 @@ export default async function StoreDetailPage({
 
   return (
     <div className="min-h-screen pb-bottom-nav">
-      <PageHeader title="Edit Store" leadingAction={<CancelLink href={returnTo ?? ROUTES.stores} />} />
+      <PageHeader title="Edit Store" />
 
       <StoreDetailHeader store={store} returnTo={returnTo ?? null} />
 
@@ -52,8 +50,6 @@ export default async function StoreDetailPage({
           />
         </Suspense>
       </div>
-
-      <BottomNav />
     </div>
   )
 }

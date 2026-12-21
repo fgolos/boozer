@@ -2,7 +2,6 @@ import { redirect } from 'next/navigation'
 import type { Metadata } from 'next'
 import { createClient, getUser } from '@/lib/neon/server'
 import PageHeader from '@/components/PageHeader'
-import CancelLink from '@/components/CancelLink'
 import { Suspense } from 'react'
 import PurchaseForm from '@/app/purchases/_components/PurchaseForm'
 import { ROUTES } from '@/lib/routes'
@@ -32,10 +31,10 @@ export default async function NewPurchasePage({
 
   return (
     <div className="min-h-screen pb-bottom-nav">
-      <PageHeader title="Add Purchase" leadingAction={<CancelLink href={cancelHref} />} />
+      <PageHeader title="Add Purchase" />
 
       <Suspense>
-        <PurchaseForm mode="create" lastStoreId={latestPurchase?.store_id ?? null} returnTo={returnTo ?? null} />
+        <PurchaseForm mode="create" lastStoreId={latestPurchase?.store_id ?? null} returnTo={returnTo ?? null} cancelHref={cancelHref} />
       </Suspense>
     </div>
   )

@@ -176,11 +176,12 @@ Type-ahead/select inputs use aligned action-language placeholders:
 
 ### 6.5 Header and navigation behavior
 
-- `PageHeader` shows a centered title and a right-aligned sign-out action on authenticated pages, with equal-width side columns to keep the title balanced.
-- Create/edit pages show `Cancel` on the left, returning to `returnTo` when supplied or the corresponding list otherwise (Home for purchases created from the wishlist).
+- `PageHeader` shows a left-aligned title and a right-aligned sign-out action within the same content width as the page.
+- Create/edit forms show `Cancel` as the rightmost action, returning to `returnTo` when supplied or the corresponding list otherwise (Home for purchases created from the wishlist).
+- Header and form actions keep a minimum 44px touch target; the fixed form action bar retains the bottom safe-area inset.
 - Item/store detail pages are editable forms, so their titles are `Edit Item` and `Edit Store`.
 - The redundant header home icon is removed; Home remains available in bottom navigation.
-- Full-page purchase forms and new item/store forms replace bottom navigation with docked save/delete actions. Item/store detail pages retain inline actions and bottom navigation for browsing related purchases.
+- Create/edit forms replace bottom navigation with docked Save, optional Delete, and Cancel actions. Item/store detail pages still show related purchases.
 - The bottom navigation FAB is route-aware but not geo-aware.
 - Default FAB destination is `/purchases/new`; field prefill is resolved by the destination form.
 

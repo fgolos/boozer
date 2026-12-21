@@ -46,6 +46,11 @@ function setup(initialValues?: Partial<Values>) {
 }
 
 describe('StoreForm: optional geolocation', () => {
+  it('provides a Cancel link in the form actions', () => {
+    setup()
+    expect(screen.getByRole('link', { name: 'Cancel' }).getAttribute('href')).toBe('/stores')
+  })
+
   it.each(['', '   '])('allows blank coordinates (%j)', async (value) => {
     const { user, name, coordinates, save, onSubmit, onSuccess } = setup()
     await user.type(name, '  Test Store  ')

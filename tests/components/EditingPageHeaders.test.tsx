@@ -34,14 +34,14 @@ vi.mock('@/lib/neon/server', () => ({
   },
 }))
 
-vi.mock('@/components/BottomNav', () => ({ default: () => null }))
-vi.mock('@/app/items/[id]/ItemDetailHeader', () => ({ default: () => null }))
+vi.mock('@/components/BottomNav', () => ({ default: () => <nav aria-label="Bottom navigation" /> }))
+vi.mock('@/app/items/[id]/ItemDetailHeader', () => ({ default: ({ returnTo }: { returnTo: string | null }) => <a href={returnTo ?? '/items'}>Cancel</a> }))
 vi.mock('@/app/items/[id]/ItemPurchasesSearchList', () => ({ default: () => null }))
-vi.mock('@/app/stores/[id]/StoreDetailHeader', () => ({ default: () => null }))
+vi.mock('@/app/stores/[id]/StoreDetailHeader', () => ({ default: ({ returnTo }: { returnTo: string | null }) => <a href={returnTo ?? '/stores'}>Cancel</a> }))
 vi.mock('@/app/stores/[id]/StorePurchasesSearchList', () => ({ default: () => null }))
-vi.mock('@/app/purchases/_components/PurchaseForm', () => ({ default: () => null }))
-vi.mock('@/app/items/new/NewItemForm', () => ({ default: () => null }))
-vi.mock('@/app/stores/new/NewStoreForm', () => ({ default: () => null }))
+vi.mock('@/app/purchases/_components/PurchaseForm', () => ({ default: ({ cancelHref }: { cancelHref: string }) => <a href={cancelHref}>Cancel</a> }))
+vi.mock('@/app/items/new/NewItemForm', () => ({ default: ({ returnTo }: { returnTo: string | null }) => <a href={returnTo ?? '/items'}>Cancel</a> }))
+vi.mock('@/app/stores/new/NewStoreForm', () => ({ default: ({ returnTo }: { returnTo: string | null }) => <a href={returnTo ?? '/stores'}>Cancel</a> }))
 
 const pages = [
   { Page: EditItemPage, metadata: editItemMetadata, title: 'Edit Item', fallback: '/items' },
@@ -53,7 +53,7 @@ const pages = [
 ]
 
 describe.each(pages)('$title header', ({ Page, metadata, title, fallback }) => {
-  it('matches the browser title and provides Cancel to the corresponding list', async () => {
+  it('matches the browser title and provides Cancel outside the header', async () => {
     render(await Page({
       params: Promise.resolve({ id: purchaseId }),
       searchParams: Promise.resolve({}),
@@ -62,6 +62,8 @@ describe.each(pages)('$title header', ({ Page, metadata, title, fallback }) => {
     expect(metadata.title).toBe(title)
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(title)
     expect(screen.getByRole('link', { name: 'Cancel' }).getAttribute('href')).toBe(fallback)
+    expect(screen.getByRole('link', { name: 'Cancel' }).closest('header')).toBeNull()
+    expect(screen.queryByRole('navigation', { name: 'Bottom navigation' })).toBeNull()
   })
 
   it('preserves the return destination including search parameters', async () => {

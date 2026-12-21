@@ -22,6 +22,7 @@ import { parseLocalizedDecimal } from '@/lib/number-input'
 type BaseProps = {
   lastStoreId?: string | null
   returnTo?: string | null
+  cancelHref: string
 }
 
 type CreateProps = BaseProps & {
@@ -700,6 +701,7 @@ export default function PurchaseForm(props: Props) {
         submitLabel={isEdit ? 'Save changes' : 'Save purchase'}
         submittingLabel="Saving…"
         saving={saving}
+        cancelHref={props.cancelHref}
         secondaryAction={
           isEdit
             ? {
