@@ -52,11 +52,15 @@ reconstruct a hidden value. If any required variable is missing or invalid,
 the deployment is not eligible for DEV use.
 
 Preview requests validate that both server and browser Data API URLs match
-the pinned DEV endpoint. Non-production builds with no Vercel environment
-also require that endpoint; local `next dev` is unaffected. Keep Vercel system
-environment variables enabled so `VERCEL_ENV` and `NEXT_PUBLIC_VERCEL_ENV`
-are available and agree for Preview deployments. This guard does not replace
-verification of the DEV Auth issuer, MCP gateway or credentials.
+the pinned DEV endpoint and the Auth issuer matches the DEV issuer. If MCP is
+configured, its environment and resource must be DEV, and its database URL
+must use the pinned DEV endpoint's direct or pooled hostname. Non-production
+builds with no Vercel environment also require DEV services; local `next dev`
+is unaffected. Vercel and Node environments must be consistent. Keep Vercel
+system environment variables enabled so `VERCEL_ENV` and
+`NEXT_PUBLIC_VERCEL_ENV` are available and agree for deployed builds.
+These checks do not verify saved credentials, the OAuth client binding or the
+database contents; verify those separately when selecting a candidate.
 
 All selected Preview deployments use the same DEV database and Auth identity.
 Treat the stable alias as a single active test slot: do not run concurrent DEV

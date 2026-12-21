@@ -13,6 +13,7 @@ afterEach(() => {
 
 describe('Neon browser access', () => {
   it('only uses the DEV Data API in a Preview', () => {
+    vi.stubEnv('NODE_ENV', 'production')
     vi.stubEnv('NEXT_PUBLIC_VERCEL_ENV', 'preview')
     vi.stubEnv('NEXT_PUBLIC_NEON_DATA_API_URL', 'https://prod.neon.example/rest/v1')
     expect(() => createClient()).toThrow('Non-production deployment must use the DEV Neon Data API')
@@ -32,5 +33,13 @@ describe('Neon browser access', () => {
     vi.stubEnv('NEXT_PUBLIC_VERCEL_ENV', undefined)
     vi.stubEnv('NEXT_PUBLIC_NEON_DATA_API_URL', DEV_DATA_API_URL)
     expect(() => createClient()).not.toThrow()
+  })
+
+  it('rejects a Production deployment label in a development runtime', () => {
+    vi.stubEnv('NODE_ENV', 'development')
+    vi.stubEnv('NEXT_PUBLIC_VERCEL_ENV', 'production')
+    vi.stubEnv('NEXT_PUBLIC_NEON_DATA_API_URL', 'https://prod.neon.example/rest/v1')
+    expect(() => createClient()).toThrow('Vercel and Node environments are inconsistent')
+    expect(createNeonClient).not.toHaveBeenCalled()
   })
 })
