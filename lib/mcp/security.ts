@@ -1,4 +1,5 @@
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey, type JWTPayload } from 'jose'
+import { PURCHASE_APP_ORIGINS } from './purchase-links'
 
 export const DEV_ISSUER = 'https://ep-plain-credit-bgvmb85k.neonauth.c-9.eu-central-1.aws.neon.tech/neondb/auth'
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -15,12 +16,18 @@ export function resolveTarget(env: Record<string, string | undefined>): Target |
   if ((environment !== 'dev' && environment !== 'prod') || !issuer || !resource) return null
   if (environment === 'dev' && (issuer !== DEV_ISSUER || env.VERCEL_ENV === 'production')) return null
   if (environment === 'prod' && (issuer === DEV_ISSUER || env.VERCEL_ENV !== 'production' || env.BOOZER_MCP_PROD_ENABLED !== 'true')) return null
+  if ((env.VERCEL_ENV === 'preview' || (!env.VERCEL_ENV && env.NODE_ENV === 'production')) &&
+      env.BOOZER_MCP_PROD_ENABLED === 'true') return null
+  if (env.VERCEL_ENV === 'preview' && resource !== `${PURCHASE_APP_ORIGINS.dev}/api/mcp`) return null
   try {
     const auth = new URL(issuer)
     const endpoint = new URL(resource)
     if (auth.protocol !== 'https:' || auth.username || auth.password || auth.search || auth.hash ||
         endpoint.username || endpoint.password || endpoint.search || endpoint.hash || endpoint.pathname !== '/api/mcp' ||
         (endpoint.protocol !== 'https:' && !(environment === 'dev' && endpoint.protocol === 'http:' && endpoint.hostname === 'localhost'))) return null
+    if (!env.VERCEL_ENV && env.NODE_ENV === 'production' &&
+        endpoint.origin !== PURCHASE_APP_ORIGINS.dev &&
+        !(endpoint.protocol === 'http:' && endpoint.hostname === 'localhost')) return null
     const metadata = new URL('/.well-known/oauth-protected-resource' + endpoint.pathname, endpoint.origin).href
     return { environment, issuer, resource, url: endpoint.origin, metadata }
   } catch {

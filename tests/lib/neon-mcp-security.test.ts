@@ -1,6 +1,7 @@
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { allowedOrigin, DEV_ISSUER, resolveTarget, verifyToken } from '@/lib/mcp/security'
+import { PURCHASE_APP_ORIGINS } from '@/lib/mcp/purchase-links'
 
 const owner = '11111111-1111-4111-8111-111111111111'
 const session = '22222222-2222-4222-8222-222222222222'
@@ -45,6 +46,15 @@ describe('Neon MCP security', () => {
   it('never enables DEV in production or accepts the DEV issuer for PROD', () => {
     expect(resolveTarget({ BOOZER_MCP_ENV: 'dev', NEON_AUTH_BASE_URL: DEV_ISSUER, BOOZER_MCP_RESOURCE_URL: resource, VERCEL_ENV: 'production' })).toBeNull()
     expect(resolveTarget({ BOOZER_MCP_ENV: 'prod', NEON_AUTH_BASE_URL: DEV_ISSUER, BOOZER_MCP_RESOURCE_URL: resource, VERCEL_ENV: 'production', BOOZER_MCP_PROD_ENABLED: 'true' })).toBeNull()
+  })
+
+  it('rejects a Production MCP resource in a Preview', () => {
+    const preview = { BOOZER_MCP_ENV: 'dev', NEON_AUTH_BASE_URL: DEV_ISSUER, VERCEL_ENV: 'preview' }
+    expect(resolveTarget({ ...preview, BOOZER_MCP_RESOURCE_URL: `${PURCHASE_APP_ORIGINS.prod}/api/mcp` })).toBeNull()
+    expect(resolveTarget({ ...preview, BOOZER_MCP_RESOURCE_URL: `${PURCHASE_APP_ORIGINS.dev}/api/mcp` })).not.toBeNull()
+    const localBuild = { BOOZER_MCP_ENV: 'dev', NEON_AUTH_BASE_URL: DEV_ISSUER, NODE_ENV: 'production' }
+    expect(resolveTarget({ ...localBuild, BOOZER_MCP_RESOURCE_URL: `${PURCHASE_APP_ORIGINS.prod}/api/mcp` })).toBeNull()
+    expect(resolveTarget({ ...localBuild, BOOZER_MCP_RESOURCE_URL: resource })).not.toBeNull()
   })
 
   it('only accepts the endpoint and ChatGPT origins', () => {

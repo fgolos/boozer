@@ -1,5 +1,14 @@
 # Boozer MCP — Neon/Vercel deployment and migration history
 
+> **Hosting transition (#34, 2026-12-21):** Production remains on Vercel
+> project `boozer`. The stable DEV hostname now points to the owner-selected
+> trusted Preview in that project. The former `boozer-dev` project remains
+> intact for rollback. Google sign-in, a synthetic DEV draft-and-discard
+> workflow, and an unauthenticated cross-project rollback drill passed; see
+> the [DEV deployment runbook](VERCEL_DEV_DEPLOYMENT.md) for verification
+> details and outstanding acceptance checks. A separately approved
+> post-cutover Production sign-in and read-only ChatGPT check also passed.
+
 > **Current release (2026-12-18):** The Production import-completeness release
 > was merged as `6a7aedba5e6cd5fc6bb8fccf2d2c076ac57b1005`. MCP 0.2.7 and
 > import preview v5 are deployed at `https://boozer-app.vercel.app/api/mcp`.

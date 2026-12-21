@@ -1,6 +1,7 @@
 import { createClient as createNeonClient } from '@neon/neon-js'
 import { cookies } from 'next/headers'
 import { getNeonAuth } from './auth-server'
+import { requireDataApiUrl } from './data-api'
 
 export async function getUser() {
   // Let Next.js mark this route dynamic before the Auth SDK reads cookies.
@@ -11,8 +12,7 @@ export async function getUser() {
 }
 
 export function createClient() {
-  const url = process.env.NEON_DATA_API_URL
-  if (!url) throw new Error('Neon Data API is not configured')
+  const url = requireDataApiUrl(process.env.NEON_DATA_API_URL, process.env.VERCEL_ENV, process.env.NODE_ENV)
 
   return createNeonClient({
     dataApi: {

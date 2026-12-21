@@ -147,8 +147,10 @@ Each channel uses its own App ID, plugin ID, OAuth client, MCP resource, bound o
 
 - Real Production commit remains a separate explicit approved draft operation. Do not use synthetic purchases in Production. The previously disabled standalone protocol is retained as a rollback/reference until owner decides otherwise.
 - At the owner's request, DEV remains available for development and testing:
-  Vercel `Require Log In` is off and the DEV singleton MCP binding is enabled.
-  The PWA and MCP use their own Google/OAuth authorization.
+  the stable DEV hostname is a Vercel Deployment Protection exception, while
+  ordinary Preview URLs require Vercel Authentication. The DEV singleton MCP
+  binding is enabled, and the PWA and MCP use Google/OAuth authorization.
+  See the [DEV deployment runbook](VERCEL_DEV_DEPLOYMENT.md).
 - On 2026-12-10, the owner supplied an export of the new DEV plugin. A private
   local `1.1.0` candidate was built from its manifests and the current
   uncommitted source. Its original App binding, version, archive integrity and

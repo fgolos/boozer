@@ -2,12 +2,12 @@
 
 import { createAuthClient } from '@neon/auth/next'
 import { createClient as createNeonClient } from '@neon/neon-js'
+import { requireDataApiUrl } from './data-api'
 
 export const authClient = createAuthClient()
 
 export function createClient() {
-  const url = process.env.NEXT_PUBLIC_NEON_DATA_API_URL
-  if (!url) throw new Error('Neon Data API is not configured')
+  const url = requireDataApiUrl(process.env.NEXT_PUBLIC_NEON_DATA_API_URL, process.env.NEXT_PUBLIC_VERCEL_ENV, process.env.NODE_ENV)
 
   return createNeonClient({
     dataApi: {
