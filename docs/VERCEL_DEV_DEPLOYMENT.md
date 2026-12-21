@@ -17,6 +17,11 @@ On 2026-12-21, the owner selected Preview deployment
 These are historical observations, not a substitute for inspecting the
 current alias and deployment status.
 
+Later on 2026-12-21, commit `4214b42` was verified Ready on DEV Preview
+`dpl_GQ5FPQAysie9icnSpJN11SfEs4TS` and Production deployment
+`dpl_8JizkcxTVGtVUZMN8h3JYZKF1uZy`. The preceding DEV Preview
+`dpl_7w6Q1C89cj1BxKfVCctMg7nJ9QFb` was retained for rollback.
+
 The stable alias is an alias, not a redirect. Keep the DEV MCP resource,
 OAuth callback, OAuth client and ChatGPT app binding on that hostname so a
 server-only alias change does not require reauthorizing or republishing the
