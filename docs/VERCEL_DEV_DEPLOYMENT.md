@@ -7,8 +7,15 @@ application: its `main` branch serves Production, and one owner-selected,
 trusted feature-branch Preview may serve DEV through the stable alias
 `boozer-dev-fgolos.vercel.app`. Do not create a permanent `dev` branch or
 automatically move the alias on pushes. The separate `boozer-dev` project is
-retained as the rollback target until the owner separately approves its
-removal.
+deleted. Retain a verified Ready Preview in `boozer` as the rollback target.
+Inspect the stable alias and rollback deployment before every switch; do not
+use a deployment from the deleted project.
+
+On 2026-12-21, the owner selected Preview deployment
+`dpl_7w6Q1C89cj1BxKfVCctMg7nJ9QFb` for DEV. The previous Ready Preview in
+`boozer`, `dpl_F5z2SZFbC2Fc8A4F3UYyTRc3Ygkk`, was retained for rollback.
+These are historical observations, not a substitute for inspecting the
+current alias and deployment status.
 
 The stable alias is an alias, not a redirect. Keep the DEV MCP resource,
 OAuth callback, OAuth client and ChatGPT app binding on that hostname so a
@@ -26,10 +33,11 @@ non-secret DEV configuration, but DEV credentials must be scoped to an
 explicitly trusted Git branch. Only approve fork deployments after review;
 never expose DEV credentials to untrusted code.
 
-Use the following DEV variables. Store the two credentials
-`NEON_AUTH_COOKIE_SECRET` and `NEON_MCP_DATABASE_URL` as branch-scoped Secrets;
-the other eight URLs, identifiers and environment selectors can be project-wide
-Preview Config. Use the existing DEV values, not Production credentials.
+Use the following DEV variables. Store `NEON_AUTH_COOKIE_SECRET`,
+`NEON_MCP_DATABASE_URL`, `BOOZER_MCP_CLIENT_ID`, `BOOZER_MCP_OWNER_ID`, and
+`BOOZER_MCP_REDIRECT_URI` as branch-scoped Secrets. The remaining five
+non-secret environment selectors and endpoints can be project-wide Preview
+Config. Use the existing DEV values, not Production credentials.
 Preserve the current DEV OAuth/client identity and callback when configuring
 these values:
 
@@ -69,7 +77,11 @@ draft or synthetic test is in progress. Never transfer draft IDs, approvals,
 or data between DEV and Production. Use only synthetic DEV data and clean it
 up through the approved DEV application workflow.
 
-## Verified status for Issue #34
+## Historical status for Issue #34
+
+The following dated records describe the migration as it happened. The former
+`boozer-dev` project and its deployments were subsequently deleted; references
+to them below are historical and must not be used for rollback.
 
 On 2026-12-18, the `boozer` project was confirmed to use `main` as its
 Production branch, Vercel Authentication was enabled, and Git Fork Protection
@@ -160,15 +172,13 @@ No drafts were prepared during that initial check. The owner confirmed the
 sources of the write-only values; Vercel does not allow their saved contents
 to be independently read back.
 
-The previous Ready deployment remains available in the retained `boozer-dev`
-project as the rollback target:
+At that time the previous Ready deployment in the retained `boozer-dev`
+project was the rollback target:
 
 - Deployment: `dpl_GE5a92EkmDrECVngFKZ4BybHtWaw`
 - Deployment URL: `https://boozer-pfebi5xzi-fgolos.vercel.app`
 
-This deployment ID was read directly from Vercel; use it as the rollback
-target rather than a copied or transcribed ID. Do not delete the project or
-deployment without separate owner approval.
+This historical deployment was later deleted with owner approval.
 
 On 2026-12-21, the owner enabled Vercel Authentication for all deployments
 in `boozer-dev`. The retained deployment redirects unauthenticated requests
@@ -230,14 +240,12 @@ permission to move the stable alias.
    vercel inspect boozer-dev-fgolos.vercel.app
    ```
 
-   Record its deployment ID, project, status and deployment URL. If the
-   current target differs from the retained rollback target above, use the
-   actual verified current target for rollback.
+   Record its deployment ID, project, status and deployment URL. Retain this
+   verified Ready Preview in `boozer` as the rollback target.
 4. Confirm ordinary Preview URLs remain protected and that no hostname other
    than the stable DEV hostname has a Deployment Protection exception.
-5. Before switching, obtain explicit owner authorization both to select the
-   candidate and to restore the previous target if verification fails. Only
-   after these checks, assign the selected deployment to the stable hostname:
+5. Before switching, obtain explicit owner authorization to select the
+   candidate. Only after these checks, assign it to the stable hostname:
 
    ```powershell
    vercel alias set <candidate-deployment-url> boozer-dev-fgolos.vercel.app --scope fgolos
@@ -260,27 +268,22 @@ permission to move the stable alias.
    previous rollback target. Give testers only the stable DEV hostname.
 
 If any pre-switch check fails, do not move the alias. If post-switch
-verification fails, attempt to restore the previous target immediately and
-verify the restored mapping before reporting the failure. Do not remove the
-alias as a workaround without separate owner authorization.
+verification fails, report it and obtain explicit owner authorization before
+restoring the previous target. Do not remove the alias as a workaround.
 
 ## Rollback
 
-To restore the verified pre-consolidation DEV target:
+To restore a verified Ready Preview in the `boozer` project after explicit
+owner approval:
 
 ```powershell
-vercel alias set boozer-pfebi5xzi-fgolos.vercel.app boozer-dev-fgolos.vercel.app --scope fgolos
-vercel inspect boozer-dev-fgolos.vercel.app
+vercel alias set <known-good-preview-deployment-url> boozer-dev-fgolos.vercel.app --scope fgolos
+vercel inspect boozer-dev-fgolos.vercel.app --scope fgolos
 ```
 
-Confirm the alias again resolves to deployment
-`dpl_GE5a92EkmDrECVngFKZ4BybHtWaw` in project `boozer-dev`, with Ready status.
-The 2026-12-21 drill exercised this switch and restored the selected Preview.
-Any future execution changes the live alias and requires the same explicit
-owner authorization as any other alias switch. After switching, verify or
-restore the stable-host exception and check the target's app and MCP
-authentication, as well as ordinary Preview protection. Keep both projects
-and all database data intact during rollback.
+Confirm the alias resolves to the selected deployment in `boozer` with Ready
+status. Verify the stable-host exception, app and MCP authentication, and
+ordinary Preview protection. Preserve all database data during rollback.
 
 Alias reassignment is a hosting operation only. Do not publish a plugin for
 it. Changes to the protocol, skill, OAuth identity or App binding require

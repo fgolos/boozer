@@ -179,6 +179,7 @@ Type-ahead/select inputs use aligned action-language placeholders:
 - `PageHeader` shows a left-aligned title and a right-aligned sign-out action within the same content width as the page.
 - Create/edit forms show `Cancel` as the rightmost action, returning to `returnTo` when supplied or the corresponding list otherwise (Home for purchases created from the wishlist).
 - Header and form actions keep a minimum 44px touch target; the fixed form action bar retains the bottom safe-area inset.
+- A stable scrollbar gutter keeps aligned controls from shifting between short and long pages.
 - Item/store detail pages are editable forms, so their titles are `Edit Item` and `Edit Store`.
 - The redundant header home icon is removed; Home remains available in bottom navigation.
 - Create/edit forms replace bottom navigation with docked Save, optional Delete, and Cancel actions. Item/store detail pages still show related purchases.
