@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createClient, getUser } from '@/lib/neon/server'
+import { DEV_DATA_API_URL } from '@/lib/neon/data-api'
 
 const { getSession, token, createNeonClient } = vi.hoisted(() => ({
   getSession: vi.fn(),
@@ -42,5 +43,26 @@ describe('Neon server access', () => {
     createClient()
     const config = createNeonClient.mock.calls[0][0]
     await expect(config.dataApi.getToken()).rejects.toThrow('Neon token request returned no token')
+  })
+
+  it('only uses the DEV Data API in a Preview', () => {
+    vi.stubEnv('VERCEL_ENV', 'preview')
+    vi.stubEnv('NEON_DATA_API_URL', 'https://prod.neon.example/rest/v1')
+    expect(() => createClient()).toThrow('Non-production deployment must use the DEV Neon Data API')
+    expect(createNeonClient).not.toHaveBeenCalled()
+    vi.stubEnv('NEON_DATA_API_URL', DEV_DATA_API_URL)
+    expect(() => createClient()).not.toThrow()
+  })
+
+  it('fails closed when the deployment environment is missing in a production build', () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    vi.stubEnv('VERCEL_ENV', undefined)
+    vi.stubEnv('NEON_DATA_API_URL', 'https://prod.neon.example/rest/v1')
+    expect(() => createClient()).toThrow('Non-production deployment must use the DEV Neon Data API')
+    vi.stubEnv('VERCEL_ENV', 'production')
+    expect(() => createClient()).not.toThrow()
+    vi.stubEnv('VERCEL_ENV', undefined)
+    vi.stubEnv('NEON_DATA_API_URL', DEV_DATA_API_URL)
+    expect(() => createClient()).not.toThrow()
   })
 })

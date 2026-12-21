@@ -1,3 +1,5 @@
+import { DEV_DATA_API_URL } from '@/lib/neon/data-api'
+
 // Shared by the PWA and MCP. No request-derived host or cross-environment fallback.
 export const PURCHASE_APP_ORIGINS = {
   prod: 'https://boozer-app.vercel.app',
@@ -10,7 +12,7 @@ export function purchasePath(id: string) {
   return '/purchases/' + encodeURIComponent(id) + '/edit'
 }
 export function purchaseEnvironment(dataApiUrl: string | undefined, productionUrl: string | undefined): PurchaseEnvironment | null {
-  if (dataApiUrl === 'https://ep-plain-credit-bgvmb85k.apirest.c-9.eu-central-1.aws.neon.tech/neondb/rest/v1') return 'dev'
+  if (dataApiUrl === DEV_DATA_API_URL) return 'dev'
   if (dataApiUrl && productionUrl && dataApiUrl === productionUrl) return 'prod'
   return null
 }

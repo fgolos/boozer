@@ -12,12 +12,15 @@ https://boozer-dev-fgolos.vercel.app/
 
 Before requesting UAT:
 
-1. Deploy the candidate branch or commit to the permanent DEV environment.
-2. Verify the deployed commit SHA and DEV environment binding.
-3. Preserve the existing DEV authentication, Supabase and MCP configuration.
-4. Provide only the permanent DEV URL for acceptance testing.
+1. Use the existing `boozer` Vercel project: `main` serves Production and one explicitly selected trusted feature-branch Preview serves DEV. Do not create a permanent `dev` Git branch.
+2. Keep Preview credentials branch-scoped to the trusted branch. Project-wide Preview scope may contain non-secret configuration but no DEV credentials; Git Fork Protection must remain enabled. Production credentials and data must never be available to a Preview.
+3. Before selecting a Preview, verify its project, branch, exact commit SHA, Ready status, DEV-only Neon/Auth/MCP configuration and protected deployment URL. Missing configuration must fail closed; never fall back to Production or another branch.
+4. Change the stable DEV alias only after an explicit owner request. Verify the current target first, then assign the alias to the selected Preview and verify the resulting deployment. Keep the former `boozer-dev` project and its last known deployment intact for rollback until separately approved.
+5. Keep Vercel Authentication on ordinary Preview URLs. Only the stable DEV hostname may be a Vercel Deployment Protection exception; Boozer Google sign-in and MCP OAuth remain required on that hostname.
+6. Preserve the existing DEV OAuth client, resource, ChatGPT app binding and authentication identity. A server-only alias change does not authorize a plugin release; protocol or skill changes follow the separately reviewed process in `docs/BOOZER_PLUGIN_RELEASE.md`.
+7. Provide only the permanent DEV URL above for acceptance testing. Never substitute a temporary Preview URL for deployed UAT.
 
-Temporary Vercel preview URLs must not be used as substitutes for the permanent DEV environment.
+Follow [the DEV deployment runbook](docs/VERCEL_DEV_DEPLOYMENT.md) for variable scoping, candidate validation, owner-triggered alias selection and rollback.
 
 If DEV deployment is unavailable, report the blocker rather than switching to another environment.
 
