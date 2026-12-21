@@ -81,7 +81,7 @@ from the `boozer` project's Development and Production scopes with owner
 approval; no deployment was triggered. The four project-wide Neon Preview
 variables were subsequently removed so unrelated Preview branches no longer
 inherit DEV configuration. A CLI attempt to add branch-scoped values was
-rejected because `feature/34-consolidate-vercel-dev-preview` does not yet
+rejected because `feature/34-consolidate-vercel-dev-preview` did not yet
 exist in the connected GitHub repository. No branch-scoped values were added.
 The project-wide Preview scope was then empty. The local DEV Auth issuer,
 matching server/browser Data API endpoint and cookie-secret length were
@@ -103,16 +103,102 @@ Preview deployments in `boozer-dev`, where Vercel Authentication is off.
 With owner approval, those deployments were removed and their absence from the
 active deployment list was verified. The stable alias remained unchanged.
 
-The stable DEV alias was verified to point to this Ready Preview deployment
-in the retained `boozer-dev` project:
+Later on 2026-12-21, the reviewed branch was committed and pushed. Vercel
+created a Ready Preview for commit `f914d01f0b05cbb1e9654cd219a1cbec77282323`
+(deployment `dpl_6BwcaN11c9r73c2smHjHo28Jv5rq`). This build predates the
+branch-scoped credentials and is not an eligible DEV candidate. A new
+deployment was required after configuring the missing values.
+
+After the owner added the five missing branch-scoped Secrets, their names,
+Secret types and branch scopes were verified, but their write-only values
+could not be inspected. A subsequent Preview redeployment in `boozer` was
+Ready for the same branch and commit, deployment
+`dpl_5eXaAJgbccKLp2HgLhRfhUv8BRC4`. Deployment metadata lists all ten
+required environment variable names, but does not verify their values.
+The five readable Preview Config values match the expected DEV endpoints,
+environment and resource. Vercel Authentication, Git Fork Protection and
+system environment variable exposure are enabled.
+
+An attempt to add the stable hostname as a Deployment Protection Exception
+in `boozer` failed with `boozer-dev-fgolos.vercel.app not found in project
+boozer`. No exception was created; the hostname was not a configured project
+domain in `boozer` and still resolved to the retained `boozer-dev` deployment.
+The exception prerequisite, effective DEV binding, protection behavior and
+application functionality were not yet verified.
+
+Vercel's [alias API](https://vercel.com/docs/rest-api/aliases/assign-an-alias)
+describes reassigning an existing alias, but does not confirm that this
+cross-project `vercel.app` transfer is atomic or that its protection exception
+can be established beforehand. Its
+[alias troubleshooting](https://vercel.com/docs/cli/alias#troubleshooting-alias-conflicts)
+also describes conflicts that require removing an alias, which interrupts
+traffic. The stable hostname is an alias, not a registered project domain,
+so the documented project-domain move cannot be assumed to apply. On
+2026-12-21, the owner accepted a DEV service interruption, confirmed that the
+five saved values came from the intended DEV sources, and approved creating
+the stable-host exception immediately after the alias move. Vercel's
+write-only values cannot be independently read back. Do not remove the alias
+without explicit owner authorization or delete `boozer-dev` to work around
+the issue.
+
+The stable alias was subsequently reassigned directly to Ready deployment
+`dpl_5eXaAJgbccKLp2HgLhRfhUv8BRC4` in `boozer`, and the stable hostname was
+added as the project's only Deployment Protection exception. An unauthenticated
+request to the candidate's deployment URL still redirects to Vercel
+Authentication. On the stable hostname, `/` redirects to the Google sign-in
+page, the MCP endpoint returns its OAuth challenge, and OAuth resource
+metadata identifies the expected DEV issuer and resource. Authenticated app
+sign-in succeeded and the DEV home page loaded. In a fresh ChatGPT
+conversation, the existing Boozer DEV app reported a successful read-only
+`get_import_context` call with `environment=dev` and contract version 4;
+Vercel recorded a corresponding HTTP 200 MCP POST on the selected deployment.
+No drafts were prepared during that initial check. The owner confirmed the
+sources of the write-only values; Vercel does not allow their saved contents
+to be independently read back.
+
+The previous Ready deployment remains available in the retained `boozer-dev`
+project as the rollback target:
 
 - Deployment: `dpl_GE5a92EkmDrECVngFKZ4BybHtWaw`
 - Deployment URL: `https://boozer-pfebi5xzi-fgolos.vercel.app`
 
 This deployment ID was read directly from Vercel; use it as the rollback
 target rather than a copied or transcribed ID. Do not delete the project or
-deployment. The alias has not been moved to `boozer`, and no rollback switch
-has been performed.
+deployment without separate owner approval.
+
+On 2026-12-21, the owner enabled Vercel Authentication for all deployments
+in `boozer-dev`. The retained deployment redirects unauthenticated requests
+to Vercel sign-in.
+
+Later that day, with owner approval, a fictional DEV import was prepared,
+read and discarded through the existing Boozer DEV ChatGPT app. Its discarded
+status and zero open drafts were verified afterward; no import was committed.
+The first preparation attempt failed because the request included unsupported
+`receipt_document` fields; a retry using the supported `receipt_key` succeeded.
+
+An owner-approved rollback drill moved the stable alias to the retained
+deployment and then restored `dpl_5eXaAJgbccKLp2HgLhRfhUv8BRC4` in `boozer`.
+At each target, the stable hostname bypassed Vercel Authentication, the home
+page redirected to app login, MCP returned an OAuth challenge, and protected
+resource metadata identified the DEV issuer and resource. After restoration,
+the stable-host exception and both deployment-specific Vercel Authentication
+gates were verified. This drill did not repeat authenticated Google or MCP
+operations on the rollback target.
+
+With separate owner approval, a post-cutover read-only Production check
+confirmed that `boozer-app.vercel.app` serves a Ready Production deployment
+in `boozer`, Google sign-in reaches the home page, and the MCP endpoint
+returns an OAuth challenge and Production resource metadata. In a separate
+ChatGPT conversation, the existing Production app reported a successful
+`get_import_context` call with `environment=prod` and contract version 4.
+No Production writes were performed.
+
+Live cross-environment token rejection was not tested: no token, draft or
+data may be transferred between DEV and Production. The owner accepted the
+automated issuer and audience isolation tests in its place; the five focused
+environment and authentication test files passed (16 tests). Issue #34
+remains open pending review. Production testing requires separate owner
+approval.
 
 ## Owner-triggered candidate selection
 
@@ -143,9 +229,8 @@ permission to move the stable alias.
    Record its deployment ID, project, status and deployment URL. If the
    current target differs from the retained rollback target above, use the
    actual verified current target for rollback.
-4. Verify that `boozer-dev-fgolos.vercel.app` is the only Deployment
-   Protection exception for this project. Do not create the exception on a
-   deployment-specific URL. Confirm ordinary Preview URLs remain protected.
+4. Confirm ordinary Preview URLs remain protected and that no hostname other
+   than the stable DEV hostname has a Deployment Protection exception.
 5. Before switching, obtain explicit owner authorization both to select the
    candidate and to restore the previous target if verification fails. Only
    after these checks, assign the selected deployment to the stable hostname:
@@ -155,8 +240,11 @@ permission to move the stable alias.
    ```
 
 6. Inspect the stable alias again and confirm it now resolves to the exact
-   candidate deployment in project `boozer`. Check the stable URL does not
-   show a Vercel login gate, the PWA still requires Google sign-in, and an
+   candidate deployment in project `boozer`. Verify the Deployment Protection
+   exception for `boozer-dev-fgolos.vercel.app` immediately after the move,
+   add it if missing, and verify it is the only exception. Never create an
+   exception on a deployment-specific URL. Check the stable URL does not show
+   a Vercel login gate, the PWA still requires Google sign-in, and an
    unauthenticated MCP request receives the application's OAuth challenge
    rather than a Vercel response or a disabled-service response.
 7. Complete DEV authentication and MCP checks using the existing `Boozer DEV`
@@ -168,8 +256,9 @@ permission to move the stable alias.
    previous rollback target. Give testers only the stable DEV hostname.
 
 If any pre-switch check fails, do not move the alias. If post-switch
-verification fails, restore the previous target immediately and verify the
-restored mapping before reporting the failure.
+verification fails, attempt to restore the previous target immediately and
+verify the restored mapping before reporting the failure. Do not remove the
+alias as a workaround without separate owner authorization.
 
 ## Rollback
 
@@ -182,10 +271,12 @@ vercel inspect boozer-dev-fgolos.vercel.app
 
 Confirm the alias again resolves to deployment
 `dpl_GE5a92EkmDrECVngFKZ4BybHtWaw` in project `boozer-dev`, with Ready status.
-The rollback command is documented but has not been executed; executing it
-would change the live alias and requires the same explicit owner authorization
-as any other alias switch. Keep both projects and all database data intact
-during rollback.
+The 2026-12-21 drill exercised this switch and restored the selected Preview.
+Any future execution changes the live alias and requires the same explicit
+owner authorization as any other alias switch. After switching, verify or
+restore the stable-host exception and check the target's app and MCP
+authentication, as well as ordinary Preview protection. Keep both projects
+and all database data intact during rollback.
 
 Alias reassignment is a hosting operation only. Do not publish a plugin for
 it. Changes to the protocol, skill, OAuth identity or App binding require
