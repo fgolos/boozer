@@ -215,9 +215,14 @@ No Production writes were performed.
 Live cross-environment token rejection was not tested: no token, draft or
 data may be transferred between DEV and Production. The owner accepted the
 automated issuer and audience isolation tests in its place; the five focused
-environment and authentication test files passed (16 tests). Issue #34
-remains open pending review. Production testing requires separate owner
-approval.
+environment and authentication test files passed (16 tests). At that time,
+Issue #34 remained open pending review. Production testing requires separate
+owner approval.
+
+After PR #44 merged and Issue #34 closed, the DEV alias moved to a Preview of
+commit `34d0ae132875652e061275457ab7b472dca37c97`. Following owner-approved
+deletion of `boozer-dev`, checks confirmed DEV and Production hostname routing
+and distinct MCP protected-resource metadata.
 
 ## Owner-triggered candidate selection
 
