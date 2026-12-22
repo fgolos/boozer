@@ -1,0 +1,21 @@
+name: DEV before Production
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  main-is-on-dev:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Production commit must already be on dev
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...dev" --jq .status)
+          echo "dev compared with $GITHUB_SHA: $status"
+          if [ "$status" != identical ] && [ "$status" != ahead ]; then
+            echo "::error::main commit $GITHUB_SHA is not on dev. Deploy to DEV first, then fast-forward main to the tested dev commit."
+            exit 1
+          fi

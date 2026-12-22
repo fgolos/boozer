@@ -10,17 +10,17 @@ All deployed application testing, including visual, functional, browser, mobile,
 
 https://boozer-dev-fgolos.vercel.app/
 
-Before requesting UAT:
+Deployment rules:
 
-1. Use the existing `boozer` Vercel project: `main` serves Production and one explicitly selected trusted feature-branch Preview serves DEV. Do not create a permanent `dev` Git branch.
-2. Keep Preview credentials branch-scoped to the trusted branch. Project-wide Preview scope may contain non-secret configuration but no DEV credentials; Git Fork Protection must remain enabled. Production credentials and data must never be available to a Preview.
-3. Before selecting a Preview, verify its project, branch, exact commit SHA, Ready status, DEV-only Neon/Auth/MCP configuration and protected deployment URL. Missing configuration must fail closed; never fall back to Production or another branch.
-4. Change the stable DEV alias only after an explicit owner request. Verify the current target first, then assign the alias to the selected Preview and verify the resulting deployment. Maintain rollback by retaining a verified Ready Preview deployment in the remaining `boozer` project; do not refer to or assume the deleted `boozer-dev` project.
+1. Use the existing `boozer` Vercel project. Each stable hostname follows its branch tip automatically: `main` serves Production at https://boozer-app.vercel.app/ and the trusted `dev` branch serves DEV at the hostname above. The former `boozer-dev` Vercel project is deleted; never use it.
+2. Keep DEV credentials scoped to Git branch `dev`. Project-wide Preview scope may contain non-secret configuration but no DEV credentials; Git Fork Protection must remain enabled. Production credentials and data must never be available to a Preview.
+3. Every push to `dev` deploys DEV, so push only reviewed commits and never while a DEV OAuth session, draft or synthetic test is in progress. After each push, verify the DEV deployment's branch, exact commit SHA, Ready status, DEV-only Neon/Auth/MCP configuration and protected deployment URL. Missing configuration must fail closed; never fall back to Production or another branch.
+4. DEV before Production: nothing reaches `main` without first being deployed to DEV from `dev`. Promote by fast-forwarding `main` to a tested `dev` commit, so `main` is always an ancestor of `dev`. Never commit directly to `main` or force-push either branch. This includes documentation-only changes, because every `main` push redeploys Production. Production promotion requires explicit owner approval; the `DEV before Production` workflow flags violations after the push.
 5. Keep Vercel Authentication on ordinary Preview URLs. Only the stable DEV hostname may be a Vercel Deployment Protection exception; Boozer Google sign-in and MCP OAuth remain required on that hostname.
-6. Preserve the existing DEV OAuth client, resource, ChatGPT app binding and authentication identity. A server-only alias change does not authorize a plugin release; protocol or skill changes follow the separately reviewed process in `docs/BOOZER_PLUGIN_RELEASE.md`.
+6. Preserve the existing DEV OAuth client, resource, ChatGPT app binding and authentication identity. A server-only DEV deployment does not authorize a plugin release; protocol or skill changes follow the separately reviewed process in `docs/BOOZER_PLUGIN_RELEASE.md`.
 7. Provide only the permanent DEV URL above for acceptance testing. Never substitute a temporary Preview URL for deployed UAT.
 
-Follow [the DEV deployment runbook](docs/VERCEL_DEV_DEPLOYMENT.md) for variable scoping, candidate validation, owner-triggered alias selection and rollback.
+Follow [the DEV deployment runbook](docs/VERCEL_DEV_DEPLOYMENT.md) for variable scoping, DEV deployment, Production promotion and rollback.
 
 If DEV deployment is unavailable, report the blocker rather than switching to another environment.
 

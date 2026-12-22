@@ -2,47 +2,58 @@
 
 ## Architecture and safety
 
-The `boozer` Vercel project is the only project that should serve the active
-application: its `main` branch serves Production, and one owner-selected,
-trusted feature-branch Preview may serve DEV through the stable alias
-`boozer-dev-fgolos.vercel.app`. Do not create a permanent `dev` branch or
-automatically move the alias on pushes. The separate `boozer-dev` project is
-deleted. Retain a verified Ready Preview in `boozer` as the rollback target.
-Inspect the stable alias and rollback deployment before every switch; do not
-use a deployment from the deleted project.
+The `boozer` Vercel project is the only project that serves the application.
+Each stable hostname follows the tip of one Git branch automatically:
 
-On 2026-12-21, the owner selected Preview deployment
-`dpl_7w6Q1C89cj1BxKfVCctMg7nJ9QFb` for DEV. The previous Ready Preview in
-`boozer`, `dpl_F5z2SZFbC2Fc8A4F3UYyTRc3Ygkk`, was retained for rollback.
-These are historical observations, not a substitute for inspecting the
-current alias and deployment status.
+| Hostname | Git branch | Vercel environment |
+| --- | --- | --- |
+| `boozer-app.vercel.app` | `main` | Production |
+| `boozer-dev-fgolos.vercel.app` | `dev` | Preview with DEV credentials |
 
-Later on 2026-12-21, commit `4214b42` was verified Ready on DEV Preview
-`dpl_GQ5FPQAysie9icnSpJN11SfEs4TS` and Production deployment
-`dpl_8JizkcxTVGtVUZMN8h3JYZKF1uZy`. The preceding DEV Preview
-`dpl_7w6Q1C89cj1BxKfVCctMg7nJ9QFb` was retained for rollback.
+`boozer-dev-fgolos.vercel.app` is a project domain assigned to Git branch
+`dev`, so Vercel moves it to each Ready `dev` deployment without an alias
+command. Production follows `main` unless an Instant Rollback is active. The
+former `boozer-dev` project is deleted; never use its deployments.
 
-The stable alias is an alias, not a redirect. Keep the DEV MCP resource,
-OAuth callback, OAuth client and ChatGPT app binding on that hostname so a
-server-only alias change does not require reauthorizing or republishing the
-DEV plugin. Keep the existing DEV Google/Neon Auth identity. App sign-in and
-MCP OAuth remain mandatory even though the stable alias is exempted from
-Vercel Deployment Protection.
+Changes flow one way, from `dev` to `main`. A commit reaches `main` only after
+it has been deployed to DEV from `dev`, so `main` is always an ancestor of
+`dev`. Promote by fast-forwarding `main` to a tested `dev` commit; never commit
+directly to `main` or force-push either branch. Documentation-only commits
+follow the same path because every `main` push redeploys Production.
+Production promotion requires explicit owner approval. The
+`DEV before Production` GitHub workflow fails when a `main` commit is not on
+`dev`; it reports a violation after the push but cannot stop the Production
+deployment.
 
-Keep Vercel Authentication enabled for ordinary Preview deployment URLs.
-Configure exactly one Deployment Protection exception for the stable DEV
-hostname; never exempt a deployment-specific Preview URL or a wildcard.
-Keep Git Fork Protection enabled. A Preview must not receive Production
-credentials or reach Production data. Project-wide Preview scope may hold
-non-secret DEV configuration, but DEV credentials must be scoped to an
-explicitly trusted Git branch. Only approve fork deployments after review;
-never expose DEV credentials to untrusted code.
+DEV is a single test slot. All `dev` deployments use the same DEV database
+and Auth identity, and everything on `dev` is promoted together, so revert an
+unwanted change on `dev` before promoting. Do not push to `dev` while a DEV
+OAuth session, draft or synthetic test is in progress. Never transfer draft
+IDs, approvals or data between DEV and Production. Use only synthetic DEV
+data and clean it up through the approved DEV application workflow.
+
+The stable DEV hostname is not a redirect. Keep the DEV MCP resource, OAuth
+callback, OAuth client and ChatGPT app binding on it so a server-only DEV
+deployment does not require reauthorizing or republishing the DEV plugin.
+Keep the existing DEV Google/Neon Auth identity. App sign-in and MCP OAuth
+remain mandatory even though the stable hostname is exempt from Vercel
+Deployment Protection.
+
+Keep Vercel Authentication enabled for ordinary Preview URLs, including
+deployment-specific URLs and `boozer-git-dev-fgolos.vercel.app`. Configure
+exactly one Deployment Protection exception, for the stable DEV hostname;
+never exempt a deployment-specific Preview URL or a wildcard. Keep Git Fork
+Protection enabled. A Preview must not receive Production credentials or
+reach Production data. Project-wide Preview scope may hold non-secret DEV
+configuration, but DEV credentials must be scoped to the trusted `dev`
+branch, so only reviewed code may be pushed to it. Only approve fork
+deployments after review; never expose DEV credentials to untrusted code.
 
 Use the following DEV variables. Store `NEON_AUTH_COOKIE_SECRET`,
 `NEON_MCP_DATABASE_URL`, `BOOZER_MCP_CLIENT_ID`, `BOOZER_MCP_OWNER_ID`, and
-`BOOZER_MCP_REDIRECT_URI` as branch-scoped Secrets. The remaining five
-non-secret environment selectors and endpoints can be project-wide Preview
-Config. Use the existing DEV values, not Production credentials.
+`BOOZER_MCP_REDIRECT_URI` as Secrets scoped to Git branch `dev`. The remaining
+five non-secret environment selectors and endpoints can be project-wide
+Preview Config. Use the existing DEV values, not Production credentials.
 Preserve the current DEV OAuth/client identity and callback when configuring
 these values:
 
@@ -73,16 +84,178 @@ is unaffected. Vercel and Node environments must be consistent. Keep Vercel
 system environment variables enabled so `VERCEL_ENV` and
 `NEXT_PUBLIC_VERCEL_ENV` are available and agree for deployed builds.
 These checks do not verify saved credentials, the OAuth client binding or the
-database contents; verify those separately when selecting a candidate.
+database contents; verify those separately after each DEV deployment.
 
-All selected Preview deployments use the same DEV database and Auth identity.
-Treat the stable alias as a single active test slot: do not run concurrent DEV
-acceptance workflows through it or change its target while an OAuth session,
-draft or synthetic test is in progress. Never transfer draft IDs, approvals,
-or data between DEV and Production. Use only synthetic DEV data and clean it
-up through the approved DEV application workflow.
+To move the Secrets to another branch without re-entering their values,
+push the branch first, then change only each variable's branch scope:
 
-## Historical status for Issue #34
+```powershell
+vercel api "/v10/projects/boozer/env?decrypt=false" --scope fgolos
+vercel api /v9/projects/boozer/env/<variable-id> -X PATCH -f gitBranch=<branch> --scope fgolos
+```
+
+Existing deployments keep the values they were built with, so create a new
+deployment of that branch afterwards (see the explicit deployment below).
+
+## Deploying to DEV
+
+1. Develop on a feature branch created from `dev` and test locally first
+   (`npm run dev`, or `npm run dev:phone` on an iPhone). Feature-branch
+   Previews lack DEV credentials and fail closed; do not use them for UAT.
+2. After review, merge the change into `dev` (fast-forward when possible) and
+   push `dev`.
+3. Vercel builds the push and assigns the stable hostname once the build is
+   Ready. Verify without printing secret values:
+   - the new deployment is in project `boozer`, targets Preview, is built
+     from branch `dev` at the pushed commit SHA and is Ready:
+
+     ```powershell
+     vercel ls boozer --scope fgolos --meta githubCommitSha=<full-sha>
+     ```
+
+   - the stable hostname serves it (`deploymentId` must match):
+
+     ```powershell
+     vercel api /v4/aliases/boozer-dev-fgolos.vercel.app --scope fgolos
+     ```
+
+   - deployment-specific URLs and `boozer-git-dev-fgolos.vercel.app` redirect
+     to Vercel Authentication. On the stable hostname, `/` redirects to app
+     login, an unauthenticated `POST /api/mcp` receives the application's
+     OAuth challenge and `/.well-known/oauth-protected-resource/api/mcp`
+     names the DEV resource and issuer;
+   - after MCP, Auth or configuration changes, a read-only
+     `get_import_context` through the existing Boozer DEV app reports
+     `environment=dev`.
+4. Give testers only the stable DEV hostname.
+
+Vercel may skip a push that only creates a branch at an existing commit, as
+it did when `dev` was created. To deploy an existing commit, for example
+after changing DEV variables, create the deployment from Git explicitly
+(repository ID `1211685003`):
+
+```powershell
+$f = Join-Path $env:TEMP 'boozer-dev-deploy.json'
+[IO.File]::WriteAllText($f, '{"name":"boozer","project":"boozer","gitSource":{"type":"github","repoId":"1211685003","ref":"dev","sha":"<full-sha>"}}')
+vercel api /v13/deployments -X POST --input $f --scope fgolos
+Remove-Item $f
+```
+
+If verification fails, report it, then fix forward or revert on `dev`, or
+use the rollback below. Never fall back to Production or another branch.
+
+## Promoting to Production
+
+1. Confirm DEV acceptance of the exact `dev` commit on the stable DEV
+   hostname, and obtain explicit owner approval for Production.
+2. Fast-forward `main` to that commit without force:
+
+   ```powershell
+   git fetch origin
+   git merge-base --is-ancestor origin/main <tested-sha>
+   git push origin <tested-sha>:main
+   ```
+
+   The ancestry check must succeed. If the push is rejected, `main` has
+   diverged; stop and investigate rather than force-pushing.
+3. Verify that the Production deployment for that SHA is Ready and serves
+   `boozer-app.vercel.app`, and that the regression and
+   `DEV before Production` workflows pass. Run only owner-approved
+   Production checks.
+
+## Rollback
+
+DEV: prefer pushing a revert to `dev`, which redeploys DEV automatically. For
+an immediate temporary rollback, with explicit owner approval, point the
+stable hostname at a known-good Ready Preview in `boozer`:
+
+```powershell
+vercel alias set <known-good-preview-deployment-url> boozer-dev-fgolos.vercel.app --scope fgolos
+vercel api /v4/aliases/boozer-dev-fgolos.vercel.app --scope fgolos
+```
+
+Deployments keep the environment values they were built with, so older
+DEV-configured Previews remain usable rollback targets. The next Ready `dev`
+deployment takes the hostname back, so follow up with a revert on `dev`.
+This manual reassignment has not been drilled since the hostname became a
+branch domain; verify it as for a new deployment.
+
+Production: with explicit owner approval, use Vercel Instant Rollback (the
+dashboard, or `vercel rollback <deployment-url> --scope fgolos`). The Hobby
+plan can only roll back to the immediately previous Production deployment.
+While a rollback is active, new `main` deployments do not go live. Fix
+forward through `dev` and `main`, then promote the fixed deployment with
+`vercel promote <deployment-url> --scope fgolos` to restore automatic
+Production assignment. Preserve all database data during rollback.
+
+Hosting changes are not plugin releases. Do not publish a plugin for a DEV
+deployment, promotion or rollback. Changes to the protocol, skill, OAuth
+identity or App binding require their own review and the approval gates in
+[plugin release channels](BOOZER_PLUGIN_RELEASE.md). Database migrations and
+plugin publication are outside this runbook's authorization.
+
+## History
+
+These dated records describe how the setup evolved. They are observations,
+not a substitute for inspecting the current deployments.
+
+### Branch-following DEV (2026-12-22)
+
+After the alias switch recorded below, and with owner approval, DEV moved on
+2026-12-22 from manually selected Previews to the branch-following model
+above. Branch `dev` was created at
+`716c19fd62f57ff94e820cf532f80b1dd1ac2025`, the commit Production and DEV
+already served. The five DEV Secrets were moved from
+`feature/34-consolidate-vercel-dev-preview` to `dev` by changing only their
+`gitBranch`, without re-entering values. Vercel skipped the branch-creation
+push, so Preview `dpl_J1sxs6ioxHR4EescavmyNKuXvwBR` was created from Git
+explicitly. Adding `boozer-dev-fgolos.vercel.app` as a project domain for
+Git branch `dev` replaced the manual alias and assigned the hostname to that
+deployment immediately. The stable hostname still bypassed Vercel
+Authentication, `/` redirected to app login, MCP returned its OAuth challenge
+with unchanged DEV resource metadata, and the deployment-specific and branch
+URLs still required Vercel Authentication. A Boozer DEV ChatGPT read-only
+`get_import_context` reported protocol 0.4.9, environment `dev` and contract
+4, and Vercel recorded its MCP POST on the new deployment with HTTP 200, which
+confirmed the moved credentials. A second Git deployment of `dev`,
+`dpl_5jerZr5DGGATFJ8oh85xzf4PFSGp`, took over the hostname automatically.
+`feature/34-consolidate-vercel-dev-preview` was then deleted from GitHub; its
+Previews `dpl_J4pCYPaUSGFqr3KKLGGQAFr7BR4Y` and
+`dpl_GQ5FPQAysie9icnSpJN11SfEs4TS` keep their original environment values.
+The `DEV before Production` workflow was added and the regression workflow
+now also runs on `dev`.
+
+### Owner-selected Previews (2026-12-21 to 2026-12-22)
+
+Before the branch-following model, one owner-selected, trusted feature-branch
+Preview served DEV through a manually assigned alias, which moved only on
+explicit owner request.
+
+On 2026-12-21, the owner selected Preview deployment
+`dpl_7w6Q1C89cj1BxKfVCctMg7nJ9QFb` for DEV. The previous Ready Preview in
+`boozer`, `dpl_F5z2SZFbC2Fc8A4F3UYyTRc3Ygkk`, was retained for rollback.
+These are historical observations, not a substitute for inspecting the
+current alias and deployment status.
+
+Later on 2026-12-21, commit `4214b42` was verified Ready on DEV Preview
+`dpl_GQ5FPQAysie9icnSpJN11SfEs4TS` and Production deployment
+`dpl_8JizkcxTVGtVUZMN8h3JYZKF1uZy`. The preceding DEV Preview
+`dpl_7w6Q1C89cj1BxKfVCctMg7nJ9QFb` was retained for rollback.
+
+On 2026-12-22, the Wishlist shopping release (`c02306d`) reached Production
+while DEV still served `4214b42`, because the alias did not follow `main`.
+With owner approval, `feature/34-consolidate-vercel-dev-preview` was
+fast-forwarded to `716c19fd62f57ff94e820cf532f80b1dd1ac2025` and its Ready
+Preview `dpl_J4pCYPaUSGFqr3KKLGGQAFr7BR4Y` was selected for DEV;
+`dpl_GQ5FPQAysie9icnSpJN11SfEs4TS` was retained for rollback. After the
+switch the stable host still bypassed Vercel Authentication, `/` redirected
+to app login, MCP returned its OAuth challenge with unchanged DEV resource
+metadata, and both deployment-specific URLs still required Vercel
+Authentication. A fresh Boozer DEV ChatGPT check reported protocol 0.4.9,
+environment `dev` and contract 4, with HTTP 200 MCP requests recorded on the
+new deployment.
+
+### Issue #34 migration
 
 The following dated records describe the migration as it happened. The former
 `boozer-dev` project and its deployments were subsequently deleted; references
@@ -223,81 +396,3 @@ After PR #44 merged and Issue #34 closed, the DEV alias moved to a Preview of
 commit `34d0ae132875652e061275457ab7b472dca37c97`. Following owner-approved
 deletion of `boozer-dev`, checks confirmed DEV and Production hostname routing
 and distinct MCP protected-resource metadata.
-
-## Owner-triggered candidate selection
-
-Only select a Preview when the owner explicitly asks to test a specific
-branch. A push, successful build, PR event or routine deployment is not
-permission to move the stable alias.
-
-1. Confirm the trusted branch has the reviewed change and that no DEV test is
-   in progress. Verify the ten DEV variables resolve correctly for that branch,
-   DEV credentials are branch-scoped, and no Production credentials are
-   available in Preview. Keep Vercel Authentication and Git Fork Protection
-   enabled.
-   Vercel CLI requires the Git branch to exist in the connected repository
-   before it will accept `--git-branch`; review and push the branch before
-   configuring its Preview variables. Do not push an unreviewed change just
-   to make a branch-scoped variable command succeed.
-2. Inspect the candidate deployment and confirm project `boozer`, target
-   `preview`, the requested branch and exact commit SHA, and `Ready` status.
-   Verify the deployment-specific URL remains protected by Vercel
-   Authentication. Confirm the candidate's DEV-only environment binding
-   without printing or recording any secret values.
-3. Record the current alias target before changing it:
-
-   ```powershell
-   vercel inspect boozer-dev-fgolos.vercel.app
-   ```
-
-   Record its deployment ID, project, status and deployment URL. Retain this
-   verified Ready Preview in `boozer` as the rollback target.
-4. Confirm ordinary Preview URLs remain protected and that no hostname other
-   than the stable DEV hostname has a Deployment Protection exception.
-5. Before switching, obtain explicit owner authorization to select the
-   candidate. Only after these checks, assign it to the stable hostname:
-
-   ```powershell
-   vercel alias set <candidate-deployment-url> boozer-dev-fgolos.vercel.app --scope fgolos
-   ```
-
-6. Inspect the stable alias again and confirm it now resolves to the exact
-   candidate deployment in project `boozer`. Verify the Deployment Protection
-   exception for `boozer-dev-fgolos.vercel.app` immediately after the move,
-   add it if missing, and verify it is the only exception. Never create an
-   exception on a deployment-specific URL. Check the stable URL does not show
-   a Vercel login gate, the PWA still requires Google sign-in, and an
-   unauthenticated MCP request receives the application's OAuth challenge
-   rather than a Vercel response or a disabled-service response.
-7. Complete DEV authentication and MCP checks using the existing `Boozer DEV`
-   app. Verify DEV identity/routing with read-only checks first. Synthetic
-   writes require their normal explicit approval and cleanup. Do not test
-   writes against Production.
-8. Report the branch, commit SHA, project, deployment ID/URL, Ready status,
-   DEV configuration checks, protection behavior, active alias target and
-   previous rollback target. Give testers only the stable DEV hostname.
-
-If any pre-switch check fails, do not move the alias. If post-switch
-verification fails, report it and obtain explicit owner authorization before
-restoring the previous target. Do not remove the alias as a workaround.
-
-## Rollback
-
-To restore a verified Ready Preview in the `boozer` project after explicit
-owner approval:
-
-```powershell
-vercel alias set <known-good-preview-deployment-url> boozer-dev-fgolos.vercel.app --scope fgolos
-vercel inspect boozer-dev-fgolos.vercel.app --scope fgolos
-```
-
-Confirm the alias resolves to the selected deployment in `boozer` with Ready
-status. Verify the stable-host exception, app and MCP authentication, and
-ordinary Preview protection. Preserve all database data during rollback.
-
-Alias reassignment is a hosting operation only. Do not publish a plugin for
-it. Changes to the protocol, skill, OAuth identity or App binding require
-their own review and the approval gates in
-[plugin release channels](BOOZER_PLUGIN_RELEASE.md). Production settings,
-deployments, database migrations and plugin publication are outside this
-runbook's authorization.

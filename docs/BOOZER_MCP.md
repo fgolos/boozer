@@ -1,11 +1,11 @@
 # Boozer MCP — Neon/Vercel deployment and migration history
 
 > **Hosting transition (#34, 2026-12-21):** Production remains on Vercel
-> project `boozer`. The stable DEV hostname now points to the owner-selected
-> trusted Preview in that project. The former `boozer-dev` project was deleted
-> after explicit approval. Google sign-in, a synthetic DEV draft-and-discard
-> workflow, and read-only MCP checks passed. Rollback is now performed between
-> verified Ready Preview deployments in `boozer`; see the
+> project `boozer`, following `main`. Since 2026-12-22 the stable DEV hostname
+> follows the `dev` branch in that project, and changes reach `main` only after
+> DEV. The former `boozer-dev` project was deleted after explicit approval.
+> Google sign-in, a synthetic DEV draft-and-discard workflow, and read-only MCP
+> checks passed. Deployment, promotion and rollback are described in the
 > [DEV deployment runbook](VERCEL_DEV_DEPLOYMENT.md).
 
 > **Plugin release (2026-12-22):** Both channels now use plugin `1.1.5` and

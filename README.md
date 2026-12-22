@@ -133,5 +133,5 @@ Week 1 testing is focused on fast unit tests for pure business logic.
 See [docs/SPEC.md](docs/SPEC.md) for the full product + technical specification.
 See [docs/NEON_BACKUP_RUNBOOK.md](docs/NEON_BACKUP_RUNBOOK.md) for current
 Neon backup and recovery status. See
-[docs/VERCEL_DEV_DEPLOYMENT.md](docs/VERCEL_DEV_DEPLOYMENT.md) for the DEV
-Preview alias selection and same-project rollback procedure.
+[docs/VERCEL_DEV_DEPLOYMENT.md](docs/VERCEL_DEV_DEPLOYMENT.md) for the
+`dev` → DEV and `main` → Production deployment flow, promotion and rollback.
