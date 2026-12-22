@@ -108,6 +108,47 @@ vercel api /v9/projects/boozer/env/<variable-id> -X PATCH -f gitBranch=<branch> 
 Existing deployments keep the values they were built with, so create a new
 deployment of that branch afterwards (see the explicit deployment below).
 
+## Function region
+
+All Boozer server functions run in Frankfurt (`fra1`), set by `"regions"` in
+the version-controlled [`vercel.json`](../vercel.json) (Issue #50). This covers
+server rendering, server actions and every route handler, including
+`/api/mcp`, `/api/data-revision` and `/api/scout/search`. There are no
+per-route region overrides; Next.js `preferredRegion` is deprecated in this
+version. The one exception is the request proxy (`proxy.ts`, Next.js
+middleware): Vercel deploys Routing Middleware to multiple regions
+regardless of this setting (fewer on the Hobby plan). The DEV and Production Neon databases and Neon
+Auth are in AWS `eu-central-1` (Frankfurt), so database round trips stay
+in-region. The Lithuanian retailers and the Scout proxy are also
+geographically closer than from Washington; the measured effect is recorded
+in Issue #50.
+
+The project's dashboard default (Settings > Functions > Function Regions)
+remains `iad1`; the `vercel.json` value applies to each deployment built from
+a commit that contains it. Before Issue #50, every deployment ran in `iad1`.
+The Hobby plan allows a single function region.
+
+Verify placement for a deployment (expect `fra1`):
+
+```powershell
+vercel api /v13/deployments/<deployment-id-or-url> --scope fgolos
+```
+
+Read only its `regions` field. At runtime, a dynamic response header
+`x-vercel-id: <edge>::<function-region>::<request-id>` shows the Vercel edge
+that received the request first and the function region second, for example
+`fra1::fra1::…`. The edge location depends on the client and is not the
+execution region. Use an authenticated dynamic route such as
+`/api/data-revision` or `/api/scout/search`, or the unauthenticated MCP
+challenge from `POST /api/mcp`; static assets are served from the edge and
+show no function region.
+
+To revert to Washington, revert the `vercel.json` change (or set
+`"regions": ["iad1"]`) on a feature branch, merge it into `dev` through the
+normal workflow and verify the new DEV deployment reports `iad1`. Do not
+change the dashboard default to work around a deployment. Production moves
+only when that commit is promoted.
+
 ## Deploying to DEV
 
 1. Develop on a feature branch created from `dev` and test locally first
@@ -129,6 +170,9 @@ deployment of that branch afterwards (see the explicit deployment below).
      ```powershell
      vercel api /v4/aliases/boozer-dev-fgolos.vercel.app --scope fgolos
      ```
+
+   - its functions run in the configured region (see
+     [function region](#function-region));
 
    - deployment-specific URLs and `boozer-git-dev-fgolos.vercel.app` redirect
      to Vercel Authentication. On the stable hostname, `/` redirects to app
@@ -170,9 +214,11 @@ use the rollback below. Never fall back to Production or another branch.
    The ancestry check must succeed. If the push is rejected, `main` has
    diverged; stop and investigate rather than force-pushing.
 3. Verify that the Production deployment for that SHA is Ready and serves
-   `boozer-app.vercel.app`, and that the regression and
+   `boozer-app.vercel.app`, runs in the configured
+   [function region](#function-region), and that the regression and
    `DEV before Production` workflows pass. Run only owner-approved
-   Production checks.
+   Production checks. The first promotion that includes `vercel.json`
+   moves Production from `iad1` to `fra1`.
 
 ## Rollback
 
@@ -209,6 +255,17 @@ plugin publication are outside this runbook's authorization.
 
 These dated records describe how the setup evolved. They are observations,
 not a substitute for inspecting the current deployments.
+
+### Frankfurt function region (2026-12-22)
+
+Issue #50 added `vercel.json` with `"regions": ["fra1"]` to move all Boozer
+functions next to the Neon database, as a measured experiment. Until then,
+every deployment ran in the dashboard default `iad1`. The last Washington DEV
+baseline is commit `85742d75c54a2d4b1fa8d5e66ed73e82bd143208`, deployment
+`dpl_8GqPrvWqn478cKDNXBcDg2bQw5Cq`. The project's dashboard default was left
+at `iad1`. Production stays in `iad1` until a commit containing `vercel.json`
+is promoted. Whether to keep Frankfurt is decided after DEV acceptance and
+the Washington/Frankfurt comparison recorded in Issue #50.
 
 ### Branch-following DEV (2026-12-22)
 
