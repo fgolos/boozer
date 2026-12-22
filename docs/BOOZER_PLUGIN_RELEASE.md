@@ -1,5 +1,11 @@
 # Boozer plugin release channels
 
+**Unreleased source: protocol 0.4.9.** New or explicitly revised wishlist
+notes use a first-line shopping summary and optional details. No backend
+contract, App binding or existing record changes. Validate [case A24](AI_REGRESSION_SUITE.md#case-catalog)
+on the DEV candidate before promotion. This source update does not update
+either installed plugin.
+
 > **Latest known status (2026-12-18):** Production backend import preview v5
 > and MCP 0.2.7 are deployed. Production plugin `1.1.2` is installed, its
 > tools are refreshed, and the owner reports independent read-only acceptance

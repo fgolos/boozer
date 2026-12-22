@@ -206,7 +206,7 @@ Behavior:
 - Selecting an existing item sets `item_id` and may prefill default volume.
 - If no existing item is selected, submit auto-creates item using entered name.
 - New item auto-creation uses `new_item_name` (+ default volume, optional category in action contract).
-- Wishlist-origin flow can show post-save remove prompt.
+- Wishlist-origin purchases offer a checked-by-default `Remove from wishlist` option before saving.
 
 ### 7.2 Edit purchase (`/purchases/[id]/edit`)
 
@@ -297,14 +297,12 @@ Geolocation:
 
 ## 11. Wishlist
 
-- Wishlist is surfaced on dashboard via `WishlistPanel`.
-- Entry tap deep-links into purchase creation using `name` + `from_wishlist` query params.
-- Dashboard rows support inline edit mode for wishlist text/notes.
-- Notes show URL hostnames without a leading `www.` in view mode, linking to the full addresses. A one-line preview normalizes whitespace and reserves room for part of the first hostname when necessary, with an expand/collapse control fixed at the top right. Expanded notes retain their formatting and hidden links. Add/edit notes fields retain full URLs, start at one line and grow for multiline text, with Add beside the field.
+- The dashboard `WishlistPanel` starts open. Its heading and count toggle the whole list without discarding drafts or expanded rows. `+ Add` opens a name field above the list; `+ Add notes` reveals the optional multiline field.
 - The dashboard shows all wishlist entries in case-insensitive A-Z title order, using Unicode English collation and ID ascending as a tie-breaker. The server supplies the same order after additions and renames, independent of browser collation.
-- Dashboard rows expose secondary text actions: `Edit · Delete`.
-- Deleting a wishlist row from the dashboard requires confirmation.
-- Purchase creation supports `from_wishlist` parameter and post-save removal prompt.
+- Each row shows the name and an optional one-line preview of the first note line, emphasizing a leading euro price. A retailer link on that line opens independently. Displayed links use the hostname without leading `www.` and preserve the full destination.
+- Tap a row, even one without notes, to expand or collapse it independently. Expansion shows the full note in its original order with line breaks and all links, then `Record purchase`, `Edit` and `Delete`. Deletion requires confirmation. Inline editing preserves plain text and full URLs. Add/edit note fields grow from one to twelve lines; Ctrl/Cmd+Enter submits and Escape cancels.
+- `Record purchase` opens the existing purchase form with `name`, `from_wishlist` and `returnTo`. The optional removal happens only after saving the purchase.
+- ChatGPT's [wishlist note convention](../plugins/boozer-protocol/skills/boozer-protocol/SKILL.md#wishlist-notes-formatting) puts a comparable single-unit offer first, conditions and alternatives below, and the verification date last when known. It is not a schema: handwritten notes still work and existing data is not rewritten.
 - Wishlist CRUD actions live in `lib/actions/wishlist.ts`.
 
 ## 12. Server Actions
@@ -387,7 +385,6 @@ components/
   SectionHeader.tsx
   StoreSelector.tsx
   WishlistPanel.tsx
-  WishlistRemovePrompt.tsx
   ...
 
 lib/
@@ -436,8 +433,9 @@ Navigation and routing:
 - [ ] FAB route behavior matches current page context and defers nearby-store prefill to the purchase form.
 
 Wishlist:
-- [ ] Wishlist rows support inline edit and confirmed delete on the dashboard.
-- [ ] Wishlist deep links open purchase creation, not dashboard search.
+- [ ] Toggle the Wishlist and multiple rows independently, including one with no notes. Add a name with and without notes; inline edit and confirmed deletion still work.
+- [ ] Only the first note line is previewed. Store links open without toggling the row; expanded notes preserve line breaks and complete destinations.
+- [ ] `Record purchase` opens prefilled purchase creation, not dashboard search.
 
 Deletion safeguards:
 - [ ] Store/item deletion blocked with clear count-based messaging when referenced.

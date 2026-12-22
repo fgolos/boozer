@@ -3,7 +3,7 @@ name: boozer-protocol
 description: Use for requested Boozer purchase imports from receipts, bottle photos, documents, orders, URLs or text, and for Boozer catalog, price history and wishlist reads. Use also for requested analytics across the full purchase history, enrichment and explicitly requested management of Boozer items, stores, purchases and wishlist. Generic wine or cocktail discussion alone is not permission to import.
 ---
 
-# Boozer Protocol (Production, v0.4.8)
+# Boozer Protocol (Production, v0.4.9)
 
 Use exclusively the already-connected **Boozer (Production)** app (display name: `Boozer`) for all conversational Boozer operations. It is the dedicated Neon Production MCP endpoint `https://boozer-app.vercel.app/api/mcp`. Use the exposed tools of that connected app; do not make manual HTTP requests, execute SQL, use administrative database connections as a fallback, or use credentials. Never use Boozer DEV, another project, raw domain-table mutations, or DDL in this workflow. If the user requests DEV or a release/maintenance operation, stop this production workflow and use a separately authorized development/maintenance workflow; never reinterpret DEV as PROD. If Production MCP is unavailable, stop and explain that the user needs to connect or select it; do not silently switch transports. Every response must have outer `environment: "prod"`; reject errors, mismatched environments, and obsolete contracts. Check `result.contract_version` equals 4 on live context or analytics, import preview contract_version 5 and management preview contract_version 4 before writes. Do not treat successful OAuth connection or this protocol release as authorization for a domain mutation. The server independently gates access; explicit human approval of the current draft remains mandatory.
 
@@ -80,12 +80,14 @@ Use `query_purchases({filters, group_by, order, limit, offset, snapshot})` throu
 
 ## Wishlist notes formatting
 
-When composing notes for add_wish or explicitly requested update_wish operations:
-- Write concise, readable notes in the user's language. Avoid redundant merchant names and generic marketing copy.
-- Use full, verified, direct HTTP(S) product URLs as plain text. When a URL clearly identifies the merchant or marketplace, use the URL in place of its name (not both). For example, use "21,99 € at https://example.com/product" instead of "21,99 € at Example: https://example.com/product". Preserve context that cannot be inferred from the hostname, such as a supermarket selling via a separate delivery platform, a particular branch, or relevant conditions.
-- Put each alternative on its own line when helpful. Separate URLs from following punctuation or prose with whitespace or a line break so the web UI can linkify the exact address. Do not use Markdown links, URL shorteners, escaped URL syntax, or remove parts of verified URLs. If no verified direct URL is available, keep the merchant name and state relevant uncertainty.
-- Preserve useful product identifiers, volume, ABV, price, alternatives, relevant availability or conditions, and the date the price was actually verified, when known. Never invent any of these facts. Avoid repeating the wishlist title in notes when it adds no information.
-- These formatting rules apply only to new or explicitly revised notes. Do not rewrite existing records without a request. All management draft, preview, approval, environment binding and commit safeguards remain unchanged.
+For add_wish and explicitly requested revisions to update_wish notes, use concise plain text in the user's language. These are shopping reminders, not purchase records.
+
+- A simple reminder needs no research or invented offer. Keep the user's own comments and preferences; omit notes if there is nothing to add. Never reformat existing notes for a title-only change or rewrite other wishes.
+- The phone shows only the first line until expanded. Make it a short, useful summary: `48,99 € · 0,7 л · 43% · https://shop.example/product`. For a generic wish, identify the recommended product right after the price, e.g. `21,99 € · Four Roses · 0,7 л · https://shop.example/bourbon`. Do not repeat a specific title. Omit unknown fields and unnecessary separators. Never invent facts, prices, dates or URLs.
+- Lead with a realistically obtainable single-unit price for the intended variant and size. Do not promote a bulk, loyalty, expired or otherwise conditional price as the ordinary price. If only a conditional offer is known, qualify it on the first line or leave the price out. Delivery thresholds are not prices.
+- Use a single verified, full, direct HTTP(S) product URL per offer as plain text, last on its line, without trailing punctuation, Markdown, shortening or escaping. Let the hostname stand for the merchant unless extra context matters (e.g. branch or supermarket selling through a marketplace). Without a verified link, use the merchant name if known and state relevant uncertainty.
+- Do not repeat the first offer. Put its availability, delivery, pickup and discount conditions directly below it. Start each alternative on a new line, cheapest first among comparable offers; distinguish different products or sizes. Keep conditions with their offer. End with the actual price verification date when known, distinguishing dates or unverified listings where necessary. Use real line breaks, not literal backslash sequences.
+- Use the same management draft, preview, explicit approval, environment and commit safeguards below. Show the complete proposed note for review, not just the phone summary.
 
 ## Management (contract version 4, explicit requests only)
 

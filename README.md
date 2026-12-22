@@ -15,7 +15,7 @@ the old Supabase plugins.
 - 🔍 **Fast price comparison** — search past purchases across all stores
 - 📍 **Store-aware browsing** — auto-detect current store by geolocation
 - ⚡ **Quick capture** — add purchases with typeahead on store/product names
-- 🛒 **Wishlist** — remember what to look for, tap to search, prompt to remove after purchase
+- 🛒 **Wishlist** — scan first-line shopping notes, tap a store link or expand an item to compare offers, edit it or record a purchase
 - 🍾 **Item normalization** — link purchase variants to canonical items
 - 📊 **Historical data** — import purchase history through the reviewed ChatGPT workflow
 
