@@ -116,6 +116,10 @@ Week 1 testing is focused on fast unit tests for pure business logic.
 - `npm test` — run all unit tests once
 - `npm run test:watch` — run tests in watch mode while coding
 - `npm run test:coverage` — run tests with coverage report
+- `npm run scout:smoke` — manual live Scout source health check against the
+  36 approved controls; `npm run scout:smoke -- --source <id>` checks one
+  source. It contacts real retailers, so it is not part of `npm test` or CI;
+  see [docs/SCOUT.md](docs/SCOUT.md#source-health-checks)
 
 ### TDD Workflow (Red-Green-Refactor)
 
@@ -131,6 +135,8 @@ Week 1 testing is focused on fast unit tests for pure business logic.
 ## Documentation
 
 See [docs/SPEC.md](docs/SPEC.md) for the full product + technical specification.
+See [docs/SCOUT.md](docs/SCOUT.md) for the Scout retailer search engine, its
+owner-only streaming API, configuration and source health checks.
 See [docs/NEON_BACKUP_RUNBOOK.md](docs/NEON_BACKUP_RUNBOOK.md) for current
 Neon backup and recovery status. See
 [docs/VERCEL_DEV_DEPLOYMENT.md](docs/VERCEL_DEV_DEPLOYMENT.md) for the

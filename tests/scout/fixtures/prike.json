@@ -1,0 +1,48 @@
+[
+  {
+    "name": "Maori Bay Sauvignon Blanc Limited Editon New Zealand wine",
+    "permalink": "https://prikeshop.lt/product/maori-bay-sauvignon-blanc-limited-editon-wine/",
+    "prices": { "price": "999", "regular_price": "999", "currency_minor_unit": 2 },
+    "is_in_stock": true,
+    "images": [{ "src": "https://prikeshop.lt/app/uploads/imported-images/maori-bay-sauvignon-blanc.jpg" }],
+    "attributes": [
+      { "name": "Alcohol %", "taxonomy": "pa_alcohol", "terms": [{ "name": "12.5" }] },
+      { "name": "Size", "taxonomy": "pa_size", "terms": [{ "name": "750" }] },
+      { "name": "Primary measurement", "taxonomy": "pa_measurement", "terms": [{ "name": "LT" }] },
+      { "name": "Grape variety", "taxonomy": "pa_grape", "terms": [{ "name": "Sauvignon Blanc" }] }
+    ]
+  },
+  {
+    "name": "B&amp;G White 0% alcohol free wine",
+    "permalink": "https://prikeshop.lt/product/bg-white-0-alcohol-free-wine/",
+    "prices": { "price": "699", "regular_price": "899", "currency_minor_unit": 2 },
+    "is_in_stock": true,
+    "images": [],
+    "attributes": [
+      { "name": "Size", "taxonomy": "pa_size", "terms": [{ "name": "750" }] },
+      { "name": "Primary measurement", "taxonomy": "pa_measurement", "terms": [{ "name": "LT" }] }
+    ]
+  },
+  {
+    "name": "FRENCH BLOOM Rose non-alco Organic sparkling wine 0.375L",
+    "permalink": "https://prikeshop.lt/product/french-bloom-rose-sparkling-wine-0-375l/",
+    "prices": { "price": "1699", "regular_price": "1699", "currency_minor_unit": 2 },
+    "is_in_stock": false,
+    "images": [],
+    "attributes": [
+      { "name": "Size", "taxonomy": "pa_size", "terms": [{ "name": "375" }] },
+      { "name": "Primary measurement", "taxonomy": "pa_measurement", "terms": [{ "name": "LT" }] }
+    ]
+  },
+  {
+    "name": "SPIEGELAU Definition wine carafe with stopper",
+    "permalink": "https://prikeshop.lt/product/spiegelau-definition-wine-carafe/",
+    "prices": { "price": "8900", "regular_price": "8900", "currency_minor_unit": 2 },
+    "is_in_stock": true,
+    "images": [],
+    "attributes": [
+      { "name": "Size", "taxonomy": "pa_size", "terms": [{ "name": "1" }] },
+      { "name": "Primary measurement", "taxonomy": "pa_measurement", "terms": [{ "name": "PCS" }] }
+    ]
+  }
+]

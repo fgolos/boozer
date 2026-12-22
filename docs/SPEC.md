@@ -42,6 +42,10 @@ Auth/session:
 - Google sign-in using Neon Auth.
 - User data isolation via per-table `user_id = auth.uid()` RLS policies.
 
+Scout retailer search:
+- Server-only engine in `lib/scout/`, independent of the purchase, item, store and Wishlist models.
+- Owner-only streaming API `GET /api/scout/search`; no UI yet. See `SCOUT.md`.
+
 ## 4. Data Model
 
 Schema source: `neon/schema.sql` and `neon/migrations/`.
@@ -393,6 +397,7 @@ lib/
   context/GeoContext.tsx
   geo.ts
   neon/
+  scout/          retailer search engine (see SCOUT.md)
   types.ts
 
 neon/

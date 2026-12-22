@@ -1,0 +1,26 @@
+[
+  {
+    "name": "TENUTA DI NOZZOLE Chianti Classico DOCG 0,75l",
+    "permalink": "https://winemaker.lt/tenuta-di-nozzole-chianti-classico-docg-075l/",
+    "prices": { "price": "2495", "regular_price": "2495", "currency_minor_unit": 2 },
+    "is_in_stock": true,
+    "images": [{ "src": "https://winemaker.lt/wp-content/uploads/2025/01/TENUTA-DI-NOZZOLE-Chianti-Classico.jpg" }],
+    "attributes": [
+      { "name": "Spalva", "taxonomy": "pa_spalva", "terms": [{ "name": "Raudonas" }] },
+      { "name": "Regionas", "taxonomy": "pa_regionas", "terms": [{ "name": "Toscana" }] },
+      { "name": "Stiprumas, %", "taxonomy": "pa_stiprumas", "terms": [{ "name": "14.5" }] },
+      { "name": "Talpa, l", "taxonomy": "pa_talpa", "terms": [{ "name": "0.75" }] }
+    ]
+  },
+  {
+    "name": "CAMPARI Bitter 1,0l",
+    "permalink": "https://winemaker.lt/campari-bitter-10l/",
+    "prices": { "price": "2795", "regular_price": "2795", "currency_minor_unit": 2 },
+    "is_in_stock": true,
+    "images": [{ "src": "https://winemaker.lt/wp-content/uploads/2025/01/CAMPARI-Bitter-10l.jpg" }],
+    "attributes": [
+      { "name": "Talpa, l", "taxonomy": "pa_talpa", "terms": [{ "name": "1" }] },
+      { "name": "Stiprumas, %", "taxonomy": "pa_stiprumas", "terms": [{ "name": "25" }] }
+    ]
+  }
+]

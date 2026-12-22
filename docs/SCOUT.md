@@ -1,0 +1,425 @@
+# Scout search engine
+
+Scout searches 12 Lithuanian retail sources for a drink and reports their
+current offers with price, volume, stock evidence and fulfilment rules. It
+was ported from the standalone [boozer-scout](https://github.com/fgolos/boozer-scout)
+application at `10a68ebeed755b0ede4e583ade8a656f42f1bcd2` (Issue #46, part of
+#45). The standalone application remains deployed and unchanged until the
+migration is accepted.
+
+This module provides only the server-side engine, an owner-only streaming
+search API and manual source-health checks. The Scout screen (#47) and MCP
+tools (#48) will consume the same service. There is no Scout UI, navigation,
+Wishlist or purchase integration yet.
+
+## Architecture and boundaries
+
+```
+lib/scout/
+  service.ts        search orchestration, request validation, stream and one-shot APIs
+  cache.ts          Cache interface and per-instance FileCache
+  match.ts          query parsing, whole-token name matching, store search terms
+  normalize.ts      volume, price and text normalisation
+  scoring.ts        ranking, price per litre, shelf-price estimates
+  stores.ts         retailer identities and shipping, pickup and shelf policies
+  fulfilment.ts     courier fees, pickup points and one-store order routes
+  types.ts          Offer, SourceResult and stream event types
+  sources/          one adapter per source; shared HTTP, proxy and error classification in http.ts
+  health/           live control catalogue evaluation, report writing and sanitisation
+app/api/scout/search/route.ts   owner-gated NDJSON adapter around streamScoutSearch
+```
+
+- `lib/scout` is self-contained: besides relative imports it imports only
+  Node built-ins, `cheerio` (with its `domhandler` types) and
+  `socks-proxy-agent`. It never imports Next.js, React, `@/` modules, Neon
+  or Boozer's purchase, item, store or Wishlist code. A test enforces this,
+  and that the route is the only consumer outside `lib/scout`.
+- Scout stores are retailer policies, not rows in Boozer's `stores` table.
+- Routine searches never write to Neon. The only database access is the
+  route's owner check.
+- Parser and network dependencies (`cheerio`, `socks-proxy-agent`, `node:https`,
+  `node:fs`) are server-only. The route runs on the Node.js runtime.
+
+### Service API
+
+Future consumers call the service directly; there is no internal HTTP
+client.
+
+- `parseScoutSearchParams(params)`: validates URL parameters into a
+  `ScoutSearchRequest { query, sourceIds?, refresh? }`. Throws
+  `ScoutRequestError` (HTTP 400) for invalid input before any retailer is
+  contacted.
+- `streamScoutSearch(request, deps?)`: an async generator yielding a `start`
+  event, one `source` event per source as it completes, then `done`. Used by
+  the route; intended for the PWA.
+- `searchScout(request, rankOptions?, deps?)`: waits for every source and
+  returns `{ query, sources, ranked }`. Intended for MCP.
+- `rankForQuery(query, offers, options?)` in `scoring.ts`: ranks offers
+  server-side. `RankOptions` are `includeShipping` (default `false`),
+  `sizeFilter` (litres, default `[]` = any), `sort` (default `perL`) and
+  `city` (default `Vilnius`). Callers must supply the pickup city explicitly
+  when it is not Vilnius.
+
+`deps` (`sources`, `cache`, `ttlMs`) exists for tests; production callers use
+the live registry and the shared file cache.
+
+## Sources
+
+| ID | Source | Network path | Notes |
+| --- | --- | --- | --- |
+| `pricelio` | Pricelio (Maxima, Iki, …) | Proxy, then direct | Cloudflare blocks datacenter IPs. Stock is inferred. |
+| `rimi` | Rimi | Direct | |
+| `drinkas` | Drinkas | Direct | |
+| `gerimas` | Gėrimas.lt | Direct | |
+| `anereta` | Anereta | Direct | WooCommerce Store API. |
+| `bottlery` | Bottlery | Proxy, then direct | WooCommerce; Cloudflare blocks datacenter IPs. |
+| `balticxl` | Baltic XL | Direct | |
+| `amberdrinks` | Amber Drinks | Direct | Needs User-Agent `price-check/1.0` (bot protection challenges browser-like agents). Prices are walk-in shelf prices; stock is inferred. |
+| `prike` | Prike | Proxy, then direct | Behind Cloudflare like Bottlery; routed through the proxy defensively because datacenter blocking is unconfirmed. |
+| `winemaker` | Wine Maker | Direct | WooCommerce Store API. |
+| `smartakcija` | SmartAkcija | Proxy, then direct | Returns 403 to direct Vercel requests. 20 s timeout, 1.5 s request pacing, at most 4 product pages. Only online listings from the approved retailers Vynoteka and ePROMO are kept; ePROMO prices become Promo Cash&Carry walk-in shelf estimates. Stale offers are dropped on cache hits. |
+| `vynomeka` | Vynomeka | Direct | Split euro/cent prices. Reads at most 4 × 32 listings and warns about truncated, failed or repeated pages. Vynomeka is not Vynoteka: Vynoteka offers arrive only through SmartAkcija and `vynoteka` is not a source ID. |
+
+Four adapters use the proxy path ("Proxy, then direct"): Pricelio, Bottlery
+and SmartAkcija need it because they block datacenter IPs, and Prike uses it
+defensively. When `SCOUT_SOCKS_USER` and `SCOUT_SOCKS_PASS` are set, their
+requests go through the residential SOCKS5 proxy, retry directly if the
+proxy fails, and report that fallback as a source warning. Without proxy
+credentials every request goes direct, which works from a local workstation
+but not from Vercel for the three blocking sources. The other eight adapters
+always go direct. Sources run in parallel with a 10 s default timeout.
+
+### Stock evidence by source
+
+| Source | Available (`reported`) | Sold out (`reported`) | Anything else |
+| --- | --- | --- | --- |
+| Rimi | Enabled add-to-cart button | Similar-products button with "Šiuo metu prekės nėra", or a `-disabled` card | `unknown` (neither or both) |
+| Drinkas | `.stock-status` `green` ("Yra N vnt.") or `orange` ("Liko tik N vnt.", low stock) | `.stock-status` `red` ("Išparduota") | `unknown` (no badge, no colour, another colour or conflicting colours) |
+| Baltic XL, Vynomeka | `.in-stock-icon` | No marker known; every listing seen so far had the icon (Vynomeka search lists orderable products only) | `unknown` |
+| Gėrimas.lt | `available: true` | `available: false` | `unknown` |
+| Anereta, Bottlery, Prike, Wine Maker | `is_in_stock: true` | `is_in_stock: false` | `unknown` |
+| SmartAkcija | Schema.org `InStock` | Other availability: not served (`not-in-stock`) | No availability: not served (`availability-unknown`) |
+| Pricelio, Amber Drinks | Always `inferred` | — | — |
+
+Every `unknown` listing is kept in the results with `inStock: false`, counted
+in `extraction.missingAvailability` and reported as the source warning
+"N listings had no stock status". Ranking never picks it as the best or
+lowest-total offer, and it never produces a shelf-price estimate.
+
+## Search API
+
+`GET /api/scout/search?q=<query>[&refresh=1][&sources=<id>[,<id>…]]`
+
+| Parameter | Meaning |
+| --- | --- |
+| `q` | Required. Trimmed and truncated to 100 characters; at least 2 characters. |
+| `refresh=1` | Skips cached results. Fresh results are still cached. |
+| `sources` | Optional comma-separated or repeated source IDs. Unknown IDs return 400. Omitted means all 12 sources. Results keep registry order in the `start` event. |
+
+Access control runs before validation, caching or retailer requests:
+
+| Case | Response |
+| --- | --- |
+| Signed out | The app middleware redirects to `/login` (307), like other Boozer API routes. The route itself also returns 401 if reached without a session. |
+| Signed in without the verified owner profile | 403 `Forbidden` |
+| Owner check failed | 500 `Unable to verify access` (logged server-side) |
+| Invalid parameters | 400 with an `error` message |
+| Valid owner request | 200 `application/x-ndjson; charset=utf-8` |
+
+The owner is the user with a provisioned row in `profiles` (see
+`neon/schema.sql`); Boozer reads it through the user's own session and
+row-level security. All responses carry `Cache-Control: private, no-store,
+no-cache, must-revalidate, max-age=0`. The route sets `runtime = 'nodejs'`,
+`dynamic = 'force-dynamic'` and `maxDuration = 30`.
+
+The body has one JSON event per line, written as each source completes:
+
+1. `{ "type": "start", "query", "sources": [{ "id", "name" }] }`
+2. One `{ "type": "source", …SourceResult }` per source, in completion order:
+   `sourceId`, `sourceName`, `status` (`ok` or `error`), `offers`, optional
+   `warning`, optional `error` with `errorKind`, `cached`, `fetchedAt` and
+   `durationMs`.
+3. `{ "type": "done" }`
+
+Offers are unranked, as in Scout; the client ranks them with
+`rankForQuery`. A slow or failing source never blocks the others. If the
+client disconnects, the stream stops; in-flight retailer requests finish or
+time out on their own.
+
+## Result semantics
+
+- **Genuine empty**: `status: "ok"`, no offers, no warning. Cached like any
+  other result.
+- **Degraded**: `status: "ok"` with a `warning` (unreadable listings, partial
+  pages, proxy fallback). An empty degraded result is not cached; a
+  non-empty one is cached with its warning, which is returned again on cache
+  hits.
+- **Failure**: `status: "error"` with `error` and `errorKind`. Never cached.
+  Kinds are `access` (blocked: HTTP 401, 403, 407, 429, 451 or a bot
+  challenge), `http`, `timeout`, `transport`, `format`, `structure`, `parser`
+  and `unknown`.
+- **Stock evidence** (`stockEvidence` on every offer) states how far
+  `inStock` can be trusted. `reported`: the listing had an explicit
+  availability signal. `inferred`: the source has none (Pricelio, Amber
+  Drinks shelf prices, shelf-price estimates, SmartAkcija promotional
+  estimates), so `inStock` is an assumption and never confirms stock at a
+  branch. `unknown`: an expected signal was missing or unrecognised and
+  `inStock` is false. See [Stock evidence by source](#stock-evidence-by-source).
+- **Sizes**: retailer searches use `storeSearchTerm`, which strips sizes
+  from the query. A size in the query never filters results; it is only a
+  matching hint. Filter explicitly with `RankOptions.sizeFilter`.
+- **Prices**: ranking computes price per litre from `volumeL × packCount`,
+  optionally including courier delivery or free/cheapest pickup in the
+  chosen city. Fulfilment rules and fee sources live in `stores.ts` and
+  `fulfilment.ts`; unknown courier fees are assumed to be €4.99.
+
+## Cache
+
+`FileCache` stores one JSON file per key
+`v{cacheVersion}:{sourceId}:{normalised store search term}`. Entries live for
+12 hours by default. Locally the cache is under `.cache/scout`
+(gitignored); on Vercel it is the instance temp directory, so it is
+per-instance and best-effort. Cached results are shared by everyone allowed
+through the owner gate, which is only the owner. Bump an adapter's
+`cacheVersion` when its parsed semantics change.
+
+## Configuration
+
+All variables are optional. Never commit values.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `SCOUT_SOCKS_USER`, `SCOUT_SOCKS_PASS` | unset (direct) | Residential SOCKS5 service credentials (NordVPN service credentials, not the account login). Secrets. |
+| `SCOUT_SOCKS_HOST` | `se.socks.nordhold.net:1080` | Proxy `host:port`. |
+| `SCOUT_CACHE_DIR` | `.cache/scout`, or the OS temp dir on Vercel | File cache location. |
+| `SCOUT_CACHE_TTL_HOURS` | `12` | Cache lifetime. |
+
+Standalone Scout used the names `NORD_SOCKS_*`, `CACHE_DIR` and
+`CACHE_TTL_HOURS`; Boozer uses the `SCOUT_` prefix. On Vercel, store
+`SCOUT_SOCKS_USER` and `SCOUT_SOCKS_PASS` as Secrets scoped to Git branch
+`dev` for DEV, never project-wide Preview (see
+[the DEV deployment runbook](VERCEL_DEV_DEPLOYMENT.md)). Without them,
+Pricelio, Bottlery and SmartAkcija are expected to fail with `access` errors
+on Vercel, while Prike goes direct. Production needs its own values only when
+Scout is promoted.
+
+## Hosting notes
+
+- **Region.** Boozer's functions run in Vercel's default `iad1`; standalone
+  Scout pinned `arn1` (Stockholm) through its own `vercel.json`. The region
+  is unchanged because a project-wide pin would move every Boozer function,
+  and per-route `preferredRegion` is deprecated in this Next.js version.
+  Retailer and proxy round trips from `iad1` are longer; check SmartAkcija
+  latency against its 20 s timeout and the 30 s function limit on DEV.
+- **Dependencies.** `cheerio` and `socks-proxy-agent`. `package.json`
+  overrides cheerio's `parse5` packages to fix a high-severity advisory;
+  `parse5-htmlparser2-tree-adapter` is held at 8.0.0, the last release
+  compatible with cheerio's `domhandler` 5. `npm audit` still reports
+  moderate `css-what` advisories through `cheerio`. Their fix needs a
+  `css-select`/`domhandler` major that cheerio 1.2 does not support. Scout only
+  uses static selectors from its own code, never user-supplied selectors.
+
+## Source health checks
+
+Live checks are manual and opt-in. They are not part of `npm test`, CI or
+any schedule, and they never create issues.
+
+```powershell
+npm run scout:smoke                          # all 12 sources, 36 approved controls
+npm run scout:smoke -- --source balticxl     # one source; no other source is queried
+$env:SMOKE_QUERY = 'lillet blanc'; npm run scout:smoke   # ad-hoc search instead of the controls
+```
+
+The local checks read proxy variables from the shell, not from `.env.local`.
+Without them they test direct access, which works outside datacenter
+networks.
+
+- **Controls.** `tests/scout/live/canaries.json` holds three owner-approved
+  control products per source (query, expected product and volume,
+  reference URL and confirmation date). The check reports incomplete
+  coverage when a source has fewer than three approved controls, or a
+  control is malformed, unapproved, for an unknown source or duplicates
+  another control's reference.
+- **What runs.** Each control query goes through the production adapter with
+  fresh, uncached requests and the usual proxy settings, at most three
+  sources in parallel and one query at a time per source. Reference pages
+  are never fetched directly.
+- **Identity.** A control matches by product URL, Rimi product code,
+  Pricelio product UUID or SmartAkcija product page, never by name and size
+  alone. The listing title must contain every normalised `nameTokens`
+  entry and have the approved volume, a plausible price and a valid link.
+- **Stock.** Matched listings keep `inStock` and `stockEvidence` in
+  `results.json`, `summary.md` and `investigation.md`. Pricelio and Amber
+  Drinks infer stock and are never warned about it. For the other sources a
+  matched control is a `WARNING` with "listed as out of stock (reported by
+  the retailer)" when the retailer marks it sold out, or "availability
+  information missing: no recognised stock status on the listing" when its
+  stock is `unknown`. The second usually means changed stock markup: the
+  extraction line counts listings "without stock status" and the hypothesis
+  points to the adapter's stock selectors.
+- **Statuses.** `PASS`. `WARNING` (exit 0): missing, sold-out, stock-unknown
+  or slow controls, partial extraction or a proxy fallback. `FAIL`: a search
+  error, invalid matched data or no control found. `INCOMPLETE`: approved
+  coverage is missing. `FAIL` and `INCOMPLETE` exit non-zero.
+- **Reports.** Each run writes a gitignored folder
+  `reports/scout-health/<timestamp>[-<source>]/` with `summary.md`,
+  `results.json`, `investigation.md` (only when not `PASS`, including a
+  hypothesis, the reproduction command and a Copilot-ready investigation
+  prompt) and `excerpts/` (sanitised response excerpts of about 4 KB at most).
+  IPs, e-mail addresses, credentials, tokens and the values of environment
+  variables whose names contain USER, PASS, TOKEN, SECRET, KEY, AUTH or
+  CREDENTIAL are redacted. Nothing is uploaded.
+
+### Replacing a control
+
+Controls are an owner-approved baseline. Never swap, remove or loosen one to
+make a check pass.
+
+1. Investigate first, using `investigation.md`. Distinguish a retailer
+   assortment or URL change from a parser regression or an access problem.
+2. If the product is really gone, the owner chooses a replacement and checks
+   the exact product, volume and reference URL on the source.
+3. Update the entry in `tests/scout/live/canaries.json` with the new
+   `confirmedAt` date, keeping `approvedBy: "owner"`.
+4. Run `npm test` (catalogue completeness) and
+   `npm run scout:smoke -- --source <id>`.
+
+## Tests
+
+`npm test` runs the offline Scout suite in `tests/scout/` with the rest of
+Boozer: parsers against saved fixtures, matching, normalisation, ranking,
+fulfilment, cache and failure semantics, health evaluation and reports,
+SmartAkcija proxy routing, the service API and the route's owner gate and
+stream. Offline tests never contact retailers. Live smoke files
+(`tests/scout/live/*.smoke.ts`) run only through
+`vitest.scout-smoke.config.ts`.
+
+## Migration record (2026-12-22)
+
+On the pinned Scout commit, `npm test` (275 tests), lint, type checking,
+build and `npm run smoke` passed: 12/12 sources and 36/36 controls. Boozer
+ports the same adapters, fixtures and the 36 controls unchanged. The same
+smoke from Boozer then passed 36/36. Both runs used the same local
+workstation connection without proxy variables, so every request went
+direct. All 36 matched controls had the same identity, title, store, price,
+volume, stock, URL, warnings and extraction counts, and the source request
+patterns were unchanged. Compare future runs by control ID (`1.1`–`12.3`)
+and identity, not price.
+
+Intentional additions over Scout: `stockEvidence`, `errorKind`, the
+`sources` parameter, the owner gate and the `searchScout`/`rankForQuery`
+service API. Search results are otherwise unchanged.
+
+Of Scout's 275 tests, the 205 engine tests are ported to `tests/scout/`,
+which adds 18 tests for the service, the route and the new fields (223 in
+total). The other 70 cover Scout's screen and its browser-only state
+(search history, dismissed offers, hidden keywords and preferences in
+`localStorage`), which belong to the Scout screen (#47) and are not ported.
+
+### Stock correction (PR #49 review)
+
+Review of the port found that two Scout adapters could serve offers as
+available without an availability signal. Drinkas treated any badge other
+than red, including a missing one, as in stock. Rimi treated every card
+without `-disabled` as in stock, so its real sold-out cards ("Šiuo metu
+prekės nėra" with a similar-products button, 11 of 206 cards across 15 live
+searches) were served as `reported` in stock. Both adapters now follow
+[Stock evidence by source](#stock-evidence-by-source). Baltic XL also counts
+missing availability, and SmartAkcija rejects offers without availability as
+`availability-unknown` instead of `not-in-stock`. Health checks keep
+`stockEvidence` and separate sold-out listings from missing stock markers.
+These are intentional departures from Scout. The Drinkas, Rimi and Baltic XL
+`cacheVersion`s were bumped. The offline suite now has 236 Scout tests. The
+full smoke afterwards passed 36/36, with all 36 matched controls identical
+to the migration run.
+
+## Limitations
+
+- The cache is per instance; cold instances search every source again.
+- Retailer requests are not cancelled when the client disconnects.
+- Retailer fees, pickup points and shelf policies in `stores.ts` are curated
+  by hand and can go stale.
+- Proxy access depends on one paid account.
+- The Boozer live checks have only run locally with direct access. Behaviour
+  from Vercel, including the proxy path and `iad1` latency, is verified
+  during DEV acceptance.
+
+## DEV acceptance checklist
+
+Run on https://boozer-dev-fgolos.vercel.app/ after the reviewed commit
+reaches `dev` and its deployment is verified (see
+[the DEV deployment runbook](VERCEL_DEV_DEPLOYMENT.md)). Never use a
+temporary Preview URL. Record each result with the deployed commit SHA.
+
+Prerequisite: `SCOUT_SOCKS_USER` and `SCOUT_SOCKS_PASS` are configured as
+Secrets scoped to Git branch `dev`, and the deployment was built after they
+were added. Do not check their values.
+
+Sign in as the owner, open the browser developer console on the DEV
+hostname and define this helper. It prints one line per event with its
+arrival time:
+
+```js
+async function scout(params) {
+  const t0 = performance.now()
+  const res = await fetch(`/api/scout/search?${params}`)
+  console.log(res.status, res.headers.get('content-type'), res.headers.get('cache-control'))
+  if (!res.ok) return console.log(await res.text())
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
+  let buffer = ''
+  for (;;) {
+    const { value, done } = await reader.read()
+    if (done) break
+    buffer += value
+    for (let i; (i = buffer.indexOf('\n')) >= 0; buffer = buffer.slice(i + 1)) {
+      const e = JSON.parse(buffer.slice(0, i))
+      console.log(Math.round(performance.now() - t0), e.type, e.sourceId ?? e.sources?.length ?? '', e.status ?? '',
+        e.offers?.length ?? '', e.cached ?? '', e.errorKind ?? '', e.warning ?? e.error ?? '',
+        (e.offers ?? []).slice(0, 3).map((o) => `${o.title} ${o.price} ${o.inStock ? 'in' : 'out'}/${o.stockEvidence}`).join(' | '))
+    }
+  }
+}
+```
+
+1. **Authentication.**
+   - In a private window, open `/api/scout/search?q=Aperol` signed out. The
+     app login appears; no results are shown.
+   - If a non-owner test account is available, the request returns 403.
+     Otherwise, record this as covered only by automated tests.
+   - In the owner session, `await scout('q=A')` and
+     `await scout('q=Aperol&sources=vynoteka')` return 400.
+2. **Streaming.** `await scout('q=Aperol&refresh=1')` returns 200,
+   `application/x-ndjson` and `no-store`; `start` lists 12 sources. `source`
+   events arrive progressively, not all at once, followed by `done`. Record
+   the total time and SmartAkcija's arrival time (its timeout is 20 s).
+3. **Cache.** Repeat `await scout('q=Aperol')` within a few minutes. Expect
+   `cached` true for sources served by the same instance and a much faster
+   response. Then `await scout('q=Aperol&refresh=1')` shows `cached` false
+   for every source.
+4. **All sources.** For each source, run its three control queries from
+   `tests/scout/live/canaries.json` with `&sources=<id>&refresh=1` and confirm
+   that the approved product appears at the approved volume with a plausible
+   price. Record the price. Any error, warning or missing control is a
+   finding to investigate against the latest local smoke report; "N listings
+   had no stock status" means a retailer stock marker was not recognised.
+5. **Proxy sources.** Pricelio, Bottlery, Prike and SmartAkcija return
+   `ok` without a "Residential proxy failed" warning and without `access`
+   errors.
+6. **Amber Drinks.** `await scout('q=Stoli&sources=amberdrinks&refresh=1')`
+   returns `ok` with offers (no bot challenge or `access` error), all with
+   `stockEvidence` `inferred` (walk-in shelf prices).
+7. **Vynomeka.** Run its three controls. Prices with cents are correct
+   (no merged or split digits). `await scout('q=Monin&sources=vynomeka&refresh=1')`
+   returns `ok` with more than 32 offers (a second page was read) and no
+   truncation warning. Offers name Vynomeka, never Vynoteka.
+8. **SmartAkcija.** `await scout('q=Aperol&sources=smartakcija&refresh=1')`
+   lists only Vynoteka offers (`reported`) and Promo Cash&Carry shelf
+   estimates (`inferred`), each with a retailer link.
+9. **Genuine empty.** `await scout('q=zzqxnotaproduct&refresh=1')` returns
+   `ok` with zero offers and no warning or error from each source.
+10. **Partial failures.** Note every source that returns `error` during
+    steps 2–9, with its `errorKind`, and confirm that the other sources
+    still complete. Do not change DEV configuration to provoke failures;
+    forced failures are covered by automated tests.
+11. **Isolation.** Wishlist, purchase capture and history still work, and no
+    purchases, items, stores or Wishlist entries were created by searching.
