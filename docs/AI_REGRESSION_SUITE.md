@@ -104,6 +104,27 @@ This PR delivers a reusable suite, not a certificate that all model behaviors pa
 
 Run `npm test -- tests/ai-evals/evidence.test.ts` (included in ordinary CI). `evidence.ts` contains small offline checks for full-history pagination/totals, exact environment and canonical links, approval binding and read-only trace restrictions, receipt cents, and an independently recorded visible-card count. The normalized evidence types are intentionally not a new server contract: adapt real redacted observations to them, preserving actual values and absence of evidence. Fixture tests deliberately inject failures. They prove the grader catches those defects, not that an LLM or a live host passed. Do not copy real purchase IDs, approval hashes, screenshots or raw traces into Git. Human review remains necessary for intent, URL relevance, explicit consent and actual host rendering.
 
+## Wishlist notes (2026-12-22)
+
+A24, Boozer DEV `1.1.5`, `boozer-dev-protocol` `0.4.9`, source `c02306d`,
+ordinary ChatGPT chat (Instant), permanent DEV endpoint, management v4.
+
+- **X7, 11:46-11:51 UTC, FAIL (draft creation):** the read-only check returned
+  `dev`, contract v4 and zero matches. The follow-up produced formatted text
+  but no persisted draft. Read-back found zero open drafts and no matching
+  wishes. On retry ChatGPT reported that it could not invoke `prepare_import`;
+  no corresponding DEV request was observed. No server rejection was established.
+- **X7, 11:53-11:56 UTC, PASS (one fresh-chat smoke test):** Boozer DEV was
+  explicitly selected on the draft request. After checking for open drafts and
+  matching wishes, the owner allowed the draft action once. ChatGPT reported
+  one `prepare_import` and read back an open revision 1 with two `add_wish`
+  operations. The first line was `10,99 € · 0,7 л · магазин Альфа`. The
+  six-unit price and delivery threshold followed, then Бета on a separate
+  line and the verification date last. The reminder had null notes. After the approved
+  `discard_import`, read-back showed `discarded`, empty payload and preview,
+  zero open drafts and neither test wish. No commit. DEV request timing
+  corroborated the interaction; raw tool arguments were not independently captured.
+
 ## Future automation
 
 Extend the existing small validators only when repeated evidence reveals a gap. If the platform later offers economical repeatable model evaluation with tool tracing, evaluate the same cases across protocol/model releases. Never treat a mocked backend response or a hand-authored expected trace as a live end-to-end pass. Keep no credentials, private receipts, or personal purchase IDs in Git.

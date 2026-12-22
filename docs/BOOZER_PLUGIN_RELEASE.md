@@ -1,12 +1,43 @@
 # Boozer plugin release channels
 
-**Unreleased source: protocol 0.4.9.** New or explicitly revised wishlist
-notes use a first-line shopping summary and optional details. No backend
-contract, App binding or existing record changes. Validate [case A24](AI_REGRESSION_SUITE.md#case-catalog)
-on the DEV candidate before promotion. This source update does not update
-either installed plugin.
+## Wishlist release (2026-12-22)
 
-> **Latest known status (2026-12-18):** Production backend import preview v5
+**Boozer DEV and Boozer (Production) are both on plugin 1.1.5, protocol 0.4.9.**
+New or explicitly revised wishlist notes start with a short shopping summary.
+Existing notes, App connections and backend contracts did not change.
+The owner published DEV first, then Production after the
+[A24 draft and discard check](AI_REGRESSION_SUITE.md#wishlist-notes-2026-12-22).
+
+Both packages used the reviewed source at `c02306dae90508e0bcdb86224f1dcbd07f88e088`
+and the unchanged builder. Channel checks and all 10 packaging tests passed.
+Two builds per channel produced identical bytes. SHA-256 values below refer to
+the private ZIPs, not individual files.
+
+Plugin Creator reported the base releases as DEV `1.1.4`
+(`splugrel_6b254d00e9fc8191a4ec177f1b65a08c`) and Production `1.1.2`
+(`splugrel_6b255a7bfd0c8191b1b6f5c1f68cb97c`).
+
+| Channel | ZIP | SHA-256 |
+| --- | --- | --- |
+| DEV | Base export | `cef89dbdf66dea7a09b25114e7bb5cef7758699b6524eb878044959ce5eaf808` |
+| DEV | Upload | `e34b681eee010b44b24627fffe043f42821c8cbf69d14e78f030bf6f6054c7e1` |
+| DEV | Fresh export | `d2111aa360efe66a644cd26b7dcdf507761b906fe30a8ac44f75703e8d6defff` |
+| Production | Base export | `387dda0a99fc7ce4ccae9e08c87263414f6135d065b89c661998cba196269e9c` |
+| Production | Upload | `aa193391f5604f706f846d83f0545d7895321721a8838555db6ae2a503a356c2` |
+| Production | Fresh export | `a7e51dbd0d4947c3ab601e3601d03c2e36a612a049cea999d8692456a9fefc88` |
+
+Both fresh exports passed ZIP integrity checks. Each contained two manifests,
+one App binding and the exact channel skill; DEV also retained its
+`agents/openai.yaml`. App and skill bytes matched their respective uploads.
+The only manifest value difference was an empty `keywords` array added to the
+Production legacy manifest. Settings showed both skills enabled and the
+correct separate MCP endpoints. The owner's fresh chat with Boozer selected
+reported protocol `0.4.9`, `prod`, analytics contract v4 and zero matches for
+a read-only search. Automatic routing without plugin selection was not retested.
+
+## Import completeness release (2026-12-18)
+
+> **Status at release (2026-12-18):** Production backend import preview v5
 > and MCP 0.2.7 are deployed. Production plugin `1.1.2` is installed, its
 > tools are refreshed, and the owner reports independent read-only acceptance
 > passed with protocol `0.4.8`. The release is complete. DEV plugin `1.1.4` is
@@ -105,7 +136,9 @@ Each channel uses its own App ID, plugin ID, OAuth client, MCP resource, bound o
    verify its release ID, version, inventory, manifest and App identity against
    the installed plugin. Preserve supporting files and App-owned configuration;
    never construct a partial base from manifests alone. Keep exports and
-   archives private. Do not use a Supabase plugin as the base.
+   archives private. Do not use a Supabase plugin as the base. When guiding a
+   browser download, explicitly ask the owner to click **Save** in the native
+   dialog. Use distinct filenames for the base and post-publication exports.
 3. From the repository root, with the reviewed source and builder checked out,
    run the following PowerShell commands. Replace the three placeholders with
    the private current export, a strictly greater version, and private output

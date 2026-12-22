@@ -8,7 +8,11 @@
 > verified Ready Preview deployments in `boozer`; see the
 > [DEV deployment runbook](VERCEL_DEV_DEPLOYMENT.md).
 
-> **Current release (2026-12-18):** The Production import-completeness release
+> **Plugin release (2026-12-22):** Both channels now use plugin `1.1.5` and
+> protocol `0.4.9` for wishlist notes. The MCP server, endpoints and contracts
+> are unchanged. See [plugin release channels](BOOZER_PLUGIN_RELEASE.md).
+
+> **Backend release (2026-12-18):** The Production import-completeness release
 > was merged as `6a7aedba5e6cd5fc6bb8fccf2d2c076ac57b1005`. MCP 0.2.7 and
 > import preview v5 are deployed at `https://boozer-app.vercel.app/api/mcp`.
 > The Production migration is applied and the App tool descriptions refreshed. Installation

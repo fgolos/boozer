@@ -20,6 +20,14 @@ documentation for active procedures.
 
 Canonical shared skill: [Boozer Protocol](../plugins/boozer-protocol/skills/boozer-protocol/SKILL.md). It documents the current MCP contract. Build separate App-backed channel update archives with the existing private App manifests as described in [plugin release channels](BOOZER_PLUGIN_RELEASE.md). Direct SQL is not a conversational fallback.
 
+### Wishlist notes (protocol 0.4.9)
+
+Both channels use plugin `1.1.5` as of 2026-12-22. New or explicitly revised
+notes lead with the ordinary single-unit offer when known. Conditions and
+alternatives follow below. Simple reminders need no offer. This is a
+[formatting convention](../plugins/boozer-protocol/skills/boozer-protocol/SKILL.md#wishlist-notes-formatting),
+not a change to the draft contract or existing records.
+
 ### Import completeness (import preview v5, protocol 0.4.8)
 
 Migration `20261218_import_completeness.sql` was applied to DEV and Production
@@ -42,15 +50,16 @@ Existing import drafts must be revised; committed receipt replay is unchanged.
 Context, analytics and management remain contract v4. URLs remain nullable
 database fields. Retailer URL research is required, with an explicit reason
 when unavailable or not applicable. The protocol asks for one final approval,
-including any explicitly selected wishlist removals. DEV backend deployment is
-complete, and the DEV plugin page displays version `1.1.4`. A fresh chat
+including any explicitly selected wishlist removals.
+
+At the 2026-12-18 release, the DEV plugin page displayed version `1.1.4`. A fresh chat
 reported reading protocol `0.4.8` and an authenticated read-only DEV query
 returned analytics contract v4. The owner reported successful conversational
 DEV acceptance of completeness blocking, revision, approval and commit; the
 synthetic fixture was subsequently cleaned up. See
 [plugin release channels](BOOZER_PLUGIN_RELEASE.md) for verification details.
-The Production backend and plugin release is complete. The owner confirmed
-that plugin `1.1.2` is installed, tools are refreshed, and independent
+For that Production release, the owner confirmed that plugin `1.1.2`
+was installed, tools were refreshed, and independent
 read-only acceptance passed with protocol `0.4.8`. No Production purchases or
 catalog records were changed for release testing.
 
