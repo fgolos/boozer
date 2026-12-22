@@ -67,7 +67,7 @@ the live registry and the shared file cache.
 
 | ID | Source | Network path | Notes |
 | --- | --- | --- | --- |
-| `pricelio` | Pricelio (Maxima, Iki, …) | Proxy, then direct | Cloudflare blocks datacenter IPs. Stock is inferred. |
+| `pricelio` | Pricelio (Maxima, Iki, …) | Proxy, then direct | Cloudflare blocks datacenter IPs. Requests `country=LT`, and withholds responses that are not demonstrably Lithuanian (see [Pricelio market](#pricelio-market)). Stock is inferred. |
 | `rimi` | Rimi | Direct | |
 | `drinkas` | Drinkas | Direct | |
 | `gerimas` | Gėrimas.lt | Direct | |
@@ -88,6 +88,64 @@ proxy fails, and report that fallback as a source warning. Without proxy
 credentials every request goes direct, which works from a local workstation
 but not from Vercel for the three blocking sources. The other eight adapters
 always go direct. Sources run in parallel with a 10 s default timeout.
+
+### Pricelio market
+
+Pricelio serves several national catalogues from one API. Without a
+`country` parameter it picks the catalogue from the caller's IP, so requests
+through the Swedish proxy exit returned the Swedish catalogue (Coop, Mathem,
+prices in `kr`) or nothing on DEV, while local direct runs from Lithuania
+looked fine. The website's own frontend sends `country=LT`, and with it an
+LT caller can switch to any market, so the adapter now always requests
+`https://pricelio.app/api/search?q=…&country=LT`. The proxy and its direct
+fallback use the same URL. The Pricelio `cacheVersion` is 2, which drops
+entries cached from whichever market the caller's IP selected.
+
+Rows carry no market field, so `extractPricelio` validates each response
+as a whole before any filtering, including the Rimi online exclusion:
+
+1. An empty response is a successful empty result, without a warning.
+2. A `unitLabel` whose currency is not `€` (`kr/L`, `zł/kg`, …), or a chain
+   with a Latvian or Estonian suffix (`Maxima LV`, `Rimi EE`), is positive
+   foreign evidence: the whole response is withheld with "Pricelio returned
+   a non-Lithuanian catalogue", even if it also contains Lithuanian chains.
+   Missing labels are not evidence either way; `€/L` and `€/kg` are euro.
+3. Otherwise at least one chain must exactly match `LT_MARKET_INDICATORS`
+   after trimming, lowercasing and Unicode normalisation. If none does, the
+   response is withheld with "Pricelio catalogue could not be verified as
+   Lithuanian". Greek responses (euro, Masoutis, Bazaar) and Swedish
+   Lidl-only responses end here.
+4. An attested response goes through the usual extraction unchanged. Chains
+   outside the indicator list, such as a newly listed Lithuanian chain or
+   Lidl, are kept.
+
+`LT_MARKET_INDICATORS` holds chain names observed in Pricelio's Lithuanian
+catalogue that never appeared unsuffixed in the Latvian, Estonian, Polish,
+Greek or Swedish samples (40 queries per market in December 2026). It is
+not a definitive list of Lithuanian retailers and not an allowlist. Lidl is
+excluded because Pricelio lists it in several markets. Matching is exact,
+never by prefix.
+
+Both rejections are `access` errors: never cached, shown as a Pricelio
+source error, and other sources complete normally. Messages name at most
+three currencies and five chains, without prices or response bodies.
+
+An empty response cannot prove which market answered: a foreign catalogue
+may simply not stock the product. The approved Pricelio controls in the
+smoke checks and DEV acceptance therefore remain the real proof that the
+Lithuanian catalogue is being served.
+
+Troubleshooting:
+
+- "non-Lithuanian catalogue" means Pricelio ignored `country=LT` or changed
+  its parameter. Compare
+  `/api/search?q=aperol&country=LT` with `country=SE` from a local browser,
+  and inspect the requests the pricelio.app search page sends.
+- "could not be verified as Lithuanian" with recognisable Lithuanian chains
+  means Pricelio renamed a chain or the list needs a new indicator. Add it
+  only after confirming the name is absent from other markets.
+- Either error means the safeguard worked but Pricelio is not usable until
+  the cause is fixed. Do not loosen the rules to make a control pass.
 
 ### Stock evidence by source
 
@@ -156,8 +214,9 @@ time out on their own.
   hits.
 - **Failure**: `status: "error"` with `error` and `errorKind`. Never cached.
   Kinds are `access` (blocked: HTTP 401, 403, 407, 429, 451 or a bot
-  challenge), `http`, `timeout`, `transport`, `format`, `structure`, `parser`
-  and `unknown`.
+  challenge, or a Pricelio response withheld by the
+  [market check](#pricelio-market)), `http`, `timeout`, `transport`, `format`,
+  `structure`, `parser` and `unknown`.
 - **Stock evidence** (`stockEvidence` on every offer) states how far
   `inStock` can be trusted. `reported`: the listing had an explicit
   availability signal. `inferred`: the source has none (Pricelio, Amber
@@ -289,8 +348,9 @@ make a check pass.
 `npm test` runs the offline Scout suite in `tests/scout/` with the rest of
 Boozer: parsers against saved fixtures, matching, normalisation, ranking,
 fulfilment, cache and failure semantics, health evaluation and reports,
-SmartAkcija proxy routing, the service API and the route's owner gate and
-stream. Offline tests never contact retailers. Live smoke files
+SmartAkcija proxy routing, the Pricelio market request and check
+(`pricelio-market.test.ts`, with sanitised real responses from six markets),
+the service API and the route's owner gate and stream. Offline tests never contact retailers. Live smoke files
 (`tests/scout/live/*.smoke.ts`) run only through
 `vitest.scout-smoke.config.ts`.
 
@@ -332,6 +392,21 @@ These are intentional departures from Scout. The Drinkas, Rimi and Baltic XL
 `cacheVersion`s were bumped. The offline suite now has 236 Scout tests. The
 full smoke afterwards passed 36/36, with all 36 matched controls identical
 to the migration run.
+
+### Pricelio market fix (DEV acceptance follow-up)
+
+DEV acceptance found Pricelio returning Swedish offers or nothing through the
+Swedish proxy exit, while local direct runs from Lithuania passed. Standalone
+Scout has the same latent bug. The adapter now requests `country=LT` and
+withholds responses that are not demonstrably Lithuanian; see
+[Pricelio market](#pricelio-market). Replaying the check over 240 captured
+responses (40 queries in each of six markets) accepted all 39 non-empty
+Lithuanian responses and none of the 158 non-empty foreign ones. The new
+tests failed 11 of 17 against the previous adapter. The offline suite now
+has 253 Scout tests. The local full smoke (direct from Lithuania, no proxy)
+passed 36/36, with all matched controls identical to the previous run.
+Whether `country=LT` overrides the Swedish proxy exit can only be shown on
+DEV.
 
 ## Limitations
 
@@ -404,7 +479,9 @@ async function scout(params) {
    had no stock status" means a retailer stock marker was not recognised.
 5. **Proxy sources.** Pricelio, Bottlery, Prike and SmartAkcija return
    `ok` without a "Residential proxy failed" warning and without `access`
-   errors.
+   errors. Pricelio offers name Lithuanian chains (Maxima, Rimi, Iki, …)
+   with euro prices. A Pricelio market-check error means the safeguard
+   worked, but Pricelio has not passed acceptance.
 6. **Amber Drinks.** `await scout('q=Stoli&sources=amberdrinks&refresh=1')`
    returns `ok` with offers (no bot challenge or `access` error), all with
    `stockEvidence` `inferred` (walk-in shelf prices).
