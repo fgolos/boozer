@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, readdirSync, existsSync } from 'node:fs'
+import { mkdtempSync, readFileSync, readdirSync, existsSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import catalogue from './live/canaries.json'
@@ -364,6 +364,16 @@ describe('single-source runs', () => {
 
 describe('diagnostic reports', () => {
   const ANUBIS = readFileSync(path.join(__dirname, 'fixtures', 'amberdrinks-anubis.html'), 'utf8')
+  const reportDirs: string[] = []
+  const reportDir = () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'scout-health-'))
+    reportDirs.push(dir)
+    return dir
+  }
+
+  afterEach(() => {
+    for (const dir of reportDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+  })
 
   it('writes a summary, results and an investigation with sanitised, bounded excerpts', async () => {
     const report = await balticRun(async () => {
@@ -379,7 +389,7 @@ describe('diagnostic reports', () => {
       durationMs: 10,
       body: ANUBIS + ' filler '.repeat(5_000),
     })
-    const dir = await writeHealthReport(report, mkdtempSync(path.join(os.tmpdir(), 'scout-health-')))
+    const dir = await writeHealthReport(report, reportDir())
     expect(readdirSync(dir).sort()).toEqual(['excerpts', 'investigation.md', 'results.json', 'summary.md'])
 
     const investigation = readFileSync(path.join(dir, 'investigation.md'), 'utf8')
@@ -417,7 +427,7 @@ describe('diagnostic reports', () => {
     expect(jameson.probable).toHaveLength(1)
     expect(baileys.similar).toHaveLength(1)
 
-    const dir = await writeHealthReport(report, mkdtempSync(path.join(os.tmpdir(), 'scout-health-')))
+    const dir = await writeHealthReport(report, reportDir())
     const raw = readFileSync(path.join(dir, 'results.json'), 'utf8')
     const files = [raw, readFileSync(path.join(dir, 'summary.md'), 'utf8'), readFileSync(path.join(dir, 'investigation.md'), 'utf8')]
     for (const text of files) {
@@ -430,7 +440,7 @@ describe('diagnostic reports', () => {
   })
 
   it('omits the investigation file for a healthy run', async () => {
-    const dir = await writeHealthReport(await balticRun(allFound), mkdtempSync(path.join(os.tmpdir(), 'scout-health-')))
+    const dir = await writeHealthReport(await balticRun(allFound), reportDir())
     expect(existsSync(path.join(dir, 'investigation.md'))).toBe(false)
     expect(readFileSync(path.join(dir, 'summary.md'), 'utf8')).toContain('# Source health check: PASS')
   })

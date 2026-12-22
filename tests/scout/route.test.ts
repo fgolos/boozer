@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import https from 'node:https'
 import os from 'node:os'
 import path from 'node:path'
@@ -77,11 +77,13 @@ async function readEvents(response: Response): Promise<SearchStreamEvent[]> {
 let cache: FileCache
 let fetchMock: Mock
 let httpsRequest: MockInstance
+// The service's default cache is a module singleton, so it gets one throwaway directory for the whole file.
+const defaultCacheDir = mkdtempSync(path.join(os.tmpdir(), 'scout-route-default-'))
 
 beforeEach(() => {
   vi.resetAllMocks()
   cache = new FileCache(mkdtempSync(path.join(os.tmpdir(), 'scout-route-')))
-  vi.stubEnv('SCOUT_CACHE_DIR', mkdtempSync(path.join(os.tmpdir(), 'scout-route-default-')))
+  vi.stubEnv('SCOUT_CACHE_DIR', defaultCacheDir)
   fetchMock = vi.fn().mockRejectedValue(new Error('unexpected retailer request'))
   vi.stubGlobal('fetch', fetchMock)
   httpsRequest = vi.spyOn(https, 'request').mockImplementation(() => {
@@ -99,6 +101,8 @@ afterEach(async () => {
   vi.unstubAllEnvs()
   await cache.clear()
 })
+
+afterAll(() => rmSync(defaultCacheDir, { recursive: true, force: true }))
 
 describe('GET /api/scout/search authorization', () => {
   it.each([
