@@ -285,8 +285,10 @@ Scout is promoted.
   mirrors upstream's change and is applied by `postinstall`
   (`patch-package --error-on-fail --error-on-warn`), so a cheerio-select
   version bump fails installation instead of silently skipping the patch.
-  When cheerio releases against these majors, delete the patch, the
-  `postinstall` script, `patch-package` and the parser overrides, then rerun
+  `.vercelignore` allowlists `patches/` so Vercel builds apply it too.
+  When cheerio releases against these majors, delete the patch, its
+  `.vercelignore` entry, the `postinstall` script, `patch-package` and the
+  parser overrides, then rerun
   `npm audit --omit=dev`, the offline tests and the full live smoke. Scout only
   uses static selectors from its own code, never user-supplied selectors.
 
