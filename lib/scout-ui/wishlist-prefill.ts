@@ -40,11 +40,18 @@ function stockNote(offer: Offer): string | null {
   return null
 }
 
+const VILNIUS_DATE = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vilnius', year: 'numeric', month: '2-digit', day: '2-digit' })
+
+/** "2026-01-02" for 2026-01-01T22:30:00Z: the Vilnius calendar date of an instant. */
+export const vilniusDate = (instant: string | Date) => VILNIUS_DATE.format(new Date(instant))
+
 /**
  * Provenance lines for a Wishlist note: a single-unit offer summary first (price, product,
- * size, ABV, retailer, link), conditions below, the check date last.
+ * size, ABV, retailer, link), conditions below, and last the date Scout fetched the offer
+ * (`observedAt`, the source's fetchedAt, which a cache hit keeps from the original fetch).
+ * Without a fetch time the date line is left out rather than guessed.
  */
-export function offerNoteLines(offer: Offer, wishText: string, now = new Date()): string[] {
+export function offerNoteLines(offer: Offer, wishText: string, observedAt: string | undefined): string[] {
   const title = cleanTitle(offer.title)
   const url = directUrl(offer)
   const summary = [
@@ -67,7 +74,7 @@ export function offerNoteLines(offer: Offer, wishText: string, now = new Date())
   return [
     summary,
     source ? `${conditions} · ${source}` : conditions,
-    `Checked ${now.toISOString().slice(0, 10)} via Scout`,
+    ...(observedAt ? [`Checked ${vilniusDate(observedAt)} via Scout`] : []),
   ]
 }
 

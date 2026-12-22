@@ -304,7 +304,10 @@ describe('Scout page', () => {
     mocks.params = new URLSearchParams({ q: 'Aperol', wish: 'w-flex' })
     render(<ScoutApp wishlist={wishes} />)
     await user.click(screen.getByRole('button', { name: 'Search' }))
-    await deliver(streams[0], [{ type: 'start', query: 'Aperol', sources: SOURCES }, ok('drinkas', [offer()])])
+    await deliver(streams[0], [
+      { type: 'start', query: 'Aperol', sources: SOURCES },
+      ok('drinkas', [offer()], { cached: true, fetchedAt: '2026-05-03T21:30:00Z' }),
+    ])
 
     await user.click(screen.getByRole('button', { name: 'Add Aperol 0.7 l to Wishlist' }))
     const choices = screen.getAllByRole('button', { name: /^Add to/ }).map((button) => button.textContent)
@@ -317,6 +320,8 @@ describe('Scout page', () => {
     const notes = screen.getByRole('textbox', { name: 'Wishlist notes' }) as HTMLTextAreaElement
     expect(notes.value.split('\n')[0]).toBe('Budget 16 €')
     expect(notes.value).toContain('15,99 € · 0,7 l · 11% · Drinkas · https://drinkas.lt/aperol')
+    // A cached offer keeps the date it was fetched (00:30 on 4 May in Vilnius), not today's.
+    expect(notes.value.split('\n').at(-1)).toBe('Checked 2026-05-04 via Scout')
     expect(mocks.update).not.toHaveBeenCalled()
     expect(mocks.create).not.toHaveBeenCalled()
 

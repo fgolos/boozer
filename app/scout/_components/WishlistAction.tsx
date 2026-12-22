@@ -10,6 +10,8 @@ import { appendNote, findDuplicateWishes, offerNoteLines, wishTextFromQuery } fr
 
 type Props = {
   offer: Offer
+  /** When Scout fetched the offer's source (kept from the original fetch on a cache hit). */
+  observedAt: string | undefined
   query: string
   wishes: WishlistEntry[]
   fromWishId: string | null
@@ -21,13 +23,13 @@ type Props = {
  * Prefilled, editable Wishlist form below an offer. Nothing is written until Save; when the
  * offer may already be wished for, the user chooses between adding to that wish and a new one.
  */
-export default function WishlistAction({ offer, query, wishes, fromWishId, onSaved, onClose }: Props) {
+export default function WishlistAction({ offer, observedAt, query, wishes, fromWishId, onSaved, onClose }: Props) {
   const duplicates = useMemo(() => findDuplicateWishes(wishes, query, offer.title, fromWishId), [wishes, query, offer.title, fromWishId])
   const [target, setTarget] = useState<WishlistEntry | null | undefined>(duplicates.length > 0 ? undefined : null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const wishText = target?.text ?? wishTextFromQuery(query)
-  const lines = useMemo(() => offerNoteLines(offer, wishText), [offer, wishText])
+  const lines = useMemo(() => offerNoteLines(offer, wishText, observedAt), [offer, wishText, observedAt])
 
   async function save(text: string, notes: string | null) {
     setSaving(true)

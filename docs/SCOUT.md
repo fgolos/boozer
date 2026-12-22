@@ -358,7 +358,17 @@ history. An offer shows "9% cheaper than your last purchase (€17.49,
 1 Mar 2026)" only if:
 - exactly one catalogue item matches the offer title;
 - the title has no other distinguishing words beyond the item name, its
-  category and generic product words; and
+  category and harmless retailer descriptors ("spiritinis gėrimas",
+  "bottle");
+- any product-type word in the title (gin/džinas, liqueur/likeris,
+  whisky/viskis, vermouth/vermutas…) names a type the item's name or
+  category already names, so "Hendrick's Gin" never matches "Hendrick's Gin
+  Liqueur". English and Lithuanian synonyms are equivalent, and vermouth may
+  be sold as "aperityvas". An item whose name and category name no known
+  type gets no comparison against a typed title;
+- the offer and the item name do not state different ABVs (±0.5 points;
+  the catalogue has no ABV field, so this applies only when the item name
+  includes one); and
 - the offer is a single bottle of the same volume (±1 ml) with a confirmed
   price.
 
@@ -372,8 +382,11 @@ existing wish or create a new one. New wishes use the query's product name.
 The notes get three provenance lines in the Wishlist convention: the offer
 (price, product, volume, ABV, retailer, product link), its conditions
 (channel, regular price, offer end, stock uncertainty) and
-"Checked YYYY-MM-DD via Scout". When updating a wish, they are appended
-below the existing notes, and the name and other notes are kept unchanged.
+"Checked YYYY-MM-DD via Scout". That date is when Scout fetched the offer's
+source, in Europe/Vilnius time; a cached result keeps its original fetch
+date, and the retailer's own update time is not used for it. When updating a
+wish, the lines are appended below the existing notes, and the name and
+other notes are kept unchanged.
 Nothing is written until Save; Cancel leaves the results as they were.
 Scout never creates catalogue items, purchases or stores.
 

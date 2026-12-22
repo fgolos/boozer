@@ -169,19 +169,88 @@ describe('purchase comparison', () => {
     expect(matchPurchase(offer({ title: 'Monin 0.7 l' }), references)).toBeNull()
     expect(matchPurchase(offer({ title: 'Monin Vanilla sirupas 0.7 l' }), references)?.itemId).toBe('monin-vanilla')
   })
+
+  describe('product type and ABV', () => {
+    const single = (item: { id: string; name: string; category: string }) =>
+      latestReferences([{ item_id: item.id, unit_volume_ml: 700, unit_price_eur: '30.00', purchased_at: '2026-03-01' }], [item])
+    const gin = single({ id: 'hendricks', name: "Hendrick's Gin", category: 'Gin' })
+    const match = (title: string, references: PurchaseReference[], abv: number | null = null) =>
+      matchPurchase(offer({ title, abv }), references)?.itemId ?? null
+
+    it('rejects a title that names another product type', () => {
+      expect(match("Hendrick's Gin Liqueur 0,7 l", gin)).toBeNull()
+      expect(match("Hendrick's Gin likeris 0,7 l", gin)).toBeNull()
+      expect(match('Jameson Irish Whiskey Liqueur 0.7 l', single({ id: 'jameson', name: 'Jameson', category: 'Irish Whiskey' }))).toBeNull()
+      expect(match('Martini Bianco vermutas 0.7 l', single({ id: 'martini', name: 'Martini Bianco', category: 'Aperitif' }))).toBeNull()
+    })
+
+    it('accepts localized type words and descriptors the item already implies', () => {
+      expect(match("Hendrick's džinas 41,4% 0,7 l", gin)).toBe('hendricks')
+      expect(match("Hendrick's 0,7 l", gin)).toBe('hendricks')
+      expect(match("HENDRICK'S GIN spiritinis gėrimas 0,7 l", gin)).toBe('hendricks')
+      expect(match('Jameson Irish Whiskey viskis 0.7 l', single({ id: 'jameson', name: 'Jameson', category: 'Irish Whiskey' }))).toBe('jameson')
+      expect(match('Aperityvas MARTINI Bianco 0.7 l', single({ id: 'martini', name: 'Martini Bianco', category: 'Vermouth' }))).toBe('martini')
+      expect(match('Bombay Sapphire London Dry Gin 0.7 l', single({ id: 'bombay', name: 'Bombay Sapphire', category: 'London Dry Gin' }))).toBe('bombay')
+    })
+
+    it('omits the comparison when the item does not say which type it is', () => {
+      expect(match("Hendrick's Gin 0,7 l", single({ id: 'hendricks', name: "Hendrick's", category: 'Spirits' }))).toBeNull()
+    })
+
+    it('rejects conflicting ABV only when both sides state one', () => {
+      const gordons = single({ id: 'gordons', name: "Gordon's Gin 37.5%", category: 'Gin' })
+      expect(match("Gordon's Gin 0.7 l", gordons, 40)).toBeNull()
+      expect(match("Gordon's Gin 40% 0.7 l", gordons)).toBeNull()
+      expect(match("Gordon's Gin 37,5% 0.7 l", gordons)).toBe('gordons')
+      expect(match("Gordon's Gin 0.7 l", gordons, 37.5)).toBe('gordons')
+      expect(match("Gordon's Gin 0.7 l", gordons)).toBe('gordons')
+      expect(match("Hendrick's Gin 41,4% 0,7 l", gin, 41.4)).toBe('hendricks')
+    })
+
+    it('omits the comparison for ambiguous variants', () => {
+      const martinis = latestReferences(
+        [
+          { item_id: 'bianco', unit_volume_ml: 700, unit_price_eur: '12.00', purchased_at: '2026-03-01' },
+          { item_id: 'rosso', unit_volume_ml: 700, unit_price_eur: '12.00', purchased_at: '2026-03-01' },
+          { item_id: 'plain', unit_volume_ml: 700, unit_price_eur: '30.00', purchased_at: '2026-03-01' },
+          { item_id: 'named', unit_volume_ml: 700, unit_price_eur: '30.00', purchased_at: '2026-03-01' },
+        ],
+        [
+          { id: 'bianco', name: 'Martini Bianco', category: 'Vermouth' },
+          { id: 'rosso', name: 'Martini Rosso', category: 'Vermouth' },
+          { id: 'plain', name: "Hendrick's", category: 'Gin' },
+          { id: 'named', name: "Hendrick's Gin", category: 'Gin' },
+        ],
+      )
+      expect(match('Martini Rosso 0.7 l', martinis)).toBe('rosso')
+      expect(match('Martini Extra Dry 0.7 l', martinis)).toBeNull()
+      expect(match('Martini Bianco Rosso 0.7 l', martinis)).toBeNull()
+      expect(match("Hendrick's Gin 0,7 l", martinis)).toBeNull()
+    })
+  })
 })
 
 describe('Wishlist prefill', () => {
-  const now = new Date('2026-05-04T10:00:00Z')
+  const fetchedAt = '2026-05-04T10:00:00Z'
 
   it('writes concise dated provenance in the Wishlist note format', () => {
-    expect(offerNoteLines(offer({ title: 'Aperol Aperitivo 11% 0,7 l', regularPrice: 18.49, validUntil: '2026-05-10' }), 'Aperol', now)).toEqual([
+    expect(offerNoteLines(offer({ title: 'Aperol Aperitivo 11% 0,7 l', regularPrice: 18.49, validUntil: '2026-05-10' }), 'Aperol', fetchedAt)).toEqual([
       '15,99 € · Aperol Aperitivo · 0,7 l · 11% · Drinkas · https://drinkas.lt/aperol',
       'Online · regular 18,49 € · until 2026-05-10',
       'Checked 2026-05-04 via Scout',
     ])
-    expect(offerNoteLines(offer({ shelfPriceEstimate: true, channel: 'offline', url: 'https://pricelio.lt/x', urlKind: 'search' }), 'Aperol', now)[1])
+    expect(offerNoteLines(offer({ shelfPriceEstimate: true, channel: 'offline', url: 'https://pricelio.lt/x', urlKind: 'search' }), 'Aperol', fetchedAt)[1])
       .toBe('In store · in-store price estimated from the online listing · https://pricelio.lt/x')
+  })
+
+  it('dates the note by when Scout fetched the offer, in Vilnius time', () => {
+    const checked = (observedAt: string | undefined, extra: Partial<Offer> = {}) => offerNoteLines(offer(extra), 'Aperol', observedAt).at(-1)
+    expect(checked('2026-01-01T22:30:00Z')).toBe('Checked 2026-01-02 via Scout')
+    expect(checked('2026-01-01T21:59:59Z')).toBe('Checked 2026-01-01 via Scout')
+    expect(checked('2026-06-30T21:30:00Z')).toBe('Checked 2026-07-01 via Scout')
+    // The retailer's own update time is a separate fact and never replaces Scout's fetch date.
+    expect(checked('2026-05-03T09:00:00Z', { updatedAt: '2026-04-20T09:00:00Z' })).toBe('Checked 2026-05-03 via Scout')
+    expect(checked(undefined)).toBe('Online')
   })
 
   it('appends to existing notes without changing them', () => {

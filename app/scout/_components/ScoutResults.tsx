@@ -201,6 +201,7 @@ export default function ScoutResults({ search, wishes, fromWishId, currentPath, 
             {openWish === key && (
               <WishlistAction
                 offer={card.offer}
+                observedAt={sourceById.get(card.offer.sourceId)?.fetchedAt}
                 query={query}
                 wishes={wishes}
                 fromWishId={fromWishId}
