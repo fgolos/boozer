@@ -93,10 +93,28 @@ describe('module isolation', () => {
     }
   })
 
-  it('is used only by the Scout search route', () => {
+  // Client-safe modules without network, cache or parser dependencies, shared with the PWA.
+  const PURE = ['match', 'normalize', 'scoring', 'stores', 'fulfilment', 'types']
+  const scoutModule = (specifier: string) => specifier.match(/^@\/lib\/scout\/([^/]+)$/)?.[1] ?? (specifier === '@/lib/scout' ? 'index' : null)
+
+  it('keeps the shared modules free of the networked search engine', () => {
+    for (const name of PURE) {
+      const relative = imports(`lib/scout/${name}.ts`).filter((specifier) => specifier.startsWith('.'))
+      expect(relative.map((specifier) => specifier.replace(/^\.\//, '')).filter((dep) => !PURE.includes(dep)), name).toEqual([])
+    }
+  })
+
+  it('runs searches only through the Scout search route; the PWA reuses only the shared modules', () => {
     const consumers = ['app', 'components', 'lib', 'proxy.ts']
       .flatMap((entry) => (entry.endsWith('.ts') ? [entry] : files(entry)))
-      .filter((file) => !file.startsWith('lib/scout/') && imports(file).some((specifier) => specifier.startsWith('@/lib/scout')))
-    expect(consumers).toEqual(['app/api/scout/search/route.ts'])
+      .filter((file) => !file.startsWith('lib/scout/'))
+      .map((file) => ({ file, modules: imports(file).map(scoutModule).filter((name): name is string => name != null) }))
+      .filter(({ modules }) => modules.length > 0)
+
+    expect(consumers.filter(({ modules }) => modules.some((name) => !PURE.includes(name))).map(({ file }) => file))
+      .toEqual(['app/api/scout/search/route.ts'])
+    for (const { file } of consumers) {
+      expect(file, 'Scout stays out of purchases, catalogue, stores and MCP').toMatch(/^(app\/api\/scout\/|app\/scout\/|lib\/scout-ui\/|lib\/actions\/scout\.ts$)/)
+    }
   })
 })

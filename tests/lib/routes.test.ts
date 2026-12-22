@@ -33,4 +33,9 @@ describe('route helpers', () => {
     expect(route.storeDetailWithQuery('s1', 'cheap')).toBe('/stores/s1?q=cheap')
     expect(route.itemDetailWithQuery('i1', 'single malt')).toBe('/items/i1?q=single%20malt')
   })
+
+  it('builds Scout routes that carry only the query to retailers and the context within Boozer', () => {
+    expect(route.scout()).toBe('/scout')
+    expect(route.scout('Aperol 0.7 l', { wish: 'w-1', returnTo: '/' })).toBe('/scout?q=Aperol+0.7+l&wish=w-1&returnTo=%2F')
+  })
 })

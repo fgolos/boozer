@@ -7,10 +7,9 @@ application at `10a68ebeed755b0ede4e583ade8a656f42f1bcd2` (Issue #46, part of
 #45). The standalone application remains deployed and unchanged until the
 migration is accepted.
 
-This module provides only the server-side engine, an owner-only streaming
-search API and manual source-health checks. The Scout screen (#47) and MCP
-tools (#48) will consume the same service. There is no Scout UI, navigation,
-Wishlist or purchase integration yet.
+This module provides the server-side engine, an owner-only streaming search
+API, manual source-health checks and the Boozer [Scout screen](#scout-screen)
+(#47). MCP tools (#48) will consume the same service.
 
 ## Architecture and boundaries
 
@@ -27,16 +26,23 @@ lib/scout/
   sources/          one adapter per source; shared HTTP, proxy and error classification in http.ts
   health/           live control catalogue evaluation, report writing and sanitisation
 app/api/scout/search/route.ts   owner-gated NDJSON adapter around streamScoutSearch
+app/scout/                      the Scout screen (client components)
+lib/scout-ui/                   browser-side stream client, preferences, offer display, purchase matching, Wishlist prefill
+lib/actions/scout.ts            server action: latest paid prices for purchase comparison
 ```
 
 - `lib/scout` is self-contained: besides relative imports it imports only
   Node built-ins, `cheerio` (with its `domhandler` types) and
   `socks-proxy-agent`. It never imports Next.js, React, `@/` modules, Neon
-  or Boozer's purchase, item, store or Wishlist code. A test enforces this,
-  and that the route is the only consumer outside `lib/scout`.
+  or Boozer's purchase, item, store or Wishlist code. A test enforces this.
+  The route is the only importer of the networked modules (`service`,
+  `sources`, `cache`, `health`). The Scout screen may import only the pure
+  modules (`match`, `normalize`, `scoring`, `stores`, `fulfilment`, `types`),
+  so ranking, matching and fulfilment run on the same code in the browser.
 - Scout stores are retailer policies, not rows in Boozer's `stores` table.
-- Routine searches never write to Neon. The only database access is the
-  route's owner check.
+- Routine searches never write to Neon. The route's only database access is
+  its owner check. The screen's purchase comparison reads the owner's own
+  items and purchases once per search (see [Scout screen](#scout-screen)).
 - Parser and network dependencies (`cheerio`, `socks-proxy-agent`, `node:https`,
   `node:fs`) are server-only. The route runs on the Node.js runtime.
 
@@ -281,6 +287,96 @@ Scout is promoted.
   `css-select`/`domhandler` major that cheerio 1.2 does not support. Scout only
   uses static selectors from its own code, never user-supplied selectors.
 
+## Scout screen
+
+`/scout` (Issue #47) is the PWA's manual lookup screen. It reuses Boozer's
+`PageHeader`, `BottomNav`, `SectionHeader`, `EmptyState`, `ErrorAlert` and
+the Wishlist form; it imports none of standalone Scout's shell, styles or
+branding.
+
+**Entry points.** A "Scout" action in the Home header, "Find prices" on an
+expanded Wishlist row, and "Find current offers in Scout" on an existing
+purchase (item name and bottle volume). The five-item bottom navigation is
+unchanged. `returnTo` adds a "← Back" link that uses browser history when
+Scout was opened in the app, so the previous page keeps its state and scroll
+position, and otherwise navigates to `returnTo`.
+
+**When retailers are contacted.** Only after an explicit search: submitting
+the field, tapping a recent search or Wishlist shortcut, refreshing, or
+tapping a Scout link (which records a one-time search intent in
+`sessionStorage`). Opening, reloading or bookmarking a `/scout?q=…` URL only
+fills the field. Only the query text is sent; notes, budgets and paid prices
+never leave Boozer.
+
+**Before a search.** Recent searches (up to 8 shown, individually removable,
+clearable) and Wishlist entries as one-tap searches, each with Edit to adjust
+the query first.
+
+**Results.** The client reads the NDJSON stream and shows offers as each
+source arrives, with "N offers · x/12 sources". Each search has its own
+`AbortController`; a new search aborts the previous one and ignores any late
+events from it. Ranking uses the shared `rankOffers` and
+`combinePurchaseOptionCards`, so only the same retailer's shelf and online
+listings are combined; different retailers stay separate cards. While
+sources are still arriving, the first scroll or touch freezes the list
+order; newer offers wait behind a "Show N new offers" button. Results are
+paginated 20 at a time. A failed source never removes other results. Empty
+results distinguish "no matching offers" (with how many sources failed),
+"all sources failed" and "all offers hidden by filters". The last search is
+kept in memory for 10 minutes, so returning from the Wishlist form or
+another page restores it without contacting retailers again.
+
+**Offer cards.** Thumbnail (🍾 fallback), title, price per bottle or pack,
+volume, ABV, retailer, price per litre (optionally including delivery), the
+regular price and discount, the channel, stock evidence (`reported` in or
+out of stock, "Stock not confirmed" for inferred, "Stock unknown"), an
+"Estimated shelf price" badge, fulfilment and pickup notes for the chosen
+city, the source and observation age, "+ Wishlist" and one retailer link
+labelled by link type (product, search results or website).
+
+**Filters and preferences.**
+- A bottle size typed in the query (for example "Aperol 0.7 l") is
+  preselected as a visible, removable size chip. The engine itself does not
+  filter by size.
+- Retailer chips with counts, €/L or €/bottle sorting, the delivery and
+  pickup city, and "include delivery in €/L".
+- Excluded words hide matching offers. As in standalone Scout they are
+  scoped to the query's product words, persist between visits, show how
+  many offers they hide, and can be revealed temporarily without deleting
+  them.
+
+Browser storage uses `boozer:scout:recent`, `boozer:scout:prefs` and
+`boozer:scout:excluded-keywords` (plus two `sessionStorage` keys for
+navigation). Standalone Scout's `boozer-scout:*` keys are left untouched.
+Individual offer dismissal and pinned searches are not implemented.
+
+**Comparison with previous purchases.** For each search,
+`getScoutPurchaseReferences` reads once the owner's catalogue items whose
+names overlap the query, then the newest purchase per item and bottle volume
+(at most 25 items and 300 purchases). It does not load the purchase
+history. An offer shows "9% cheaper than your last purchase (€17.49,
+1 Mar 2026)" only if:
+- exactly one catalogue item matches the offer title;
+- the title has no other distinguishing words beyond the item name, its
+  category and generic product words; and
+- the offer is a single bottle of the same volume (±1 ml) with a confirmed
+  price.
+
+Shelf prices are compared without delivery. Receipt aliases are not used:
+they describe Boozer store receipts, not Scout retailers.
+
+**Wishlist.** "+ Wishlist" opens Boozer's Wishlist form inline under the
+offer. If the offer may already be on the Wishlist (same product words, or
+the wish the search started from), you first choose to add it to an
+existing wish or create a new one. New wishes use the query's product name.
+The notes get three provenance lines in the Wishlist convention: the offer
+(price, product, volume, ABV, retailer, product link), its conditions
+(channel, regular price, offer end, stock uncertainty) and
+"Checked YYYY-MM-DD via Scout". When updating a wish, they are appended
+below the existing notes, and the name and other notes are kept unchanged.
+Nothing is written until Save; Cancel leaves the results as they were.
+Scout never creates catalogue items, purchases or stores.
+
 ## Source health checks
 
 Live checks are manual and opt-in. They are not part of `npm test`, CI or
@@ -377,7 +473,9 @@ Of Scout's 275 tests, the 205 engine tests are ported to `tests/scout/`,
 which adds 18 tests for the service, the route and the new fields (223 in
 total). The other 70 cover Scout's screen and its browser-only state
 (search history, dismissed offers, hidden keywords and preferences in
-`localStorage`), which belong to the Scout screen (#47) and are not ported.
+`localStorage`), which belong to the Scout screen. The Scout screen (#47)
+reimplements that state in `lib/scout-ui/` with its own tests
+(`tests/lib/scout-ui.test.ts`, `tests/components/ScoutApp.test.tsx`).
 
 ### Stock correction (PR #49 review)
 

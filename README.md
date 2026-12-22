@@ -16,6 +16,7 @@ the old Supabase plugins.
 - 📍 **Store-aware browsing** — auto-detect current store by geolocation
 - ⚡ **Quick capture** — add purchases with typeahead on store/product names
 - 🛒 **Wishlist** — scan first-line shopping notes, tap a store link or expand an item to compare offers, edit it or record a purchase
+- 🛰️ **Scout** — search current offers at 12 Lithuanian retailers, compare with your last purchase and save an offer to the Wishlist
 - 🍾 **Item normalization** — link purchase variants to canonical items
 - 📊 **Historical data** — import purchase history through the reviewed ChatGPT workflow
 

@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import LinkifiedText, { splitLinkifiedText } from '@/components/LinkifiedText'
 import ErrorAlert from '@/components/ErrorAlert'
+import ScoutLink from '@/components/ScoutLink'
 import { createWishlistEntry, deleteWishlistEntry, updateWishlistEntry } from '@/lib/actions/wishlist'
 import type { WishlistEntry } from '@/lib/types'
 import { route } from '@/lib/routes'
@@ -136,16 +137,21 @@ function WishlistNoteLine({ line, preview = false }: { line: string; preview?: b
 
 type FormProps = {
   entry?: WishlistEntry
+  /** Prefilled values for a new entry, or replacement values for `entry`. */
+  initial?: { text: string; notes: string | null }
   saving: boolean
   disabled: boolean
+  /** Always offer Cancel, also for a new entry. */
+  cancelable?: boolean
+  submitLabel?: string
   onSave: (text: string, notes: string | null) => void
   onCancel: () => void
 }
 
-function WishlistForm({ entry, saving, disabled, onSave, onCancel }: FormProps) {
-  const [text, setText] = useState(entry?.text ?? '')
-  const [notes, setNotes] = useState(entry?.notes ?? '')
-  const [showNotes, setShowNotes] = useState(!!entry)
+export function WishlistForm({ entry, initial, saving, disabled, cancelable = !!entry, submitLabel, onSave, onCancel }: FormProps) {
+  const [text, setText] = useState(initial?.text ?? entry?.text ?? '')
+  const [notes, setNotes] = useState(initial?.notes ?? entry?.notes ?? '')
+  const [showNotes, setShowNotes] = useState(!!entry || !!initial?.notes)
 
   return (
     <form
@@ -195,9 +201,9 @@ function WishlistForm({ entry, saving, disabled, onSave, onCancel }: FormProps) 
           disabled={disabled || !text.trim()}
           className={`min-h-11 rounded-xl bg-indigo-600 px-5 text-white disabled:opacity-50 ${showNotes ? 'flex-1' : ''}`}
         >
-          {saving ? 'Saving…' : entry ? 'Save' : 'Add'}
+          {saving ? 'Saving…' : submitLabel ?? (entry ? 'Save' : 'Add')}
         </button>
-        {entry && (
+        {cancelable && (
           <button type="button" disabled={saving} onClick={onCancel} className="min-h-11 rounded-xl border border-gray-300 px-4 text-gray-700">
             Cancel
           </button>
@@ -271,6 +277,13 @@ function WishlistRow({ entry, canEdit, busy, onEdit, onDelete, error, children }
                   >
                     Edit
                   </button>
+                  <ScoutLink
+                    href={route.scout(entry.text, { wish: entry.id, returnTo: pathname })}
+                    aria-label={`Search retailers for ${entry.text} in Scout`}
+                    className="flex min-h-11 min-w-11 items-center px-2 text-indigo-700"
+                  >
+                    Find prices
+                  </ScoutLink>
                   <button
                     type="button"
                     onClick={onDelete}
