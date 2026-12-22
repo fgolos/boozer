@@ -31,6 +31,7 @@ export function extractBalticXl(html: string) {
   const offers: Offer[] = []
   const cards = $('.product-item[data-pid]')
   let unreadable = 0
+  let missingAvailability = 0
   cards.each((_, el) => {
     const card = $(el)
     const link = card.find('a.item-title').first()
@@ -42,8 +43,9 @@ export function extractBalticXl(html: string) {
     }
     const oldPrice = readSupPrice(card.find('[class*="old"]').first())
     const size = parseSize(title)
-    // Cards carry an in-stock icon when available; its absence is not an explicit out-of-stock signal.
+    // Available cards carry an in-stock icon; without it availability is unknown, not an explicit out-of-stock signal.
     const inStock = card.find('.in-stock-icon').length > 0
+    if (!inStock) missingAvailability++
     const onlineOffer: Offer = {
       storeId: 'balticxl',
       storeName: store.name,
@@ -68,13 +70,13 @@ export function extractBalticXl(html: string) {
   const emptyMarker = $('.message.warning')
     .toArray()
     .some((el) => normalizeText($(el).text()).includes('nerasta'))
-  return { offers, listings: cards.length, unreadable, emptyMarker }
+  return { offers, listings: cards.length, unreadable, missingAvailability, emptyMarker }
 }
 
 export const balticxl: SourceAdapter = {
   id: 'balticxl',
   name: getStore('balticxl').name,
-  cacheVersion: 3,
+  cacheVersion: 4,
   async search(query, signal) {
     return extractionPayload(extractBalticXl(await fetchText(getStore('balticxl').searchUrl!(query), signal)))
   },

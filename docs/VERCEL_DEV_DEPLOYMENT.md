@@ -71,7 +71,8 @@ these values:
 Scout retailer search (`/api/scout/search`, see [SCOUT.md](SCOUT.md)) also
 needs the residential proxy credentials `SCOUT_SOCKS_USER` and
 `SCOUT_SOCKS_PASS` on Vercel, because Pricelio, Bottlery and SmartAkcija
-block datacenter IPs. Store them as Secrets scoped to Git branch `dev`,
+block datacenter IPs. Prike also uses the proxy defensively and goes direct
+without it. Store them as Secrets scoped to Git branch `dev`,
 never project-wide Preview. They are optional for the rest of the app: if
 they are missing, only those Scout sources are expected to fail, with
 `access` errors.

@@ -1,7 +1,9 @@
 import { parseQuery } from '@/lib/scout/match'
 import { DEFAULT_RANK_OPTIONS, heatColor, priceHeat, rankOffers } from '@/lib/scout/scoring'
+import { parseDrinkas } from '@/lib/scout/sources/drinkas'
 import { STORES } from '@/lib/scout/stores'
 import type { Offer } from '@/lib/scout/types'
+import { editCard, fixture } from './fixture-edit'
 
 const offer = (o: Partial<Offer>): Offer => ({
   storeId: 'drinkas',
@@ -150,6 +152,31 @@ describe('rankOffers', () => {
       DEFAULT_RANK_OPTIONS,
     )
     expect(result.exact.map((o) => o.channel)).toEqual(['online'])
+  })
+
+  it('keeps unknown-stock offers visible but never picks them or estimates a shelf price from them', () => {
+    const BITTER = 'Campari Bitter 25% Vol. 1l'
+    const MINI = 'Campari Bitter 25% Vol. 0.05l'
+    const withoutBadge = (html: string, title: string) => editCard(html, '.product-thumb', title, (card) => card.find('.stock-status').remove())
+    const rank = (html: string) => rankOffers(parseDrinkas(html), parseQuery('Campari Bitter'), DEFAULT_RANK_OPTIONS)
+
+    const reported = rank(fixture('drinkas.html'))
+    expect([reported.bestValue?.title, reported.lowestTotal?.title]).toEqual([BITTER, BITTER])
+    expect(reported.exact.some((o) => o.title === MINI && o.shelfPriceEstimate)).toBe(true)
+
+    const unknown = rank(withoutBadge(withoutBadge(fixture('drinkas.html'), BITTER), MINI))
+    expect(unknown.exact.filter((o) => o.title === BITTER || o.title === MINI).map((o) => [o.title, o.channel, o.inStock, o.stockEvidence])).toEqual(
+      expect.arrayContaining([
+        [BITTER, 'online', false, 'unknown'],
+        [MINI, 'online', false, 'unknown'],
+      ]),
+    )
+    expect(unknown.exact.filter((o) => o.title === BITTER || o.title === MINI)).toHaveLength(2)
+    expect(unknown.exact.some((o) => o.shelfPriceEstimate)).toBe(false)
+    for (const pick of [unknown.bestValue, unknown.lowestTotal]) {
+      expect(pick).toMatchObject({ inStock: true, stockEvidence: 'reported' })
+      expect([BITTER, MINI]).not.toContain(pick?.title)
+    }
   })
 
   it('filters by one or more sizes at once', () => {

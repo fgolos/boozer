@@ -6,6 +6,23 @@ import { absoluteUrl, extractionPayload, fetchText, type SourceAdapter } from '.
 
 const BASE = 'https://drinkas.lt'
 
+/** Stock badge colours seen on Drinkas: green "Yra N vnt.", orange "Liko tik N vnt." (low stock), red "Išparduota". */
+const STOCK_BADGES = new Map([
+  ['green', true],
+  ['orange', true],
+  ['red', false],
+])
+
+/** Reads the stock badge; null when it is missing, unrecognised or contradictory. */
+function badgeStock(classes: string | undefined): boolean | null {
+  const states = new Set<boolean>()
+  for (const token of (classes ?? '').split(/\s+/)) {
+    const state = STOCK_BADGES.get(token)
+    if (state != null) states.add(state)
+  }
+  return states.size === 1 ? [...states][0] : null
+}
+
 export function parseDrinkas(html: string): Offer[] {
   return extractDrinkas(html).offers
 }
@@ -16,6 +33,7 @@ export function extractDrinkas(html: string) {
   const offers: Offer[] = []
   const cards = $('.product-thumb')
   let unreadable = 0
+  let missingAvailability = 0
   cards.each((_, el) => {
     const card = $(el)
     const link = card.find('h4.name a').first()
@@ -29,7 +47,8 @@ export function extractDrinkas(html: string) {
       return
     }
     const img = card.find('.image img').first()
-    const stockClass = card.find('.stock-status').attr('class')
+    const stock = badgeStock(card.find('.stock-status').first().attr('class'))
+    if (stock == null) missingAvailability++
     const size = parseSize(title)
     const shelfPriceEstimateEligible = !card
       .find('.promotags img[src]')
@@ -48,8 +67,8 @@ export function extractDrinkas(html: string) {
       volumeL: size?.volumeL ?? null,
       packCount: size?.packCount ?? 1,
       abv: parseAbv(title),
-      inStock: !/red|out/.test(stockClass ?? ''),
-      stockEvidence: stockClass == null ? 'unknown' : 'reported',
+      inStock: stock === true,
+      stockEvidence: stock == null ? 'unknown' : 'reported',
       channel: 'online',
       updatedAt: null,
       shelfPriceEstimateEligible,
@@ -57,12 +76,13 @@ export function extractDrinkas(html: string) {
   })
   // OpenCart: "Neradome prekių, atitinkančių paieškos kriterijus." when nothing matches.
   const emptyMarker = normalizeText($('#content').text()).includes('neradome prekiu')
-  return { offers, listings: cards.length, unreadable, emptyMarker }
+  return { offers, listings: cards.length, unreadable, missingAvailability, emptyMarker }
 }
 
 export const drinkas: SourceAdapter = {
   id: 'drinkas',
   name: getStore('drinkas').name,
+  cacheVersion: 2,
   async search(query, signal) {
     return extractionPayload(extractDrinkas(await fetchText(getStore('drinkas').searchUrl!(query), signal)))
   },

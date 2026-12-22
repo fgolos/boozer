@@ -1,7 +1,7 @@
 import { tokenize } from '../match'
 import { formatVolume } from '../normalize'
 import { classifyError, type ExtractionStats } from '../sources/http'
-import type { SourceFailureKind } from '../types'
+import type { SourceFailureKind, StockEvidence } from '../types'
 import { RIMI_CODE_RE, normalizeProductUrl, pricelioProductId, rimiProductCode, type ControlDefinition } from './catalogue'
 import type { HealthCandidate, ProbeResult, SourceProfile } from './sources'
 
@@ -16,6 +16,7 @@ export type OfferSnapshot = {
   price: number
   volume: string
   inStock: boolean
+  stockEvidence: StockEvidence
   url: string | null
   served: boolean
   identity?: string
@@ -76,6 +77,7 @@ function snapshot(profile: SourceProfile, c: HealthCandidate): OfferSnapshot {
     price: c.price,
     volume: formatVolume(c.volumeL, c.packCount),
     inStock: c.inStock,
+    stockEvidence: c.stockEvidence,
     url: c.url,
     served: c.served,
     identity: candidateIdentity(profile, c) ?? undefined,
@@ -102,6 +104,16 @@ function isHttpUrl(value: string | null): boolean {
   }
 }
 
+const AVAILABILITY_MISSING = 'availability information missing: no recognised stock status on the listing'
+
+/** Separates a retailer-reported sell-out from a listing whose stock marker could not be read. */
+function stockWarning(profile: SourceProfile, c: HealthCandidate): string | null {
+  if (typeof c.inStock !== 'boolean') return AVAILABILITY_MISSING
+  if (!profile.availability || c.stockEvidence === 'inferred') return null
+  if (c.stockEvidence !== 'reported') return AVAILABILITY_MISSING
+  return c.inStock ? null : 'listed as out of stock (reported by the retailer)'
+}
+
 /** Validates one identity-matched listing; returns failure and warning reasons. */
 function checkCandidate(profile: SourceProfile, control: ControlDefinition, c: HealthCandidate) {
   const fails: string[] = []
@@ -123,8 +135,8 @@ function checkCandidate(profile: SourceProfile, control: ControlDefinition, c: H
   } else if (profile.linkKind === 'product' && c.urlKind && c.urlKind !== 'product') {
     warns.push(`link is a ${c.urlKind} page, not a product page`)
   }
-  if (typeof c.inStock !== 'boolean') warns.push('availability field missing')
-  else if (profile.availability && !c.inStock) warns.push('listed as out of stock')
+  const stock = stockWarning(profile, c)
+  if (stock) warns.push(stock)
   const structural = (c.rejectionReasons ?? []).filter((r) => SMARTAKCIJA_STRUCTURAL_REJECTIONS.has(r))
   if (structural.length) fails.push(`offer extraction incomplete: ${structural.join(', ')}`)
   return { fails, warns }

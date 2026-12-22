@@ -22,10 +22,17 @@ export function sanitizeOffer(o: OfferSnapshot): OfferSnapshot {
   }
 }
 
+function stockLabel(o: OfferSnapshot): string {
+  if (o.stockEvidence === 'unknown') return 'stock unknown (no stock status)'
+  const state = o.inStock ? 'in stock' : 'out of stock'
+  if (o.stockEvidence === 'inferred') return `${state} (inferred)`
+  return o.inStock ? state : `${state} (reported)`
+}
+
 const fmtOffer = (offer: OfferSnapshot) => {
   const o = sanitizeOffer(offer)
   return (
-    `${o.title} | ${o.volume} | €${o.price.toFixed(2)} | ${o.inStock ? 'in stock' : 'out of stock'} | ${o.storeName}` +
+    `${o.title} | ${o.volume} | €${o.price.toFixed(2)} | ${stockLabel(o)} | ${o.storeName}` +
     `${o.served ? '' : ' | not served by Scout'}${o.rejectionReasons?.length ? ` (${o.rejectionReasons.join(', ')})` : ''}` +
     ` | ${o.url ?? 'no link'}`
   )
@@ -90,6 +97,8 @@ function hypothesis(source: SourceReport): string {
     return 'Search returned a recognised empty result. The retailer may have delisted the product or changed search behaviour.'
   if (evals.some((e) => e.outcome === 'MISSING'))
     return 'Results were returned but not the approved product; it may be delisted, ranked out of the first page, or renamed.'
+  if (evals.some((e) => e.matched?.stockEvidence === 'unknown' || (e.extraction?.missingAvailability ?? 0) > 0))
+    return "Listings were extracted without a recognised stock status, so Scout treats them as unavailable. The retailer may have changed its stock markup; compare the saved excerpts with the adapter's stock selectors."
   return 'The source returned the approved products with warnings (stock, partial extraction, proxy fallback or slow responses).'
 }
 

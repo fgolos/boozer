@@ -322,7 +322,8 @@ export function parseSmartAkcijaProduct(html: string, provenanceUrl: string, now
     if (excludedRetailer(card.find('[data-store]').attr('data-store'), rawName, retailerUrl)) reasons.push('excluded-retailer')
 
     const isInStock = schemaOffer?.availability?.toLowerCase().endsWith('/instock') ?? false
-    if (schemaOffer && !isInStock) reasons.push('not-in-stock')
+    if (schemaOffer && !schemaOffer.availability) reasons.push('availability-unknown')
+    else if (schemaOffer && !isInStock) reasons.push('not-in-stock')
 
     return {
       storeId: identity.id,

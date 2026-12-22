@@ -63,7 +63,7 @@ export const SOURCE_PROFILES: Record<string, SourceProfile> = {
 /** An offer or parsed listing as seen by the health check. */
 export type HealthCandidate = Pick<
   Offer,
-  'title' | 'url' | 'urlKind' | 'price' | 'volumeL' | 'packCount' | 'inStock' | 'storeName' | 'sourceProductId' | 'provenanceUrl'
+  'title' | 'url' | 'urlKind' | 'price' | 'volumeL' | 'packCount' | 'inStock' | 'stockEvidence' | 'storeName' | 'sourceProductId' | 'provenanceUrl'
 > & {
   /** False when the listing was parsed but Scout does not serve it (e.g. SmartAkcija trust/retailer filters). */
   served: boolean
@@ -89,6 +89,7 @@ const candidateOf = (offer: Offer, served: boolean, rejectionReasons?: string[])
   volumeL: offer.volumeL,
   packCount: offer.packCount,
   inStock: offer.inStock,
+  stockEvidence: offer.stockEvidence,
   storeName: offer.storeName,
   ...(offer.sourceProductId ? { sourceProductId: offer.sourceProductId } : {}),
   ...(offer.provenanceUrl ? { provenanceUrl: offer.provenanceUrl } : {}),

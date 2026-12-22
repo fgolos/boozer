@@ -69,23 +69,42 @@ the live registry and the shared file cache.
 | --- | --- | --- | --- |
 | `pricelio` | Pricelio (Maxima, Iki, …) | Proxy, then direct | Cloudflare blocks datacenter IPs. Stock is inferred. |
 | `rimi` | Rimi | Direct | |
-| `drinkas` | Drinkas | Direct | Missing stock markers are reported as `unknown`. |
+| `drinkas` | Drinkas | Direct | |
 | `gerimas` | Gėrimas.lt | Direct | |
 | `anereta` | Anereta | Direct | WooCommerce Store API. |
 | `bottlery` | Bottlery | Proxy, then direct | WooCommerce; Cloudflare blocks datacenter IPs. |
 | `balticxl` | Baltic XL | Direct | |
 | `amberdrinks` | Amber Drinks | Direct | Needs User-Agent `price-check/1.0` (bot protection challenges browser-like agents). Prices are walk-in shelf prices; stock is inferred. |
-| `prike` | Prike | Proxy, then direct | Routed through the proxy defensively. |
+| `prike` | Prike | Proxy, then direct | Behind Cloudflare like Bottlery; routed through the proxy defensively because datacenter blocking is unconfirmed. |
 | `winemaker` | Wine Maker | Direct | WooCommerce Store API. |
 | `smartakcija` | SmartAkcija | Proxy, then direct | Returns 403 to direct Vercel requests. 20 s timeout, 1.5 s request pacing, at most 4 product pages. Only online listings from the approved retailers Vynoteka and ePROMO are kept; ePROMO prices become Promo Cash&Carry walk-in shelf estimates. Stale offers are dropped on cache hits. |
 | `vynomeka` | Vynomeka | Direct | Split euro/cent prices. Reads at most 4 × 32 listings and warns about truncated, failed or repeated pages. Vynomeka is not Vynoteka: Vynoteka offers arrive only through SmartAkcija and `vynoteka` is not a source ID. |
 
-"Proxy, then direct" means the request uses the residential SOCKS5 proxy when
-`SCOUT_SOCKS_USER` and `SCOUT_SOCKS_PASS` are set, retries directly if the proxy
-fails, and reports that fallback as a source warning. Without proxy
-credentials every request goes direct. The blocking targets datacenter IPs,
-so these sources need the proxy on Vercel but not from a local workstation.
-Sources run in parallel with a 10 s default timeout.
+Four adapters use the proxy path ("Proxy, then direct"): Pricelio, Bottlery
+and SmartAkcija need it because they block datacenter IPs, and Prike uses it
+defensively. When `SCOUT_SOCKS_USER` and `SCOUT_SOCKS_PASS` are set, their
+requests go through the residential SOCKS5 proxy, retry directly if the
+proxy fails, and report that fallback as a source warning. Without proxy
+credentials every request goes direct, which works from a local workstation
+but not from Vercel for the three blocking sources. The other eight adapters
+always go direct. Sources run in parallel with a 10 s default timeout.
+
+### Stock evidence by source
+
+| Source | Available (`reported`) | Sold out (`reported`) | Anything else |
+| --- | --- | --- | --- |
+| Rimi | Enabled add-to-cart button | Similar-products button with "Šiuo metu prekės nėra", or a `-disabled` card | `unknown` (neither or both) |
+| Drinkas | `.stock-status` `green` ("Yra N vnt.") or `orange` ("Liko tik N vnt.", low stock) | `.stock-status` `red` ("Išparduota") | `unknown` (no badge, no colour, another colour or conflicting colours) |
+| Baltic XL, Vynomeka | `.in-stock-icon` | No marker known; every listing seen so far had the icon (Vynomeka search lists orderable products only) | `unknown` |
+| Gėrimas.lt | `available: true` | `available: false` | `unknown` |
+| Anereta, Bottlery, Prike, Wine Maker | `is_in_stock: true` | `is_in_stock: false` | `unknown` |
+| SmartAkcija | Schema.org `InStock` | Other availability: not served (`not-in-stock`) | No availability: not served (`availability-unknown`) |
+| Pricelio, Amber Drinks | Always `inferred` | — | — |
+
+Every `unknown` listing is kept in the results with `inStock: false`, counted
+in `extraction.missingAvailability` and reported as the source warning
+"N listings had no stock status". Ranking never picks it as the best or
+lowest-total offer, and it never produces a shelf-price estimate.
 
 ## Search API
 
@@ -144,8 +163,8 @@ time out on their own.
   availability signal. `inferred`: the source has none (Pricelio, Amber
   Drinks shelf prices, shelf-price estimates, SmartAkcija promotional
   estimates), so `inStock` is an assumption and never confirms stock at a
-  branch. `unknown`: an expected signal was missing and `inStock` is false.
-  `inStock` values are unchanged from Scout.
+  branch. `unknown`: an expected signal was missing or unrecognised and
+  `inStock` is false. See [Stock evidence by source](#stock-evidence-by-source).
 - **Sizes**: retailer searches use `storeSearchTerm`, which strips sizes
   from the query. A size in the query never filters results; it is only a
   matching hint. Filter explicitly with `RankOptions.sizeFilter`.
@@ -181,7 +200,8 @@ Standalone Scout used the names `NORD_SOCKS_*`, `CACHE_DIR` and
 `dev` for DEV, never project-wide Preview (see
 [the DEV deployment runbook](VERCEL_DEV_DEPLOYMENT.md)). Without them,
 Pricelio, Bottlery and SmartAkcija are expected to fail with `access` errors
-on Vercel. Production needs its own values only when Scout is promoted.
+on Vercel, while Prike goes direct. Production needs its own values only when
+Scout is promoted.
 
 ## Hosting notes
 
@@ -227,12 +247,20 @@ networks.
 - **Identity.** A control matches by product URL, Rimi product code,
   Pricelio product UUID or SmartAkcija product page, never by name and size
   alone. The listing title must contain every normalised `nameTokens`
-  entry and have the approved volume, a plausible price and a valid link;
-  stock is checked where the source provides it.
-- **Statuses.** `PASS`. `WARNING` (exit 0): missing, out-of-stock or slow
-  controls, partial extraction or a proxy fallback. `FAIL`: a search error,
-  invalid matched data or no control found. `INCOMPLETE`: approved coverage
-  is missing. `FAIL` and `INCOMPLETE` exit non-zero.
+  entry and have the approved volume, a plausible price and a valid link.
+- **Stock.** Matched listings keep `inStock` and `stockEvidence` in
+  `results.json`, `summary.md` and `investigation.md`. Pricelio and Amber
+  Drinks infer stock and are never warned about it. For the other sources a
+  matched control is a `WARNING` with "listed as out of stock (reported by
+  the retailer)" when the retailer marks it sold out, or "availability
+  information missing: no recognised stock status on the listing" when its
+  stock is `unknown`. The second usually means changed stock markup: the
+  extraction line counts listings "without stock status" and the hypothesis
+  points to the adapter's stock selectors.
+- **Statuses.** `PASS`. `WARNING` (exit 0): missing, sold-out, stock-unknown
+  or slow controls, partial extraction or a proxy fallback. `FAIL`: a search
+  error, invalid matched data or no control found. `INCOMPLETE`: approved
+  coverage is missing. `FAIL` and `INCOMPLETE` exit non-zero.
 - **Reports.** Each run writes a gitignored folder
   `reports/scout-health/<timestamp>[-<source>]/` with `summary.md`,
   `results.json`, `investigation.md` (only when not `PASS`, including a
@@ -288,6 +316,23 @@ total). The other 70 cover Scout's screen and its browser-only state
 (search history, dismissed offers, hidden keywords and preferences in
 `localStorage`), which belong to the Scout screen (#47) and are not ported.
 
+### Stock correction (PR #49 review)
+
+Review of the port found that two Scout adapters could serve offers as
+available without an availability signal. Drinkas treated any badge other
+than red, including a missing one, as in stock. Rimi treated every card
+without `-disabled` as in stock, so its real sold-out cards ("Šiuo metu
+prekės nėra" with a similar-products button, 11 of 206 cards across 15 live
+searches) were served as `reported` in stock. Both adapters now follow
+[Stock evidence by source](#stock-evidence-by-source). Baltic XL also counts
+missing availability, and SmartAkcija rejects offers without availability as
+`availability-unknown` instead of `not-in-stock`. Health checks keep
+`stockEvidence` and separate sold-out listings from missing stock markers.
+These are intentional departures from Scout. The Drinkas, Rimi and Baltic XL
+`cacheVersion`s were bumped. The offline suite now has 236 Scout tests. The
+full smoke afterwards passed 36/36, with all 36 matched controls identical
+to the migration run.
+
 ## Limitations
 
 - The cache is per instance; cold instances search every source again.
@@ -330,7 +375,7 @@ async function scout(params) {
       const e = JSON.parse(buffer.slice(0, i))
       console.log(Math.round(performance.now() - t0), e.type, e.sourceId ?? e.sources?.length ?? '', e.status ?? '',
         e.offers?.length ?? '', e.cached ?? '', e.errorKind ?? '', e.warning ?? e.error ?? '',
-        (e.offers ?? []).slice(0, 3).map((o) => `${o.title} ${o.price} ${o.stockEvidence}`).join(' | '))
+        (e.offers ?? []).slice(0, 3).map((o) => `${o.title} ${o.price} ${o.inStock ? 'in' : 'out'}/${o.stockEvidence}`).join(' | '))
     }
   }
 }
@@ -355,7 +400,8 @@ async function scout(params) {
    `tests/scout/live/canaries.json` with `&sources=<id>&refresh=1` and confirm
    that the approved product appears at the approved volume with a plausible
    price. Record the price. Any error, warning or missing control is a
-   finding to investigate against the latest local smoke report.
+   finding to investigate against the latest local smoke report; "N listings
+   had no stock status" means a retailer stock marker was not recognised.
 5. **Proxy sources.** Pricelio, Bottlery, Prike and SmartAkcija return
    `ok` without a "Residential proxy failed" warning and without `access`
    errors.

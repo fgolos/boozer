@@ -9,8 +9,12 @@ import { exitCodeFor, runHealthCheck, UnknownSourceError, type HealthCheckOption
 import { responseExcerpt, sanitizeText, sanitizeUrl } from '@/lib/scout/health/sanitize'
 import { SOURCE_PROFILES, type HealthCandidate } from '@/lib/scout/health/sources'
 import { SOURCES } from '@/lib/scout/sources'
-import { SourceError, type SourceAdapter } from '@/lib/scout/sources/http'
+import { extractAmberdrinks } from '@/lib/scout/sources/amberdrinks'
+import { extractBalticXl } from '@/lib/scout/sources/balticxl'
+import { extractDrinkas } from '@/lib/scout/sources/drinkas'
+import { SourceError, extractionPayload, type SearchPayload, type SourceAdapter } from '@/lib/scout/sources/http'
 import type { Offer } from '@/lib/scout/types'
+import { editCard, fixture } from './fixture-edit'
 
 const ids = SOURCES.map((s) => s.id)
 
@@ -70,6 +74,18 @@ const allFound: SourceAdapter['search'] = async (query) =>
     jameson: [offer({ title: 'Viskis-Jameson 40% 0.7L', url: 'https://www.balticxl.lt/jameson-1', volumeL: 0.7 })],
     baileys: [offer({ title: 'Likeris-Baileys Original Irish Cream 17% 0.7L', url: 'https://www.balticxl.lt/baileys-original-irish-cream-1', volumeL: 0.7 })],
   })[query.toLowerCase()] ?? []
+
+const reportDirs: string[] = []
+const reportDir = () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'scout-health-'))
+  reportDirs.push(dir)
+  return dir
+}
+const readReport = (dir: string, file: string) => readFileSync(path.join(dir, file), 'utf8')
+
+afterEach(() => {
+  for (const dir of reportDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
 
 describe('approved control catalogue', () => {
   it('covers every registered source with three approved controls', () => {
@@ -136,6 +152,7 @@ describe('product name validation', () => {
     volumeL: c.volumeMl / 1000,
     packCount: 1,
     inStock: true,
+    stockEvidence: 'reported',
     storeName: c.sourceId,
     sourceProductId: c.sourceId === 'pricelio' ? /product\/([0-9a-f-]{36})/.exec(c.referenceUrl)![1] : undefined,
     provenanceUrl: c.sourceId === 'smartakcija' ? c.referenceUrl : undefined,
@@ -326,6 +343,7 @@ describe('control evaluation', () => {
       volumeL: c.volumeMl / 1000,
       packCount: 1,
       inStock: true,
+      stockEvidence: 'reported',
       storeName: 'IKI',
       provenanceUrl: c.referenceUrl,
       served: false,
@@ -364,16 +382,6 @@ describe('single-source runs', () => {
 
 describe('diagnostic reports', () => {
   const ANUBIS = readFileSync(path.join(__dirname, 'fixtures', 'amberdrinks-anubis.html'), 'utf8')
-  const reportDirs: string[] = []
-  const reportDir = () => {
-    const dir = mkdtempSync(path.join(os.tmpdir(), 'scout-health-'))
-    reportDirs.push(dir)
-    return dir
-  }
-
-  afterEach(() => {
-    for (const dir of reportDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
-  })
 
   it('writes a summary, results and an investigation with sanitised, bounded excerpts', async () => {
     const report = await balticRun(async () => {
@@ -456,5 +464,121 @@ describe('diagnostic reports', () => {
     } finally {
       vi.unstubAllEnvs()
     }
+  })
+})
+
+describe('stock availability evidence', () => {
+  const AVAILABILITY_MISSING = 'availability information missing: no recognised stock status on the listing'
+  const REPORTED_OUT_OF_STOCK = 'listed as out of stock (reported by the retailer)'
+  const NO_STOCK_STATUS = 'source warning: 1 listings had no stock status'
+
+  /** Runs controls for one source against a saved retailer page read by the production extractor. */
+  const fixtureRun = (sourceId: string, page: () => SearchPayload, controls: ControlDefinition[]) =>
+    runHealthCheck({
+      catalogue: { version: 1, requiredControlsPerSource: controls.length, controls },
+      sources: [adapter(sourceId, async () => page())],
+      queryGapMs: 0,
+    })
+
+  const drinkasBitter = control({
+    id: 'd.1',
+    sourceId: 'drinkas',
+    query: 'Campari',
+    expectedProduct: 'Campari Bitter 25%',
+    nameTokens: ['campari', 'bitter'],
+    volumeMl: 1000,
+    referenceUrl: 'https://drinkas.lt/lt/campari-bitter-25-vol-1l',
+  })
+  const drinkasNegroni = control({
+    id: 'd.2',
+    sourceId: 'drinkas',
+    query: 'Campari',
+    expectedProduct: 'Campari Negroni cocktail',
+    nameTokens: ['campari', 'negroni'],
+    volumeMl: 500,
+    referenceUrl: 'https://drinkas.lt/lt/campari-negroni-ricetta-originale-classic-cocktail-26-vol-0-5l',
+  })
+  const balticBitter = control({
+    query: 'Campari',
+    expectedProduct: 'Campari Bitter 25%',
+    nameTokens: ['campari', 'bitter'],
+    referenceUrl: 'https://www.balticxl.lt/aperityvas-campari-bitter-25-1l',
+  })
+
+  it.each([
+    {
+      name: 'Drinkas without its stock badge',
+      sourceId: 'drinkas',
+      control: drinkasBitter,
+      page: () =>
+        extractionPayload(
+          extractDrinkas(editCard(fixture('drinkas.html'), '.product-thumb', 'Campari Bitter 25% Vol. 1l', (card) => card.find('.stock-status').remove())),
+        ),
+    },
+    {
+      name: 'Baltic XL without its in-stock icon',
+      sourceId: 'balticxl',
+      control: balticBitter,
+      page: () =>
+        extractionPayload(
+          extractBalticXl(
+            editCard(fixture('balticxl.html'), '.product-item[data-pid]', 'Aperityvas-Campari Bitter 25% 1L', (card) => card.find('.in-stock-icon').remove()),
+          ),
+        ),
+    },
+  ])('warns about missing availability, not out of stock, for $name', async ({ sourceId, control: c, page }) => {
+    const report = await fixtureRun(sourceId, page, [c])
+    const evaluation = report.sources[0].controls[0].evaluation
+    expect(evaluation.outcome).toBe('WARNING')
+    expect(evaluation.reasons).toEqual([AVAILABILITY_MISSING, NO_STOCK_STATUS])
+    expect(evaluation.matched).toMatchObject({ inStock: false, stockEvidence: 'unknown' })
+    expect(evaluation.extraction).toMatchObject({ missingAvailability: 1 })
+    expect(report.sources[0].status).toBe('WARNING')
+
+    const dir = await writeHealthReport(report, reportDir())
+    const investigation = readReport(dir, 'investigation.md')
+    expect(investigation).toContain('| stock unknown (no stock status) |')
+    expect(investigation).toContain('1 without stock status')
+    expect(investigation).toContain(AVAILABILITY_MISSING)
+    expect(investigation).toContain('Hypothesis (unverified): Listings were extracted without a recognised stock status')
+    expect(investigation).not.toContain(REPORTED_OUT_OF_STOCK)
+    expect(readReport(dir, 'summary.md')).toContain('stock unknown (no stock status)')
+    expect(JSON.parse(readReport(dir, 'results.json')).sources[0].controls[0].matched).toMatchObject({ inStock: false, stockEvidence: 'unknown' })
+  })
+
+  it('keeps a reported out-of-stock listing distinct from an available one', async () => {
+    const report = await fixtureRun('drinkas', () => extractionPayload(extractDrinkas(fixture('drinkas.html'))), [drinkasBitter, drinkasNegroni])
+    const [available, soldOut] = report.sources[0].controls.map((c) => c.evaluation)
+    expect(available).toMatchObject({ outcome: 'PASS', reasons: [], matched: { inStock: true, stockEvidence: 'reported' } })
+    expect(soldOut).toMatchObject({ outcome: 'WARNING', reasons: [REPORTED_OUT_OF_STOCK], matched: { inStock: false, stockEvidence: 'reported' } })
+    expect(soldOut.extraction).toMatchObject({ missingAvailability: 0 })
+
+    const dir = await writeHealthReport(report, reportDir())
+    const investigation = readReport(dir, 'investigation.md')
+    expect(investigation).toContain('| out of stock (reported) |')
+    expect(investigation).toContain('0 without stock status')
+    expect(investigation).not.toContain('stock unknown')
+    expect(investigation).not.toContain(AVAILABILITY_MISSING)
+    const [a, s] = JSON.parse(readReport(dir, 'results.json')).sources[0].controls
+    expect(a.matched).toMatchObject({ inStock: true, stockEvidence: 'reported' })
+    expect(s.matched).toMatchObject({ inStock: false, stockEvidence: 'reported' })
+  })
+
+  it('accepts inferred availability from a source that does not report stock', async () => {
+    const amber = control({
+      id: 'a.1',
+      sourceId: 'amberdrinks',
+      query: 'Rooster Rojo',
+      expectedProduct: 'Rooster Rojo Blanco',
+      nameTokens: ['rooster', 'rojo', 'blanco'],
+      volumeMl: 50,
+      referenceUrl: 'https://www.amberdrinks.lt/tequila-rooster-rojo-blanco-0-8',
+    })
+    const report = await fixtureRun('amberdrinks', () => extractionPayload(extractAmberdrinks(fixture('amberdrinks.html'))), [amber])
+    expect(report.sources[0].controls[0].evaluation).toMatchObject({ outcome: 'PASS', reasons: [], matched: { inStock: true, stockEvidence: 'inferred' } })
+
+    const dir = await writeHealthReport(report, reportDir())
+    expect(readReport(dir, 'summary.md')).toContain('in stock (inferred)')
+    expect(JSON.parse(readReport(dir, 'results.json')).sources[0].controls[0].matched).toMatchObject({ inStock: true, stockEvidence: 'inferred' })
   })
 })

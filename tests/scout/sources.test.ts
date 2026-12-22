@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from 'node:fs'
+import { mkdtempSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { FileCache } from '@/lib/scout/cache'
@@ -20,8 +20,8 @@ import {
 import { absoluteUrl, detectBlockedPage, extractionPayload, withRequestLog, type RequestRecord } from '@/lib/scout/sources/http'
 import { extractVynomeka, parseVynomeka, searchVynomeka, vynomeka } from '@/lib/scout/sources/vynomeka'
 import { anereta, extractWoo, parseWoo, type WooProduct } from '@/lib/scout/sources/woocommerce'
+import { editCard, fixture, type CardEdit } from './fixture-edit'
 
-const fixture = (name: string) => readFileSync(path.join(__dirname, 'fixtures', name), 'utf8')
 const json = (name: string) => JSON.parse(fixture(name))
 
 describe('source parsers (saved fixtures)', () => {
@@ -382,6 +382,96 @@ describe('source failure classification', () => {
     expect(amber.every((o) => o.inStock && o.stockEvidence === 'inferred')).toBe(true)
     const listings = fixture('vynomeka.html').replace(/<span class="[^"]*in-stock-icon[^"]*"[^>]*>/, '<span>')
     expect(parseVynomeka(listings).filter((o) => o.stockEvidence === 'unknown')).toHaveLength(1)
+  })
+
+  describe('stock evidence from edited real fixtures', () => {
+    const DRINKAS_CARD = '.product-thumb'
+    const BITTER = 'Campari Bitter 25% Vol. 1l'
+    const stockOf = (offers: { title: string; inStock: boolean; stockEvidence: string }[], title: string) => {
+      const offer = offers.find((o) => o.title.startsWith(title))
+      return offer ? [offer.inStock, offer.stockEvidence] : 'offer missing'
+    }
+
+    it('reads Drinkas stock badges: green and orange (low stock) are available, red is sold out', () => {
+      const payload = extractionPayload(extractDrinkas(fixture('drinkas.html')))
+      expect(stockOf(payload.offers, BITTER)).toEqual([true, 'reported']) // green "Yra 100+ vnt."
+      expect(stockOf(payload.offers, 'Campari Bitter 25% Vol. 3l su pilstymo antgaliu')).toEqual([true, 'reported']) // orange "Liko tik 1 vnt."
+      expect(stockOf(payload.offers, 'Campari NEGRONI')).toEqual([false, 'reported']) // red "Išparduota"
+      expect(payload.extraction).toMatchObject({ listings: 9, parsed: 9, missingAvailability: 0 })
+      expect(payload.warning).toBeUndefined()
+    })
+
+    it.each<[string, CardEdit]>([
+      ['a missing badge', (card) => card.find('.stock-status').remove()],
+      ['a badge without a colour', (card) => card.find('.stock-status').attr('class', 'stock-status')],
+      ['an unrecognised colour', (card) => card.find('.stock-status').attr('class', 'stock-status blue')],
+      ['conflicting colours', (card) => card.find('.stock-status').attr('class', 'stock-status green red')],
+    ])('keeps a Drinkas offer with %s visible but never as available', (_, edit) => {
+      const payload = extractionPayload(extractDrinkas(editCard(fixture('drinkas.html'), DRINKAS_CARD, BITTER, edit)))
+      expect(payload.offers).toHaveLength(9)
+      expect(stockOf(payload.offers, BITTER)).toEqual([false, 'unknown'])
+      expect(payload.extraction).toMatchObject({ listings: 9, parsed: 9, missingAvailability: 1 })
+      expect(payload.warning).toBe('1 listings had no stock status')
+    })
+
+    it('reads Rimi availability from the add-to-cart and similar-products controls', () => {
+      const RIMI_CARD = '.js-product-container'
+      const APERITIF = 'Biteris CAMPARI APERITIF'
+      const extract = (html: string) => extractionPayload(extractRimi(html))
+      const edited = (edit: CardEdit) => extract(editCard(fixture('rimi.html'), RIMI_CARD, APERITIF, edit))
+      // Live sold-out cards (2026-12-22) replace the cart form with this message and a similar-products button.
+      const soldOutMarkup = (card: Parameters<CardEdit>[0]) => {
+        card.find('.js-add-to-cart').remove()
+        card.find('.card__price-wrapper').html('<p class="card__price-per"> Šiuo metu prekės nėra </p>')
+        card.find('.card__details-inner').append('<button class="button -secondary -small js-open-similar-products card__similar-btn"> Peržiūrėti panašius produktus </button>')
+      }
+
+      const normal = extract(fixture('rimi.html'))
+      expect(normal.offers.map((o) => [o.inStock, o.stockEvidence])).toEqual([
+        [true, 'reported'],
+        [true, 'reported'],
+      ])
+      expect(normal.warning).toBeUndefined()
+
+      const soldOut = edited(soldOutMarkup)
+      expect(stockOf(soldOut.offers, APERITIF)).toEqual([false, 'reported'])
+      expect(soldOut.extraction).toMatchObject({ listings: 2, parsed: 2, missingAvailability: 0 })
+      expect(soldOut.warning).toBeUndefined()
+
+      const disabled = edited((card) => card.addClass('-disabled'))
+      expect(stockOf(disabled.offers, APERITIF)).toEqual([false, 'reported'])
+      expect(disabled.warning).toBeUndefined()
+
+      const noCart = edited((card) => card.find('.js-add-to-cart').remove())
+      expect(stockOf(noCart.offers, APERITIF)).toEqual([false, 'unknown'])
+      expect(noCart.extraction).toMatchObject({ listings: 2, parsed: 2, missingAvailability: 1 })
+      expect(noCart.warning).toBe('1 listings had no stock status')
+
+      const conflicting = edited((card) => card.find('.card__details-inner').append('<button class="js-open-similar-products"></button>'))
+      expect(stockOf(conflicting.offers, APERITIF)).toEqual([false, 'unknown'])
+      expect(conflicting.warning).toBe('1 listings had no stock status')
+    })
+
+    it('reports a Baltic XL card without its in-stock icon as missing availability', () => {
+      const title = 'Aperityvas-Campari Bitter 25% 1L'
+      const html = editCard(fixture('balticxl.html'), '.product-item[data-pid]', title, (card) => card.find('.in-stock-icon').remove())
+      const payload = extractionPayload(extractBalticXl(html))
+      expect(stockOf(payload.offers, title)).toEqual([false, 'unknown'])
+      expect(payload.extraction).toMatchObject({ listings: 6, parsed: 6, missingAvailability: 1 })
+      expect(payload.warning).toBe('1 listings had no stock status')
+    })
+
+    it('separates SmartAkcija offers without availability from reported out-of-stock offers', () => {
+      const page = fixture('smartakcija-product.html')
+      const vynoteka = (html: string) =>
+        parseSmartAkcijaProduct(html, 'https://smartakcija.lt/product/aperityvas-aperol-11-0-7-l', new Date('2026-12-18T12:00:00.000Z')).find(
+          (o) => o.storeId === 'vynoteka',
+        )!
+      const soldOut = vynoteka(page.replace('schema.org/InStock', 'schema.org/OutOfStock'))
+      expect(soldOut).toMatchObject({ inStock: false, stockEvidence: 'reported', trusted: false, rejectionReasons: ['not-in-stock'] })
+      const unknown = vynoteka(page.replace(/"availability": "https:\/\/schema\.org\/InStock",\s*/, ''))
+      expect(unknown).toMatchObject({ inStock: false, stockEvidence: 'unknown', trusted: false, rejectionReasons: ['availability-unknown'] })
+    })
   })
 
   it('counts Pricelio items without a usable price as unreadable', () => {
