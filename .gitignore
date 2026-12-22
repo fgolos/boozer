@@ -41,3 +41,7 @@ next-env.d.ts
 # Test coverage
 coverage/
 .vercel/
+
+# Scout local search cache and source-health reports
+/.cache/
+/reports/

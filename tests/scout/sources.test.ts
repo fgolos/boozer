@@ -1,0 +1,612 @@
+import { mkdtempSync, readFileSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { FileCache } from '@/lib/scout/cache'
+import { searchSource } from '@/lib/scout/service'
+import { amberdrinks, extractAmberdrinks, parseAmberdrinks } from '@/lib/scout/sources/amberdrinks'
+import { balticxl, extractBalticXl, parseBalticXl } from '@/lib/scout/sources/balticxl'
+import { extractDrinkas, parseDrinkas } from '@/lib/scout/sources/drinkas'
+import { gerimas, parseGerimas } from '@/lib/scout/sources/gerimas'
+import { extractPricelio, parsePricelio } from '@/lib/scout/sources/pricelio'
+import { parsePrike } from '@/lib/scout/sources/prike'
+import { extractRimi, parseRimi, rimi } from '@/lib/scout/sources/rimi'
+import {
+  isSameSmartAkcijaOffer,
+  mapSmartAkcijaOffer,
+  matchesSmartAkcijaProduct,
+  parseSmartAkcijaProduct,
+  parseSmartAkcijaSearchResults,
+} from '@/lib/scout/sources/smartakcija'
+import { absoluteUrl, detectBlockedPage, extractionPayload, withRequestLog, type RequestRecord } from '@/lib/scout/sources/http'
+import { extractVynomeka, parseVynomeka, searchVynomeka, vynomeka } from '@/lib/scout/sources/vynomeka'
+import { anereta, extractWoo, parseWoo, type WooProduct } from '@/lib/scout/sources/woocommerce'
+
+const fixture = (name: string) => readFileSync(path.join(__dirname, 'fixtures', name), 'utf8')
+const json = (name: string) => JSON.parse(fixture(name))
+
+describe('source parsers (saved fixtures)', () => {
+  it('woocommerce (anereta)', () => {
+    const offers = parseWoo(json('anereta.json'), 'anereta')
+    const bitter = offers.find((o) => o.title === 'Likeris Campari Bitter 1L')
+    expect(bitter).toMatchObject({ price: 29.9, volumeL: 1, inStock: true, channel: 'online', storeName: 'Anereta' })
+    expect(bitter?.url).toContain('anereta.lt/produktas/')
+  })
+
+  it('woocommerce (bottlery)', () => {
+    expect(parseWoo(json('bottlery.json'), 'bottlery')[0]).toMatchObject({ title: 'CAMPARI', price: 29.99, volumeL: 1 })
+  })
+
+  it('woocommerce (winemaker)', () => {
+    const offers = parseWoo(json('winemaker.json'), 'winemaker')
+    expect(offers.find((o) => o.title.includes('Chianti'))).toMatchObject({
+      price: 24.95,
+      volumeL: 0.75,
+      inStock: true,
+      storeName: 'Wine Maker',
+    })
+    expect(offers.find((o) => o.title.includes('Chianti'))?.url).toBe('https://winemaker.lt/tenuta-di-nozzole-chianti-classico-docg-075l/')
+  })
+
+  it('woocommerce (prike) reads size/abv from attributes when the title has neither, and decodes entities', () => {
+    const offers = parsePrike(json('prike.json'))
+    expect(offers.find((o) => o.title.startsWith('Maori Bay'))).toMatchObject({ price: 9.99, volumeL: 0.75, abv: 12.5 })
+    expect(offers.find((o) => o.title === 'B&G White 0% alcohol free wine')).toMatchObject({
+      price: 6.99,
+      regularPrice: 8.99,
+      volumeL: 0.75,
+      abv: 0,
+    })
+  })
+
+  it('woocommerce (prike) prefers a title-stated size over the Size attribute, and skips non-bottle measurements', () => {
+    const offers = parsePrike(json('prike.json'))
+    expect(offers.find((o) => o.title.includes('FRENCH BLOOM'))).toMatchObject({ volumeL: 0.375, inStock: false })
+    expect(offers.find((o) => o.title.includes('carafe'))).toMatchObject({ volumeL: null })
+  })
+
+  it('shopify suggest (gerimas)', () => {
+    const offers = parseGerimas(json('gerimas-suggest.json'))
+    expect(offers[0]).toMatchObject({ title: 'CAMPARI Bitter 1L (25%)', price: 24.99, volumeL: 1, abv: 25 })
+    expect(offers[0].url).toBe('https://gerimas.lt/products/campari-bitter-1l-26')
+    expect(offers[0].urlKind).toBe('product')
+  })
+
+  it('rimi html', () => {
+    const offers = parseRimi(fixture('rimi.html'))
+    expect(offers.map((o) => [o.price, o.volumeL])).toEqual([
+      [30.69, 1],
+      [25.79, 0.7],
+    ])
+    expect(offers[0].url).toMatch(/^https:\/\/www\.rimi\.lt\/e-parduotuve\/lt\/produktai\/.+\/p\/102195$/)
+    expect(offers[0].imageUrl).toContain('cloudinary')
+  })
+
+  it('drinkas html', () => {
+    const offers = parseDrinkas(fixture('drinkas.html'))
+    expect(offers.length).toBeGreaterThan(3)
+    expect(offers.find((o) => o.title === 'Campari Bitter 25% Vol. 1l')).toMatchObject({
+      price: 23.99,
+      volumeL: 1,
+      inStock: true,
+      url: 'https://drinkas.lt/lt/campari-bitter-25-vol-1l',
+      shelfPriceEstimateEligible: false,
+    })
+  })
+
+  it('baltic xl html', () => {
+    const offers = parseBalticXl(fixture('balticxl.html'))
+    const matchingOffers = offers.filter((o) => o.title === 'Aperityvas-Campari Bitter 25% 1L')
+    expect(matchingOffers).toHaveLength(1)
+    expect(offers.every((offer) => offer.channel === 'online')).toBe(true)
+    expect(matchingOffers[0]).toMatchObject({
+      price: 30.49,
+      volumeL: 1,
+      inStock: true,
+      channel: 'online',
+      url: 'https://www.balticxl.lt/aperityvas-campari-bitter-25-1l',
+    })
+  })
+
+  it('amberdrinks html', () => {
+    const offers = parseAmberdrinks(fixture('amberdrinks.html'))
+    expect(offers.length).toBeGreaterThan(5)
+    expect(offers.find((o) => o.title === 'Rooster Rojo Blanco')).toMatchObject({
+      price: 3.09,
+      volumeL: 0.05,
+      abv: 38,
+      inStock: true,
+      channel: 'offline',
+      url: 'https://www.amberdrinks.lt/tequila-rooster-rojo-blanco-0-8',
+    })
+    expect(offers.find((o) => o.title === 'Rooster Rojo Ahumado')).toMatchObject({ price: 33.99, volumeL: 0.7, abv: 40 })
+  })
+
+  it('vynomeka html reads split euro/cent prices, discounts and product identity', () => {
+    const offers = parseVynomeka(fixture('vynomeka.html'))
+    expect(offers).toHaveLength(10)
+    expect(offers.every((o) => o.storeId === 'vynomeka' && o.storeName === 'Vynomeka' && o.channel === 'online')).toBe(true)
+    expect(offers.find((o) => o.url === 'https://www.vynomeka.lt/viskis-jameson-07-l')).toMatchObject({
+      title: 'Viskis Jameson 0,7 l',
+      price: 21.95,
+      regularPrice: null,
+      volumeL: 0.7,
+      packCount: 1,
+      inStock: true,
+      urlKind: 'product',
+      sourceProductId: '612',
+      imageUrl: 'https://www.vynomeka.lt/images/uploader/vi/384x288.g/viskis-jameson-07-l-2-1.jpg',
+    })
+    expect(offers.find((o) => o.title === 'Viskis Jameson 0,05 l mini')).toMatchObject({ price: 3.85, volumeL: 0.05 })
+    expect(offers.find((o) => o.title === 'Putojanti arbata T Chai 0,75 l')).toMatchObject({ price: 8.45, regularPrice: 11.3 })
+    expect(offers.some((o) => o.ean)).toBe(false)
+  })
+
+  it('pricelio skips online Rimi rows covered by its adapter and maps chain shelf prices', () => {
+    const offers = parsePricelio(json('pricelio.json'), 'campari')
+    expect(offers.map((o) => o.storeId)).toEqual(['iki', 'maxima'])
+    expect(offers[1]).toMatchObject({ price: 19.99, regularPrice: 24.95, volumeL: 0.7, storeName: 'Maxima / Barbora' })
+    expect(offers[1].url).toBe('https://barbora.lt/paieska?q=campari')
+    expect(offers[1].urlKind).toBe('search')
+  })
+
+  it('keeps offline Rimi prices alongside the dedicated online adapter', () => {
+    const offers = parsePricelio(
+      [
+        {
+          name: 'Campari Bitter 700 ml',
+          image_url: null,
+          pack_size_value: 700,
+          pack_size_unit: 'ml',
+          best_price: 19.99,
+          best_source: 'FLYER',
+          store_chain: 'Rimi',
+          old_price: null,
+          actual_price: null,
+          updated_at: null,
+        },
+        {
+          name: 'Campari Bitter 700 ml',
+          image_url: null,
+          pack_size_value: 700,
+          pack_size_unit: 'ml',
+          best_price: 20.99,
+          best_source: 'ONLINE',
+          store_chain: 'Rimi',
+          old_price: null,
+          actual_price: null,
+          updated_at: null,
+        },
+      ],
+      'campari',
+    )
+    expect(offers).toHaveLength(1)
+    expect(offers[0]).toMatchObject({ storeId: 'rimi', channel: 'offline', price: 19.99 })
+  })
+
+  it('pricelio json maps the Promo Cash&Carry chain to the epromo store', () => {
+    const offers = parsePricelio(
+      [
+        {
+          name: 'Alus CORONA Cero 330 ml',
+          image_url: null,
+          pack_size_value: 330,
+          pack_size_unit: 'ml',
+          best_price: 1.19,
+          best_source: 'FLYER',
+          store_chain: 'Promo Cash&Carry',
+          old_price: 1.59,
+          actual_price: null,
+          updated_at: null,
+        },
+      ],
+      'corona',
+    )
+    expect(offers[0]).toMatchObject({ storeId: 'epromo', storeName: 'Promo Cash&Carry', channel: 'offline', volumeL: 0.33 })
+  })
+
+  it('SmartAkcija search validates query names and requested bottle volume', () => {
+    const results = parseSmartAkcijaSearchResults(fixture('smartakcija-search.html'), 'Aperol 700 ml')
+    expect(results.map((result) => result.url)).toEqual(['https://smartakcija.lt/product/aperol-700'])
+    expect(parseSmartAkcijaSearchResults(fixture('smartakcija-search.html'), 'Coca-Cola 2 l')).toEqual([])
+    expect(matchesSmartAkcijaProduct('Coca-Cola Zero 2 l', 'Gazuotas gД—rimas COCA-COLA ZERO, 2 l')).toBe(true)
+    expect(matchesSmartAkcijaProduct('Coca-Cola 2 l', 'Gazuotas gД—rimas COCA-COLA ZERO, 2 l')).toBe(false)
+    expect(matchesSmartAkcijaProduct('HendrickвЂ™s Gin 700 ml', 'HendrickвЂ™s Gin Neptunia 700 ml')).toBe(false)
+  })
+
+  it('SmartAkcija product parser retains provenance and retailer offers but trusts only fresh, valid observations', () => {
+    const now = new Date('2026-12-18T12:00:00.000Z')
+    const offers = parseSmartAkcijaProduct(
+      fixture('smartakcija-product.html'),
+      'https://smartakcija.lt/product/aperityvas-aperol-11-0-7-l',
+      now,
+    )
+    const vynoteka = offers.find((offer) => offer.storeId === 'vynoteka')
+    const promo = offers.find((offer) => offer.storeId === 'epromo')
+    const gruste = offers.find((offer) => offer.storeId === 'gruste')
+    const wolt = offers.find((offer) => offer.storeId === 'wolt')
+    const rimi = offers.find((offer) => offer.storeId === 'rimi')
+
+    expect(vynoteka).toMatchObject({
+      title: 'Aperityvas APEROL, 11%, 0,7 l',
+      price: 15.99,
+      volumeL: 0.7,
+      ean: '8002230000302',
+      channel: 'online',
+      observedAt: '2026-12-18T03:00:00.000Z',
+      provenanceUrl: 'https://smartakcija.lt/product/aperityvas-aperol-11-0-7-l',
+      trusted: true,
+    })
+    expect(promo).toMatchObject({ promotional: true, validUntil: '2026-12-20T23:59:59.999Z', trusted: true })
+    expect(gruste).toMatchObject({ channel: 'unknown', trusted: false })
+    expect(gruste?.rejectionReasons).toEqual(expect.arrayContaining(['undated', 'promotion-validity-unknown']))
+    expect(wolt?.rejectionReasons).toContain('excluded-retailer')
+    expect(rimi?.rejectionReasons).toContain('stale')
+  })
+
+  it('SmartAkcija deduplication keeps distinct variants, sizes and channels separate', () => {
+    const vynoteka = parseSmartAkcijaProduct(
+      fixture('smartakcija-product.html'),
+      'https://smartakcija.lt/product/aperityvas-aperol-11-0-7-l',
+      new Date('2026-12-18T12:00:00.000Z'),
+    ).find((offer) => offer.storeId === 'vynoteka')!
+    const existing = {
+      storeId: 'vynoteka',
+      storeName: 'Vynoteka',
+      sourceId: 'another-source',
+      title: vynoteka.title,
+      url: 'https://vynoteka.lt/aperol',
+      urlKind: 'product' as const,
+      imageUrl: null,
+      price: 15.99,
+      regularPrice: null,
+      volumeL: 0.7,
+      packCount: 1,
+      abv: 11,
+      inStock: true,
+      stockEvidence: 'reported' as const,
+      channel: 'online' as const,
+      updatedAt: null,
+    }
+
+    expect(isSameSmartAkcijaOffer(vynoteka, existing)).toBe(true)
+    expect(isSameSmartAkcijaOffer({ ...vynoteka, title: 'APEROL SPRITZ 9%, 0,7 l' }, existing)).toBe(false)
+    expect(isSameSmartAkcijaOffer({ ...vynoteka, channel: 'unknown' }, existing)).toBe(false)
+    expect(isSameSmartAkcijaOffer({ ...vynoteka, volumeL: 1 }, existing)).toBe(false)
+  })
+
+  it('maps trusted SmartAkcija offers to Vynoteka and in-store Promo while preserving source details', () => {
+    const offers = parseSmartAkcijaProduct(
+      fixture('smartakcija-product.html'),
+      'https://smartakcija.lt/product/aperityvas-aperol-11-0-7-l',
+      new Date('2026-12-18T12:00:00.000Z'),
+    )
+    const vynoteka = mapSmartAkcijaOffer(offers.find((offer) => offer.storeId === 'vynoteka')!)!
+    const promo = mapSmartAkcijaOffer(offers.find((offer) => offer.storeId === 'epromo')!)!
+    const gruste = offers.find((offer) => offer.storeId === 'gruste')!
+
+    expect(vynoteka).toMatchObject({
+      sourceId: 'smartakcija',
+      storeId: 'vynoteka',
+      channel: 'online',
+      price: 15.99,
+      ean: '8002230000302',
+      updatedAt: '2026-12-18T03:00:00.000Z',
+      provenanceUrl: 'https://smartakcija.lt/product/aperityvas-aperol-11-0-7-l',
+      url: expect.stringContaining('vynoteka.lt'),
+    })
+    expect(promo).toMatchObject({
+      storeId: 'epromo',
+      channel: 'offline',
+      originalChannel: 'online',
+      shelfPriceEstimate: true,
+      stockEvidence: 'inferred',
+      promotional: true,
+      validUntil: '2026-12-20T23:59:59.999Z',
+    })
+    expect(vynoteka.stockEvidence).toBe('reported')
+    expect(mapSmartAkcijaOffer(gruste)).toBeNull()
+  })
+})
+
+describe('absoluteUrl', () => {
+  it('keeps product ids but strips search/tracking params', () => {
+    expect(absoluteUrl('https://drinkas.lt/index.php?route=product/product&product_id=22412&search=lillet', 'https://drinkas.lt')).toBe(
+      'https://drinkas.lt/index.php?route=product%2Fproduct&product_id=22412',
+    )
+    expect(absoluteUrl('/products/campari?_pos=1&_sid=abc&_ss=r', 'https://gerimas.lt')).toBe('https://gerimas.lt/products/campari')
+  })
+})
+
+
+describe('source failure classification', () => {
+  const htmlResponse = (body: string, status = 200, type = 'text/html') =>
+    vi.fn().mockResolvedValue(new Response(body, { status, headers: { 'content-type': type } }))
+  const woo = (overrides: Partial<WooProduct> = {}): WooProduct => ({
+    name: 'Aperol 1L',
+    permalink: 'https://www.anereta.lt/produktas/spiritinis-gerimas-aperol-1l/',
+    prices: { price: '1699', regular_price: '1699', currency_minor_unit: 2 },
+    is_in_stock: true,
+    ...overrides,
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('recognises genuine empty search pages', () => {
+    for (const [extract, name] of [
+      [extractRimi, 'rimi-empty.html'],
+      [extractDrinkas, 'drinkas-empty.html'],
+      [extractBalticXl, 'balticxl-empty.html'],
+      [extractVynomeka, 'vynomeka-empty.html'],
+    ] as const) {
+      const payload = extractionPayload(extract(fixture(name)))
+      expect(payload, name).toMatchObject({ offers: [], extraction: { listings: 0, parsed: 0 } })
+      expect(payload.warning, name).toBeUndefined()
+    }
+  })
+
+  it('treats a page without listings or an empty-results message as a structure failure', () => {
+    const changed = '<html><body><div class="new-search-layout"><article>Aperol</article></div></body></html>'
+    for (const extract of [extractRimi, extractDrinkas, extractBalticXl, extractAmberdrinks, extractVynomeka]) {
+      expect(() => extractionPayload(extract(changed))).toThrow(expect.objectContaining({ name: 'SourceError', kind: 'structure' }))
+    }
+  })
+
+  it('keeps usable offers and warns when some listings cannot be read', () => {
+    const payload = extractionPayload(
+      extractWoo([woo(), woo({ name: 'Broken', prices: { price: 'abc', regular_price: '', currency_minor_unit: 2 } })], 'anereta'),
+    )
+    expect(payload.offers).toHaveLength(1)
+    expect(payload.warning).toBe('1 of 2 listings could not be read (missing title or price)')
+    expect(payload.extraction).toEqual({ listings: 2, parsed: 1, unreadable: 1, missingAvailability: 0 })
+  })
+
+  it('flags missing stock status instead of silently reporting availability', () => {
+    const noStock: Partial<WooProduct> = woo()
+    delete noStock.is_in_stock
+    const payload = extractionPayload(extractWoo([noStock as WooProduct], 'anereta'))
+    expect(payload.offers[0].inStock).toBe(false)
+    expect(payload.offers[0].stockEvidence).toBe('unknown')
+    expect(payload.warning).toBe('1 listings had no stock status')
+  })
+
+  it('labels whether stock was reported, inferred or unknown without changing availability', () => {
+    const evidence = (offers: { stockEvidence: string }[]) => [...new Set(offers.map((o) => o.stockEvidence))]
+    expect(evidence(parseRimi(fixture('rimi.html')))).toEqual(['reported'])
+    expect(evidence(parseDrinkas(fixture('drinkas.html')))).toEqual(['reported'])
+    expect(evidence(parseBalticXl(fixture('balticxl.html')))).toEqual(['reported'])
+    expect(evidence(parseVynomeka(fixture('vynomeka.html')))).toEqual(['reported'])
+    expect(evidence(parseGerimas(json('gerimas-suggest.json')))).toEqual(['reported'])
+    // Pricelio and Amber Drinks list prices without stock data; offers stay in stock but are marked as inferred.
+    const pricelio = parsePricelio(json('pricelio.json'), 'campari')
+    const amber = parseAmberdrinks(fixture('amberdrinks.html'))
+    expect(pricelio.every((o) => o.inStock && o.stockEvidence === 'inferred')).toBe(true)
+    expect(amber.every((o) => o.inStock && o.stockEvidence === 'inferred')).toBe(true)
+    const listings = fixture('vynomeka.html').replace(/<span class="[^"]*in-stock-icon[^"]*"[^>]*>/, '<span>')
+    expect(parseVynomeka(listings).filter((o) => o.stockEvidence === 'unknown')).toHaveLength(1)
+  })
+
+  it('counts Pricelio items without a usable price as unreadable', () => {
+    const items = json('pricelio.json')
+    const extraction = extractPricelio([...items, { ...items[0], best_price: null }], 'campari')
+    expect(extraction.unreadable).toBe(1)
+  })
+
+  it('does not count Amber Drinks "Starting at" bundles as unreadable', () => {
+    expect(extractAmberdrinks(fixture('amberdrinks.html'))).toMatchObject({ listings: 13, unreadable: 0 })
+  })
+
+  it('classifies malformed and unexpected JSON as format errors', async () => {
+    vi.stubGlobal('fetch', htmlResponse('<html>oops</html>', 200, 'application/json'))
+    await expect(gerimas.search('aperol', AbortSignal.timeout(1_000))).rejects.toMatchObject({ kind: 'format' })
+    vi.stubGlobal('fetch', htmlResponse('{"unexpected":true}', 200, 'application/json'))
+    await expect(gerimas.search('aperol', AbortSignal.timeout(1_000))).rejects.toMatchObject({ kind: 'format' })
+    vi.stubGlobal('fetch', htmlResponse('{"code":"rest_no_route"}', 200, 'application/json'))
+    await expect(anereta.search('aperol', AbortSignal.timeout(1_000))).rejects.toMatchObject({ kind: 'format' })
+  })
+
+  it('classifies bot-protection pages and refused requests as access failures', async () => {
+    vi.stubGlobal('fetch', htmlResponse(fixture('amberdrinks-anubis.html')))
+    await expect(amberdrinks.search('stoli', AbortSignal.timeout(1_000))).rejects.toMatchObject({
+      kind: 'access',
+      message: 'Blocked by bot protection (Anubis human-verification page)',
+    })
+    vi.stubGlobal('fetch', htmlResponse('Forbidden', 403))
+    await expect(rimi.search('aperol', AbortSignal.timeout(1_000))).rejects.toMatchObject({ kind: 'access', status: 403, message: 'HTTP 403' })
+    vi.stubGlobal('fetch', htmlResponse('Server error', 502))
+    await expect(balticxl.search('aperol', AbortSignal.timeout(1_000))).rejects.toMatchObject({ kind: 'http', status: 502 })
+  })
+
+  it('uses a neutral user agent for Amber Drinks requests', async () => {
+    const fetchMock = htmlResponse(fixture('amberdrinks.html'))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await amberdrinks.search('stoli', AbortSignal.timeout(1_000))
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://www.amberdrinks.lt/catalogsearch/result/?q=stoli',
+      expect.objectContaining({ headers: expect.objectContaining({ 'user-agent': 'price-check/1.0' }) }),
+    )
+  })
+
+  it('keeps the existing user agent for other sources', async () => {
+    const fetchMock = htmlResponse(fixture('balticxl.html'))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await balticxl.search('aperol', AbortSignal.timeout(1_000))
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ headers: expect.objectContaining({ 'user-agent': expect.stringContaining('Chrome/130.0') }) }),
+    )
+  })
+
+  it('records requests and bodies only inside a request log', async () => {
+    vi.stubGlobal('fetch', htmlResponse(fixture('balticxl-empty.html')))
+    const records: RequestRecord[] = []
+    await withRequestLog(records, () => balticxl.search('qzxwvjkq', AbortSignal.timeout(1_000)))
+    expect(records).toEqual([expect.objectContaining({ via: 'direct', status: 200, body: expect.stringContaining('nerasta') })])
+  })
+
+  it('recognises Cloudflare challenges but not ordinary pages', () => {
+    expect(detectBlockedPage('<html><head><title>Just a moment...</title></head></html>')).toBe('Cloudflare challenge page')
+    expect(detectBlockedPage(fixture('rimi.html'))).toBeNull()
+    expect(detectBlockedPage(fixture('vynomeka.html'))).toBeNull()
+  })
+
+  describe('vynomeka', () => {
+    const card = (pid: number, price: string, stock = true) =>
+      `<div class="product product-item" data-pid="${pid}"><div class="item-image-wrapper">` +
+      `${stock ? '<span class="in-stock-icon">&nbsp;</span>' : ''}</div>` +
+      `<a class="item-title" href="https://www.vynomeka.lt/p-${pid}"><span content="Product ${pid} 0,7 l">Product ${pid} 0,7 l</span></a>` +
+      `<strong class="pr vv price">${price}&nbsp;<span>€</span></strong></div>`
+    const page = (total: number, cards: string[]) =>
+      `<ul id="middle_blocks"><li><h2>Ieškojote: <span>x</span>. Rasta prekių: <span class="fwb">${total}</span></h2>` +
+      `<div class="product-list flex">${cards.join('')}</div></li></ul>`
+    const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => card(from + i, '9<sup>99</sup>'))
+
+    it('counts malformed split prices as unreadable instead of misreading them', () => {
+      const html = fixture('vynomeka.html')
+        .replace('21<sup class="fs0 fwn">95</sup>', '21<sup class="fs0 fwn">9</sup>')
+        .replace('3<sup class="fs0 fwn">85</sup>', 'Kaina<sup class="fs0 fwn">85</sup>')
+      const payload = extractionPayload(extractVynomeka(html))
+      expect(payload.offers).toHaveLength(8)
+      expect(payload.offers.some((o) => o.price > 1000)).toBe(false)
+      expect(payload.warning).toBe('2 of 10 listings could not be read (missing title or price)')
+    })
+
+    it('rejects cents moved out of <sup> instead of reading prices 100x too high', () => {
+      const allSmall = fixture('vynomeka.html').replaceAll('<sup class="fs0 fwn">', '<small class="fs0 fwn">').replaceAll('</sup>', '</small>')
+      const payload = extractionPayload(extractVynomeka(allSmall))
+      expect(payload.offers).toEqual([])
+      expect(payload.warning).toBe('10 of 10 listings could not be read (missing title or price)')
+
+      for (const cents of ['<small>85</small>', '<span>85</span>']) {
+        const html = fixture('vynomeka.html').replace('3<sup class="fs0 fwn">85</sup>', `3${cents}`)
+        const mini = extractionPayload(extractVynomeka(html))
+        expect(mini.offers, cents).toHaveLength(9)
+        expect(mini.offers.some((o) => o.price >= 100), cents).toBe(false)
+        expect(mini.warning, cents).toBe('1 of 10 listings could not be read (missing title or price)')
+      }
+    })
+
+    it('accepts unambiguous decimal prices', () => {
+      const html = fixture('vynomeka.html')
+        .replace('21<sup class="fs0 fwn">95</sup>', '21,95')
+        .replace('3<sup class="fs0 fwn">85</sup>', '<span>3.85</span>')
+      const payload = extractionPayload(extractVynomeka(html))
+      expect(payload.warning).toBeUndefined()
+      expect(payload.offers.find((o) => o.url === 'https://www.vynomeka.lt/viskis-jameson-07-l')?.price).toBe(21.95)
+      expect(payload.offers.map((o) => o.price)).toContain(3.85)
+    })
+
+    it('flags listings without a stock marker', () => {
+      const payload = extractionPayload(extractVynomeka(page(2, [card(1, '9<sup>99</sup>'), card(2, '5<sup>00</sup>', false)])))
+      expect(payload.offers.map((o) => [o.price, o.inStock])).toEqual([
+        [9.99, true],
+        [5, false],
+      ])
+      expect(payload.warning).toBe('1 listings had no stock status')
+    })
+
+    it('reads further result pages, de-duplicates listings and keeps results when a later page fails', async () => {
+      const pages: Record<string, string> = {
+        'https://www.vynomeka.lt/paieska?q=Monin': page(70, [card(1, '9<sup>99</sup>'), card(2, '8<sup>50</sup>')]),
+        'https://www.vynomeka.lt/paieska?q=Monin&offset=32': page(70, [card(2, '8<sup>50</sup>'), card(3, '7<sup>25</sup>')]),
+      }
+      const fetchPage = vi.fn(async (url: string) => {
+        if (!pages[url]) throw new Error('HTTP 502')
+        return pages[url]
+      })
+      const payload = await searchVynomeka('Monin', AbortSignal.timeout(1_000), fetchPage)
+      expect(fetchPage.mock.calls.map(([url]) => url)).toEqual([
+        'https://www.vynomeka.lt/paieska?q=Monin',
+        'https://www.vynomeka.lt/paieska?q=Monin&offset=32',
+        'https://www.vynomeka.lt/paieska?q=Monin&offset=64',
+      ])
+      expect(payload.offers.map((o) => o.sourceProductId)).toEqual(['1', '2', '3'])
+      expect(payload.warning).toBe('results page 3 could not be loaded (HTTP 502)')
+    })
+
+    it('caps pagination and warns that cheaper listings may be missing', async () => {
+      const fetchPage = vi.fn(async (url: string) => {
+        const offset = Number(/offset=(\d+)/.exec(url)?.[1] ?? 0)
+        return page(801, range(offset + 1, offset + 32))
+      })
+      const payload = await searchVynomeka('vynas', AbortSignal.timeout(1_000), fetchPage)
+      expect(fetchPage).toHaveBeenCalledTimes(4)
+      expect(payload.offers).toHaveLength(128)
+      expect(payload.warning).toBe('only the 128 most expensive of 801 results were read; refine the search')
+    })
+
+    describe('46-result search with a full first page', () => {
+      const first = 'https://www.vynomeka.lt/paieska?q=Monin'
+      const search = (page2: string) =>
+        searchVynomeka('Monin', AbortSignal.timeout(1_000), async (url) => (url === first ? page(46, range(1, 32)) : page2))
+
+      it('reads both pages without warnings', async () => {
+        const payload = await search(page(46, range(33, 46)))
+        expect(payload.offers).toHaveLength(46)
+        expect(payload.warning).toBeUndefined()
+        expect(payload.extraction).toMatchObject({ listings: 46, parsed: 46, unreadable: 0 })
+      })
+
+      it('tolerates legitimate overlap when stock shifts between pages', async () => {
+        const payload = await search(page(46, range(31, 45)))
+        expect(payload.offers).toHaveLength(45)
+        expect(payload.warning).toBeUndefined()
+      })
+
+      it('warns when the second page is not recognised', async () => {
+        const payload = await search('<html><body><h1>Techniniai darbai</h1></body></html>')
+        expect(payload.offers).toHaveLength(32)
+        expect(payload.warning).toBe('results page 2 was not recognised')
+      })
+
+      it('warns when the second page is unexpectedly empty', async () => {
+        const payload = await search(page(46, []))
+        expect(payload.offers).toHaveLength(32)
+        expect(payload.warning).toBe('results page 2 unexpectedly had no listings')
+      })
+
+      it('warns when the second page only repeats the first', async () => {
+        const payload = await search(page(46, range(1, 32)))
+        expect(payload.offers).toHaveLength(32)
+        expect(payload.extraction).toMatchObject({ listings: 32, parsed: 32 })
+        expect(payload.warning).toBe('results page 2 only repeated earlier listings')
+      })
+
+      it('keeps the warning when the partial result is served from the cache', async () => {
+        const cache = new FileCache(mkdtempSync(path.join(os.tmpdir(), 'scout-vynomeka-')))
+        const source = { ...vynomeka, search: (query: string, signal: AbortSignal) => searchVynomeka(query, signal, async () => page(46, range(1, 32))) }
+        try {
+          const fresh = await searchSource(source, 'Monin', { cache, ttlMs: 60_000 })
+          const cached = await searchSource(source, 'Monin', { cache, ttlMs: 60_000 })
+          expect(fresh).toMatchObject({ cached: false, warning: 'results page 2 only repeated earlier listings' })
+          expect(cached).toMatchObject({ cached: true, warning: 'results page 2 only repeated earlier listings' })
+          expect(cached.offers).toHaveLength(32)
+        } finally {
+          await cache.clear()
+        }
+      })
+    })
+
+    it('warns when pages load but materially fewer results than declared were read', async () => {
+      const pages: Record<string, string> = {
+        'https://www.vynomeka.lt/paieska?q=Monin': page(70, range(1, 32)),
+        'https://www.vynomeka.lt/paieska?q=Monin&offset=32': page(70, range(33, 40)),
+        'https://www.vynomeka.lt/paieska?q=Monin&offset=64': page(70, range(41, 50)),
+      }
+      const payload = await searchVynomeka('Monin', AbortSignal.timeout(1_000), async (url) => pages[url])
+      expect(payload.offers).toHaveLength(50)
+      expect(payload.warning).toBe('only 50 of 70 expected results were read; some products may be missing')
+    })
+
+    it('distinguishes genuine empty searches from blocked or refused requests', async () => {
+      vi.stubGlobal('fetch', htmlResponse(fixture('vynomeka-empty.html')))
+      await expect(vynomeka.search('Disaronno', AbortSignal.timeout(1_000))).resolves.toMatchObject({ offers: [] })
+      vi.stubGlobal('fetch', htmlResponse(fixture('amberdrinks-anubis.html')))
+      await expect(vynomeka.search('Aperol', AbortSignal.timeout(1_000))).rejects.toMatchObject({ kind: 'access' })
+      vi.stubGlobal('fetch', htmlResponse('Forbidden', 403))
+      await expect(vynomeka.search('Aperol', AbortSignal.timeout(1_000))).rejects.toMatchObject({ kind: 'access', status: 403 })
+    })
+  })
+})

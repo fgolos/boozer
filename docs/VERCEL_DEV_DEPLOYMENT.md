@@ -68,6 +68,16 @@ these values:
 - `NEON_MCP_DATABASE_URL` (the restricted DEV gateway connection)
 - `NEXT_PUBLIC_NEON_DATA_API_URL` (the DEV Data API URL)
 
+Scout retailer search (`/api/scout/search`, see [SCOUT.md](SCOUT.md)) also
+needs the residential proxy credentials `SCOUT_SOCKS_USER` and
+`SCOUT_SOCKS_PASS` on Vercel, because Pricelio, Bottlery and SmartAkcija
+block datacenter IPs. Store them as Secrets scoped to Git branch `dev`,
+never project-wide Preview. They are optional for the rest of the app: if
+they are missing, only those Scout sources are expected to fail, with
+`access` errors.
+`SCOUT_SOCKS_HOST`, `SCOUT_CACHE_DIR` and `SCOUT_CACHE_TTL_HOURS` are
+optional overrides; the defaults suit Vercel.
+
 Do not put secret values in Git, issue comments, chat, logs or this runbook.
 Vercel Secret values are write-only after creation; if the existing value is
 not available from an authorized private source, stop and have the owner
