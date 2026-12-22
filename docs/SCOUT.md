@@ -264,12 +264,15 @@ Scout is promoted.
 
 ## Hosting notes
 
-- **Region.** Boozer's functions run in Vercel's default `iad1`; standalone
-  Scout pinned `arn1` (Stockholm) through its own `vercel.json`. The region
-  is unchanged because a project-wide pin would move every Boozer function,
-  and per-route `preferredRegion` is deprecated in this Next.js version.
-  Retailer and proxy round trips from `iad1` are longer; check SmartAkcija
-  latency against its 20 s timeout and the 30 s function limit on DEV.
+- **Region.** Scout runs in the project-wide Boozer function region,
+  Frankfurt (`fra1`), set in `vercel.json` (Issue #50; see
+  [function region](VERCEL_DEV_DEPLOYMENT.md#function-region)). There is no
+  Scout-specific override, and per-route `preferredRegion` is deprecated in
+  this Next.js version. Standalone Scout pinned `arn1` (Stockholm) in its own
+  `vercel.json`. Until Issue #50, Boozer used Vercel's default `iad1`
+  (Washington); the #46 DEV acceptance and both Washington benchmarks were
+  measured there. Check SmartAkcija latency against its 20 s timeout and
+  the 30 s function limit on DEV.
 - **Dependencies.** `cheerio` and `socks-proxy-agent`. `package.json`
   overrides cheerio's `parse5` packages to fix a high-severity advisory;
   `parse5-htmlparser2-tree-adapter` is held at 8.0.0, the last release
@@ -416,8 +419,8 @@ DEV.
   by hand and can go stale.
 - Proxy access depends on one paid account.
 - The Boozer live checks have only run locally with direct access. Behaviour
-  from Vercel, including the proxy path and `iad1` latency, is verified
-  during DEV acceptance.
+  from Vercel, including the proxy path and function-region latency, is
+  verified during DEV acceptance.
 
 ## DEV acceptance checklist
 
