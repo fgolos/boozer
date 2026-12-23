@@ -39,6 +39,11 @@ describe('safe authentication continuation', () => {
     expect(new URL(loginPath(target), 'https://boozer.invalid').searchParams.get('next')).toBe(target)
     expect(safeNext('/auth/mcp-consent?authorization_id=abc')).toBe('/auth/mcp-consent?authorization_id=abc')
   })
+  it('returns to a Scout search after signing in', () => {
+    const target = '/scout?q=Aperol%200.7%20l&returnTo=%2F'
+    expect(new URL(loginPath(target), 'https://boozer.invalid').searchParams.get('next')).toBe(target)
+    expect(safeNext('/scouting')).toBe('/')
+  })
   it.each(['https://evil.example', '//evil.example', '/\\evil.example', '/%2f%2fevil.example', '/%5cevil.example', '/login', '/auth/signout', '/purchases/../login', '/\n/evil.example'])('rejects unsafe continuation %s', value => {
     expect(safeNext(value)).toBe('/')
   })

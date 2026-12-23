@@ -20,4 +20,14 @@ describe('PageHeader', () => {
 
     expect(title.compareDocumentPosition(signout) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
+
+  it('offers Scout beside Sign out only where requested', () => {
+    render(<PageHeader title="Home" scout />)
+    const scout = screen.getByRole('link', { name: 'Scout' })
+    const signout = screen.getByRole('button', { name: 'Sign out' })
+
+    expect(scout.getAttribute('href')).toBe('/scout?returnTo=%2F')
+    expect(scout.closest('form')).toBeNull()
+    expect(scout.compareDocumentPosition(signout) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
 })

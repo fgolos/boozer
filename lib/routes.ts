@@ -8,6 +8,7 @@ export const ROUTES = {
   stores: '/stores',
   storesNew: '/stores/new',
   items: '/items',
+  scout: '/scout',
   itemsNew: '/items/new',
   authSignout: '/auth/signout',
 } as const
@@ -28,5 +29,13 @@ export const route = {
   purchaseNewFromWishlist: (name: string, wishlistId: string, returnTo?: string) => withReturnTo(`${ROUTES.purchasesNew}?name=${encodeURIComponent(name)}&from_wishlist=${encodeURIComponent(wishlistId)}`, returnTo),
   purchasesWithQuery: (q: string) => `${ROUTES.purchases}?q=${encodeURIComponent(q)}`,
   storeDetailWithQuery: (storeId: string, q: string, returnTo?: string) => withReturnTo(`${ROUTES.stores}/${storeId}?q=${encodeURIComponent(q)}`, returnTo),
+  /** Only the product query reaches retailers; `wish` and `returnTo` stay inside Boozer. */
+  scout: (q?: string, { wish, returnTo }: { wish?: string; returnTo?: string } = {}) => {
+    const params = new URLSearchParams()
+    if (q) params.set('q', q)
+    if (wish) params.set('wish', wish)
+    if (returnTo) params.set('returnTo', returnTo)
+    return params.size > 0 ? `${ROUTES.scout}?${params}` : ROUTES.scout
+  },
   itemDetailWithQuery: (itemId: string, q: string, returnTo?: string) => withReturnTo(`${ROUTES.items}/${itemId}?q=${encodeURIComponent(q)}`, returnTo),
 }

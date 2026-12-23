@@ -7,7 +7,7 @@ export function safeNext(value: string | null | undefined, fallback = '/'): stri
     const url = new URL(value, localOrigin)
     if (url.origin !== localOrigin || /%(?:2f|5c|00|0a|0d)/i.test(url.pathname)) return fallback
     if (url.pathname !== '/' && url.pathname !== '/auth/mcp-consent' &&
-        !/^\/(purchases|items|stores)(?:\/|$)/.test(url.pathname)) return fallback
+        !/^\/(purchases|items|stores|scout)(?:\/|$)/.test(url.pathname)) return fallback
     return url.pathname + url.search
   } catch {
     return fallback

@@ -1,11 +1,15 @@
-import { ROUTES } from '@/lib/routes'
+import ScoutLink from '@/components/ScoutLink'
+import { ROUTES, route } from '@/lib/routes'
 
 type Props = {
   title?: string
+  /** Show the Scout retailer search action beside Sign out. */
+  scout?: boolean
 }
 
 export default function PageHeader({
   title,
+  scout = false,
 }: Props) {
   return (
     <header className="sticky top-0 z-40 bg-white border-b border-gray-200 shadow-sm">
@@ -17,6 +21,20 @@ export default function PageHeader({
         ) : <div />}
 
         <div className="flex items-center gap-3">
+          {scout && (
+            <ScoutLink
+              href={route.scout(undefined, { returnTo: ROUTES.home })}
+              className="group flex min-h-11 min-w-11 items-center rounded-xl focus-visible:outline-2 focus-visible:outline-indigo-600"
+            >
+              <span className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 text-sm font-semibold text-indigo-700 group-hover:bg-indigo-100 group-active:bg-indigo-200">
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="m20 20-3.5-3.5" />
+                </svg>
+                Scout
+              </span>
+            </ScoutLink>
+          )}
           <form action={ROUTES.authSignout} method="POST">
             <button
               type="submit"
