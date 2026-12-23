@@ -21,13 +21,21 @@ describe('PageHeader', () => {
     expect(title.compareDocumentPosition(signout) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('offers Scout beside Sign out only where requested', () => {
-    render(<PageHeader title="Home" scout />)
+  it('offers Scout beside Sign out only where requested, returning to the page', () => {
+    render(<PageHeader title="Purchases" scout="/purchases" />)
     const scout = screen.getByRole('link', { name: 'Scout' })
     const signout = screen.getByRole('button', { name: 'Sign out' })
 
-    expect(scout.getAttribute('href')).toBe('/scout?returnTo=%2F')
+    expect(scout.getAttribute('href')).toBe('/scout?returnTo=%2Fpurchases')
     expect(scout.closest('form')).toBeNull()
     expect(scout.compareDocumentPosition(signout) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('shows a contextual return action before the title', () => {
+    render(<PageHeader title="Scout" back={<button type="button">‹ Home</button>} />)
+    const back = screen.getByRole('button', { name: '‹ Home' })
+
+    expect(back.compareDocumentPosition(screen.getByRole('heading', { name: 'Scout' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Scout' })).toBeNull()
   })
 })

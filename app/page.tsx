@@ -52,7 +52,7 @@ export default async function DashboardPage() {
 
   return (
     <div className="min-h-screen pb-bottom-nav">
-      <PageHeader title="Home" scout />
+      <PageHeader title="Home" scout={ROUTES.home} />
 
       <main className="max-w-lg mx-auto px-4 pt-4 space-y-5">
         <GeoLocator stores={stores ?? []} />

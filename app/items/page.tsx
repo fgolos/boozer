@@ -55,7 +55,7 @@ export default async function ItemsPage() {
 
   return (
     <div className="min-h-screen pb-bottom-nav">
-      <PageHeader title="Items" />
+      <PageHeader title="Items" scout={ROUTES.items} />
 
       <ItemsList items={itemsWithCounts} />
 

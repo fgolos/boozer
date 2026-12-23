@@ -1,29 +1,36 @@
 import ScoutLink from '@/components/ScoutLink'
+import type { ReactNode } from 'react'
 import { ROUTES, route } from '@/lib/routes'
 
 type Props = {
   title?: string
-  /** Show the Scout retailer search action beside Sign out. */
-  scout?: boolean
+  /** Offers the Scout retailer search beside Sign out, returning to this page's path. */
+  scout?: string
+  /** A contextual return action shown before the title. */
+  back?: ReactNode
 }
 
 export default function PageHeader({
   title,
-  scout = false,
+  scout,
+  back,
 }: Props) {
   return (
     <header className="sticky top-0 z-40 bg-white border-b border-gray-200 shadow-sm">
       <div className="max-w-lg mx-auto px-4 min-h-11 flex items-center justify-between gap-2">
-        {title ? (
-          <h1 className="min-w-0 font-bold text-base sm:text-lg text-gray-900">
-            {title}
-          </h1>
-        ) : <div />}
+        <div className="flex min-w-0 items-center gap-2">
+          {back}
+          {title && (
+            <h1 className="min-w-0 truncate font-bold text-base sm:text-lg text-gray-900">
+              {title}
+            </h1>
+          )}
+        </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-3">
           {scout && (
             <ScoutLink
-              href={route.scout(undefined, { returnTo: ROUTES.home })}
+              href={route.scout(undefined, { returnTo: scout })}
               className="group flex min-h-11 min-w-11 items-center rounded-xl focus-visible:outline-2 focus-visible:outline-indigo-600"
             >
               <span className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 text-sm font-semibold text-indigo-700 group-hover:bg-indigo-100 group-active:bg-indigo-200">

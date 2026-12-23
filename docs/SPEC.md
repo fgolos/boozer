@@ -446,7 +446,7 @@ Wishlist:
 - [ ] `Record purchase` opens prefilled purchase creation, not dashboard search.
 
 Scout:
-- [ ] Home header `Scout`, Wishlist `Find prices` and the purchase edit link open `/scout`; Back returns to the same place and scroll position.
+- [ ] The `Scout` header action on Home, Purchases, Stores and Items, Wishlist `Find prices` and the purchase edit link open `/scout`; the origin-labelled return action in the Scout header returns to the same place and scroll position.
 - [ ] Opening a `/scout?q=` URL does not contact retailers until a search is explicitly started.
 - [ ] Ordinary purchase search remains local and independent from Scout.
 
