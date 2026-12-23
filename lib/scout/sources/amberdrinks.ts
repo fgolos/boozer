@@ -2,9 +2,10 @@ import * as cheerio from 'cheerio'
 import { parseAbv, parseSize } from '../normalize'
 import { getStore } from '../stores'
 import type { Offer } from '../types'
-import { absoluteUrl, extractionPayload, fetchText, type SourceAdapter } from './http'
+import { absoluteUrl, ExternalRedirectError, extractionPayload, fetchText, type SourceAdapter } from './http'
 
 const BASE = 'https://www.amberdrinks.lt'
+const HOSTS = ['www.amberdrinks.lt', 'amberdrinks.lt']
 
 export function parseAmberdrinks(html: string): Offer[] {
   return extractAmberdrinks(html).offers
@@ -54,8 +55,7 @@ export function extractAmberdrinks(html: string) {
       updatedAt: null,
     })
   })
-  // Magento renders "Your search returned no results." (localised) as a notice message. Not yet
-  // observed live (the search page is currently behind a bot check), so this follows Magento's default markup.
+  // Magento renders a localised "no results" notice ("Rezultatų nėra.") for a genuinely empty search.
   const emptyMarker = $('.message.notice, .message.info').length > 0
   return { offers, listings: cards.length, unreadable, emptyMarker }
 }
@@ -65,10 +65,24 @@ export const amberdrinks: SourceAdapter = {
   name: getStore('amberdrinks').name,
   cacheVersion: 2,
   async search(query, signal) {
-    return extractionPayload(
-      extractAmberdrinks(
-        await fetchText(getStore('amberdrinks').searchUrl!(query), signal, undefined, { userAgent: 'price-check/1.0' }),
-      ),
-    )
+    let html: string
+    try {
+      html = await fetchText(getStore('amberdrinks').searchUrl!(query), signal, undefined, {
+        userAgent: 'price-check/1.0',
+        redirectHosts: HOSTS,
+      })
+    } catch (err) {
+      // Merchant-configured search redirects can point at unrelated sites (e.g. "jameson" -> bennet.lt),
+      // which say nothing about Amber's catalogue: report unchecked coverage instead of a failure or "no results".
+      if (err instanceof ExternalRedirectError) {
+        return {
+          offers: [],
+          warning: `Search redirected off-site to ${err.destination}; Amber Drinks results for this query were not checked`,
+          incomplete: true,
+        }
+      }
+      throw err
+    }
+    return extractionPayload(extractAmberdrinks(html))
   },
 }
