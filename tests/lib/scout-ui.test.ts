@@ -2,7 +2,8 @@ import { describe, expect, it, vi, afterEach } from 'vitest'
 import type { Offer } from '@/lib/scout/types'
 import type { WishlistEntry } from '@/lib/types'
 import { QUERY_MAX_LENGTH as API_MAX, QUERY_MIN_LENGTH as API_MIN } from '@/lib/scout/service'
-import { destination, linkLabels, sourceLine, stableOrder, stockLabel } from '@/lib/scout-ui/offer-display'
+import { cardPrices, destination, linkLabels, sourceLine, stableOrder, stockLabel } from '@/lib/scout-ui/offer-display'
+import { DEFAULT_RANK_OPTIONS, sortValue, type RankedOffer } from '@/lib/scout/scoring'
 import { returnLabel, submitMode } from '@/lib/scout-ui/navigation'
 import { addKeyword, excludedBy, keywordsFor, parsePrefs, recordRecent, removeKeyword, removeRecent, RECENT_LIMIT } from '@/lib/scout-ui/preferences'
 import { isCandidateItem, latestReferences, matchPurchase, purchaseComparison, type PurchaseReference } from '@/lib/scout-ui/purchase-match'
@@ -125,6 +126,27 @@ describe('Scout offer display', () => {
 
   it('names the retailer in short link labels for assistive technology', () => {
     expect(linkLabels('website', 'Iki')).toEqual({ text: 'Store website ↗', ariaLabel: 'Store website at Iki (opens in a new tab)' })
+  })
+
+  it('shows the total ranking compares, naming the fee and keeping the product price', () => {
+    const ranked = (overrides: Partial<RankedOffer>) => ({
+      ...offer({ price: 20 }), fulfilment: 'delivery', shipping: 5, shippingEstimated: false, effectiveTotal: 25,
+      shelfPerL: 20 / 0.7, effectivePerL: 25 / 0.7, ...overrides,
+    }) as RankedOffer
+    const cases: [RankedOffer, boolean, Partial<ReturnType<typeof cardPrices>>][] = [
+      [ranked({}), true, { total: 25, feeLabel: 'incl. delivery', productPrice: '€20.00 per bottle' }],
+      [ranked({ shippingEstimated: true }), true, { total: 25, feeLabel: 'incl. est. delivery' }],
+      [ranked({ fulfilment: 'pickup', shipping: 1.99, effectiveTotal: 21.99 }), true, { total: 21.99, feeLabel: 'incl. pickup' }],
+      [ranked({ packCount: 6 }), true, { unit: 'pack', productPrice: '€20.00 per pack' }],
+      [ranked({ shipping: 0, effectiveTotal: 20 }), true, { total: 20, feeLabel: null, productPrice: null }],
+      [ranked({}), false, { total: 20, perL: 20 / 0.7, feeLabel: null, productPrice: null }],
+    ]
+    for (const [ranked, includeShipping, expected] of cases) {
+      const prices = cardPrices(ranked, includeShipping)
+      expect(prices).toMatchObject(expected)
+      expect(prices.total).toBe(sortValue(ranked, { ...DEFAULT_RANK_OPTIONS, sort: 'total', includeShipping }))
+      expect(prices.perL).toBe(sortValue(ranked, { ...DEFAULT_RANK_OPTIONS, sort: 'perL', includeShipping }))
+    }
   })
 
   it('labels the retailer link by its kind', () => {

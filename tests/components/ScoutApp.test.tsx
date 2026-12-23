@@ -521,6 +521,81 @@ describe('Scout page', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3)
   })
 
+  it('emphasises the delivery-inclusive total that ranking uses, keeping the product price visible', async () => {
+    searchPrefs.set({ city: 'Vilnius', sort: 'total', includeShipping: true })
+    const user = userEvent.setup()
+    const { streams } = controllableSearches()
+    render(<ScoutApp wishlist={[]} />)
+    await searchFor(user, 'Aperol')
+    await deliver(streams[0], [
+      { type: 'start', query: 'Aperol', sources: SOURCES },
+      // Gėrimas.lt charges €4.99 delivery below €80; the in-store offer has no fee.
+      ok('drinkas', [offer({ storeId: 'gerimas', storeName: 'Gėrimas.lt', price: 20, url: 'https://gerimas.lt/a' })]),
+      ok('rimi', [offer({ storeId: 'rimi', storeName: 'Rimi', sourceId: 'rimi', channel: 'offline', price: 22, url: 'https://rimi.lt/a' })]),
+    ])
+
+    const emphasised = offerCards().map((card) => card.querySelector('.font-bold')?.textContent)
+    expect(emphasised).toEqual(['€22.00', '€24.99'])
+    const [, delivered] = offerCards()
+    expect(within(delivered).getByText('incl. delivery')).toBeTruthy()
+    expect(within(delivered).getByText('€20.00 per bottle')).toBeTruthy()
+  })
+
+  describe('search origin on Refresh', () => {
+    // The router mock keeps the URL, as the real router does, so Refresh sees the current search's origin.
+    const followUrl = () => mocks.replace.mockImplementation((url: string) => {
+      mocks.params = new URLSearchParams(url.split('?')[1] ?? '')
+    })
+    const lastUrl = () => mocks.replace.mock.lastCall![0] as string
+
+    it('drops a pending Edit query when a recent search starts instead', async () => {
+      recentSearches.set([{ query: 'Campari', searchedAt: '2026-01-01' }])
+      followUrl()
+      const user = userEvent.setup()
+      const { streams } = controllableSearches()
+      render(<ScoutApp wishlist={wishes} />)
+
+      await user.click(screen.getByRole('button', { name: 'Edit query: Aperol' }))
+      await user.click(screen.getByRole('button', { name: 'Campari' }))
+      await deliver(streams[0], [{ type: 'start', query: 'Campari', sources: SOURCES }, ok('drinkas', [offer({ title: 'Campari 0.7 l' })])])
+      await user.click(screen.getByRole('button', { name: 'Refresh' }))
+
+      expect(streams[1].url).toBe('/api/scout/search?q=Campari&refresh=1')
+      expect(lastUrl()).toBe('/scout?q=Campari')
+    })
+
+    it('makes another Wishlist shortcut the origin instead of a pending Edit query', async () => {
+      followUrl()
+      const user = userEvent.setup()
+      const { streams } = controllableSearches()
+      render(<ScoutApp wishlist={wishes} />)
+
+      await user.click(screen.getByRole('button', { name: 'Edit query: Aperol' }))
+      await user.click(screen.getByRole('button', { name: 'Aperol or Campari, max 15 €' }))
+      await deliver(streams[0], [{ type: 'start', query: 'Aperol or Campari, max 15 €', sources: SOURCES }, ok('drinkas', [offer()])])
+      await user.click(screen.getByRole('button', { name: 'Refresh' }))
+
+      expect(lastUrl()).toContain('wish=w-flex')
+      expect(lastUrl()).not.toContain('w-aperol')
+    })
+
+    it('keeps an intentionally edited wish query as the origin, including on Refresh', async () => {
+      followUrl()
+      const user = userEvent.setup()
+      const { streams } = controllableSearches()
+      render(<ScoutApp wishlist={wishes} />)
+
+      await user.click(screen.getByRole('button', { name: 'Edit query: Aperol' }))
+      await user.type(screen.getByRole('searchbox', { name: 'Search retailers' }), ' 1 l{Enter}')
+      expect(lastUrl()).toBe('/scout?q=Aperol+1+l&wish=w-aperol')
+      await deliver(streams[0], [{ type: 'start', query: 'Aperol 1 l', sources: SOURCES }, ok('drinkas', [offer()])])
+      await user.click(screen.getByRole('button', { name: 'Refresh' }))
+
+      expect(streams[1].url).toBe('/api/scout/search?q=Aperol+1+l&refresh=1')
+      expect(lastUrl()).toBe('/scout?q=Aperol+1+l&wish=w-aperol')
+    })
+  })
+
   it('manages recent searches, showing the latest three until asked for all', async () => {
     recentSearches.set(['Monin', 'Disaronno', 'Aperol', 'Campari', 'Jameson'].map((query) => ({ query, searchedAt: '2026-01-01' })))
     const user = userEvent.setup()

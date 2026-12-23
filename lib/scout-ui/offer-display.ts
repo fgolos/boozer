@@ -36,6 +36,24 @@ export function fulfilmentLabel(offer: RankedOffer, includeShipping = false): st
   return `${includeShipping ? `${fee} delivery included` : `+ ${fee} delivery`}${offer.shippingEstimated ? ' (est.)' : ''}`
 }
 
+/**
+ * The card's prices as ranking compares them: with fees included, the delivery or pickup fee is part
+ * of both the total and €/L, and the product price stays visible beside them.
+ */
+export function cardPrices(offer: RankedOffer, includeShipping: boolean) {
+  const withFee = includeShipping && offer.shipping > 0
+  const unit = offer.packCount > 1 ? 'pack' : 'bottle'
+  return {
+    total: withFee ? offer.effectiveTotal : offer.price,
+    perL: includeShipping ? offer.effectivePerL : offer.shelfPerL,
+    unit,
+    feeLabel: !withFee ? null
+      : offer.fulfilment === 'pickup' ? 'incl. pickup'
+        : offer.shippingEstimated ? 'incl. est. delivery' : 'incl. delivery',
+    productPrice: withFee ? `${formatEur(offer.price)} per ${unit}` : null,
+  }
+}
+
 /** Secondary delivery terms worth knowing before tapping through. */
 export function fulfilmentNotes(offer: RankedOffer): string[] {
   const pickupFee = getStore(offer.storeId).shipping.pickup?.fee ?? 0

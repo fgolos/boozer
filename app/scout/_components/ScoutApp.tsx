@@ -38,6 +38,8 @@ export default function ScoutApp({ wishlist }: { wishlist: WishlistEntry[] }) {
     const query = raw.trim()
     if (query.length < QUERY_MIN_LENGTH) return
     setInput(query)
+    // The search's origin now lives in the URL; a pending Edit query no longer applies.
+    setEditedWish(null)
     recentSearches.set((list) => recordRecent(list, query))
     router.replace(route.scout(query, { wish: wish ?? undefined, returnTo: returnTo ?? undefined }), { scroll: false })
     window.scrollTo({ top: 0 })

@@ -351,8 +351,10 @@ another page restores it without contacting retailers again.
 **Offer cards.** A thumbnail (🍾 fallback), then the full retailer title with
 "volume · ABV · retailer" and any regular price, discount and end date
 beneath it, beside an independent right-hand price column: the price per
-bottle or pack and the price per litre (optionally including delivery,
-marked "incl. delivery"), with the active sort metric emphasised. Badges
+bottle or pack and the price per litre, with the active sort metric
+emphasised. With "include delivery" on, both are the fee-inclusive values
+ranking compares, captioned "incl. delivery", "incl. est. delivery" or
+"incl. pickup", and the product price itself stays below them. Badges
 show "Estimated shelf price", the channel and stock evidence (`reported` in
 or out of stock, "Stock not confirmed" for inferred, "Stock unknown" for
 unknown evidence and shelf estimates). Fulfilment and pickup notes for the

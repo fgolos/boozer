@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from 'react'
 import { formatEur, type RankedOffer, type SortMode } from '@/lib/scout/scoring'
 import { formatVolume } from '@/lib/scout/normalize'
-import { destination, fulfilmentLabel, fulfilmentNotes, linkLabels, sourceLine, stockLabel, timeAgo, type Tone } from '@/lib/scout-ui/offer-display'
+import { cardPrices, destination, fulfilmentLabel, fulfilmentNotes, linkLabels, sourceLine, stockLabel, timeAgo, type Tone } from '@/lib/scout-ui/offer-display'
 import { purchaseComparison, type PurchaseReference } from '@/lib/scout-ui/purchase-match'
 
 export type OfferCardData = { offer: RankedOffer; onlineOption?: RankedOffer }
@@ -56,10 +56,9 @@ export default function OfferCard({ card, includeShipping, sort, sourceName, fet
   const stock = stockLabel(offer)
   const link = destination(offer)
   const links = link ? linkLabels(link.kind, offer.storeName) : null
-  const perL = includeShipping ? offer.effectivePerL : offer.shelfPerL
+  const prices = cardPrices(offer, includeShipping)
   const source = sourceLine(sourceName, offer.storeName, timeAgo(offer.updatedAt ?? fetchedAt))
   const comparison = purchase ? purchaseComparison(offer.price, purchase) : null
-  const unit = offer.packCount > 1 ? 'pack' : 'bottle'
   const discounted = offer.regularPrice != null && offer.regularPrice > offer.price
   // The In store badge already says how a store offer is obtained; the line shows only extra terms.
   const fulfilment = [offer.fulfilment === 'store' ? null : fulfilmentLabel(offer, includeShipping), ...fulfilmentNotes(offer)]
@@ -90,10 +89,10 @@ export default function OfferCard({ card, includeShipping, sort, sourceName, fet
           )}
         </div>
         <div className="shrink-0 text-right leading-tight whitespace-nowrap">
-          <p className={priceClass(sort === 'total')}>{formatEur(offer.price)}</p>
-          <p className="text-[11px] text-gray-500">per {unit}</p>
-          <p className={`mt-1 ${priceClass(sort === 'perL')}`}>{perL != null ? `${formatEur(perL)}/L` : '€/L unknown'}</p>
-          {includeShipping && offer.shipping > 0 && perL != null && <p className="text-[11px] text-gray-500">incl. delivery</p>}
+          <p className={priceClass(sort === 'total')}>{formatEur(prices.total)}</p>
+          <p className="text-[11px] text-gray-500">{prices.feeLabel ?? `per ${prices.unit}`}</p>
+          <p className={`mt-1 ${priceClass(sort === 'perL')}`}>{prices.perL != null ? `${formatEur(prices.perL)}/L` : '€/L unknown'}</p>
+          {prices.productPrice && <p className="mt-0.5 text-[11px] text-gray-500">{prices.productPrice}</p>}
         </div>
       </div>
 
