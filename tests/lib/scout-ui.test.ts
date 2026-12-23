@@ -193,6 +193,26 @@ describe('purchase comparison', () => {
       expect(match('Bombay Sapphire London Dry Gin 0.7 l', single({ id: 'bombay', name: 'Bombay Sapphire', category: 'London Dry Gin' }))).toBe('bombay')
     })
 
+    it('keeps a compound product type in both directions', () => {
+      const liqueur = single({ id: 'gin-liqueur', name: "Hendrick's Gin Liqueur", category: 'Liqueur' })
+      expect(match("Hendrick's Gin 0,7 l", liqueur)).toBeNull()
+      expect(match("Hendrick's džinas 0,7 l", liqueur)).toBeNull()
+      expect(match("Hendrick's likeris 0,7 l", liqueur)).toBeNull()
+      expect(match("Hendrick's 0,7 l", liqueur)).toBeNull()
+      expect(match("Hendrick's Gin Liqueur 0,7 l", gin)).toBeNull()
+      expect(match("Hendrick's Gin Liqueur 0,7 l", liqueur)).toBe('gin-liqueur')
+      expect(match("HENDRICK'S džinas likeris 0,7 l", liqueur)).toBe('gin-liqueur')
+      expect(match("Hendrick's Gin likeris spiritinis gėrimas 0,7 l", liqueur)).toBe('gin-liqueur')
+    })
+
+    it('lets a title name an item type in another language or as a sold-as synonym', () => {
+      const vermouth = single({ id: 'martini', name: 'Martini Bianco Vermouth', category: 'Vermouth' })
+      expect(match('Martini Bianco vermutas 0.7 l', vermouth)).toBe('martini')
+      expect(match('Aperityvas MARTINI Bianco 0.7 l', vermouth)).toBe('martini')
+      expect(match('Martini Bianco 0.7 l', vermouth)).toBe('martini')
+      expect(match('Jameson viskis 0.7 l', single({ id: 'jameson', name: 'Jameson Irish Whiskey', category: 'Whiskey' }))).toBe('jameson')
+    })
+
     it('omits the comparison when the item does not say which type it is', () => {
       expect(match("Hendrick's Gin 0,7 l", single({ id: 'hendricks', name: "Hendrick's", category: 'Spirits' }))).toBeNull()
     })

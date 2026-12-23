@@ -366,6 +366,11 @@ history. An offer shows "9% cheaper than your last purchase (€17.49,
   Liqueur". English and Lithuanian synonyms are equivalent, and vermouth may
   be sold as "aperityvas". An item whose name and category name no known
   type gets no comparison against a typed title;
+- every type the item's name names also appears in a title that names a
+  type, so "Hendrick's Gin Liqueur" never matches "Hendrick's Gin" either.
+  A title with no type word may omit a single named type ("Hendrick's" for
+  "Hendrick's Gin"), but not part of a compound identity such as
+  "Gin Liqueur";
 - the offer and the item name do not state different ABVs (±0.5 points;
   the catalogue has no ABV field, so this applies only when the item name
   includes one); and

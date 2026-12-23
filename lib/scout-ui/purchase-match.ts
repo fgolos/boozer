@@ -76,11 +76,25 @@ function itemTypes(tokens: string[]): Set<string> {
   return types
 }
 
+/** The title names a word of `type`, or of a type it is also sold as. */
+function titleNamesType(titleTypes: Set<string>, type: string): boolean {
+  return titleTypes.has(type) || (ALSO_SOLD_AS[type] ?? []).some((also) => titleTypes.has(also))
+}
+
 function itemMatchesTitle(itemName: string, category: string, titleTokens: Set<string>): boolean {
   const itemTokens = productTokens(itemName)
   // Type words in the item name ("Gin") may appear in the title in another language ("džinas").
   const nameTokens = itemTokens.filter((token) => !TYPE_OF_WORD.has(token))
   if (nameTokens.length === 0 || !nameTokens.every((token) => titleTokens.has(token))) return false
+
+  // Types in the item name are part of its identity: "Hendrick's Gin Liqueur" is not "Hendrick's Gin".
+  // A title naming no type may omit a single one ("Hendrick's" for "Hendrick's Gin"), but never part
+  // of a compound identity, and a title that names a type must name all of them.
+  const nameTypes = new Set(itemTokens.flatMap((token) => TYPE_OF_WORD.get(token) ?? []))
+  const titleTypes = new Set([...titleTokens].flatMap((token) => TYPE_OF_WORD.get(token) ?? []))
+  const omitted = [...nameTypes].filter((type) => !titleNamesType(titleTypes, type))
+  if (omitted.length > 0 && (titleTypes.size > 0 || nameTypes.size > 1)) return false
+
   const categoryTokens = productTokens(category)
   const types = itemTypes([...itemTokens, ...categoryTokens])
   // Any other distinguishing word (flavour, age, edition, gift box, another product type…) makes the identity uncertain.
