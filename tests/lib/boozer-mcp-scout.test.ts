@@ -12,6 +12,7 @@ import { calculateOrderCost } from '@/lib/scout/order-cost'
 import { purchaseOptionCards } from '@/lib/scout/scoring'
 import { streamScoutSearch } from '@/lib/scout/service'
 import type { SourceAdapter } from '@/lib/scout/sources'
+import { amberdrinks } from '@/lib/scout/sources/amberdrinks'
 import { extractionPayload } from '@/lib/scout/sources/http'
 import { mapSmartAkcijaOffer, toSmartAkcijaPayload, type SmartAkcijaOffer } from '@/lib/scout/sources/smartakcija'
 import type { Offer } from '@/lib/scout/types'
@@ -351,6 +352,38 @@ describe('search_offers coverage completeness', () => {
       const empty = await search({ queries: [{ query: 'Aperol' }] }, { sources: only(capped([], 4)) })
       expect(empty.results[0]).toMatchObject({ outcome: 'none_found', coverage: { complete: true } })
     })
+  })
+})
+
+describe('search_offers with an Amber Drinks off-site search redirect', () => {
+  // The real Amber adapter, with a stubbed network: its search redirects to an unrelated retailer.
+  let fetchMock: ReturnType<typeof vi.fn>
+  beforeEach(() => {
+    fetchMock = vi.fn(async (url: string) => url.startsWith('https://www.amberdrinks.lt/')
+      ? new Response(null, { status: 302, headers: { location: 'https://bennet.lt/lt/whisky?brand=Tullamore+D.E.W.' } })
+      : new Response('unexpected request', { status: 500 }))
+    vi.stubGlobal('fetch', fetchMock)
+  })
+  afterEach(() => vi.unstubAllGlobals())
+  const partialAmber = { source: 'amberdrinks', detail: 'Search redirected off-site to bennet.lt; Amber Drinks results for this query were not checked' }
+
+  it('keeps offers from other retailers and reports Amber as partial coverage', async () => {
+    const { results: [result] } = await search({ queries: [{ query: 'Jameson' }] }, { sources: fixtureSources(calls, { amberdrinks: amberdrinks.search }) })
+    expect(result).toMatchObject({ outcome: 'offers', coverage: { complete: false, partial: [partialAmber] } })
+    expect(result.offers.map((o: { retailer_id: string }) => o.retailer_id)).not.toContain('amberdrinks')
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['https://www.amberdrinks.lt/catalogsearch/result/?q=Jameson'])
+  })
+
+  it('is inconclusive, never none_found, when nothing else matched, and is not cached', async () => {
+    const sources = fixtureSources(calls, Object.fromEntries(
+      [...Object.keys(catalogue), 'iki'].map((id) => [id, id === 'amberdrinks' ? amberdrinks.search : async () => []]),
+    ))
+    for (let run = 1; run <= 2; run += 1) {
+      const { results: [result] } = await search({ queries: [{ query: 'Jameson' }] }, { sources })
+      expect(result).toMatchObject({ outcome: 'inconclusive', total_matches: 0, coverage: { complete: false, partial: [partialAmber] } })
+    }
+    expect(calls.amberdrinks).toBe(2)
+    expect(fetchMock.mock.calls.every(([url]) => !String(url).includes('bennet.lt'))).toBe(true)
   })
 })
 

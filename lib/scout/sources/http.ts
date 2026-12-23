@@ -227,37 +227,77 @@ function fetchViaProxyAgent(
   })
 }
 
-async function directFetch(url: string, signal: AbortSignal, accept: string, userAgent: string): Promise<string> {
-  const started = Date.now()
-  let res: Response
-  let body: string
-  try {
-    res = await fetch(url, {
-      signal,
-      headers: { 'user-agent': userAgent, accept, 'accept-language': 'lt,en;q=0.8' },
-      redirect: 'follow',
-      cache: 'no-store',
-    })
-    body = await res.text()
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err)
-    logRequest({ url, via: 'direct', status: null, contentType: null, bytes: null, durationMs: Date.now() - started, error: message })
-    throw err
+/** Raised instead of following a redirect that leaves `FetchOpts.redirectHosts`; the destination is never requested. */
+export class ExternalRedirectError extends Error {
+  /** Host of the refused destination, or its full origin when the redirect would also leave HTTPS. */
+  readonly destination: string
+  constructor(readonly location: string) {
+    const url = new URL(location)
+    const destination = url.protocol === 'https:' ? url.host : url.origin
+    super(`Redirected off-site to ${destination}`)
+    this.name = 'ExternalRedirectError'
+    this.destination = destination
   }
-  logRequest({
-    url,
-    via: 'direct',
-    status: res.status,
-    contentType: res.headers.get('content-type'),
-    bytes: body.length,
-    durationMs: Date.now() - started,
-    body,
-  })
-  checkResponse(res.status, body)
-  return body
 }
 
-export type FetchOpts = { viaProxy?: boolean; onFallback?: (proxyErr: Error) => void; userAgent?: string }
+export const MAX_REDIRECTS = 5
+
+async function directFetch(
+  url: string,
+  signal: AbortSignal,
+  accept: string,
+  userAgent: string,
+  redirectHosts?: readonly string[],
+): Promise<string> {
+  let current = url
+  for (let hop = 0; ; hop++) {
+    const started = Date.now()
+    let res: Response
+    let body: string
+    try {
+      res = await fetch(current, {
+        signal,
+        headers: { 'user-agent': userAgent, accept, 'accept-language': 'lt,en;q=0.8' },
+        redirect: redirectHosts ? 'manual' : 'follow',
+        cache: 'no-store',
+      })
+      body = await res.text()
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err)
+      logRequest({ url: current, via: 'direct', status: null, contentType: null, bytes: null, durationMs: Date.now() - started, error: message })
+      throw err
+    }
+    logRequest({
+      url: current,
+      via: 'direct',
+      status: res.status,
+      contentType: res.headers.get('content-type'),
+      bytes: body.length,
+      durationMs: Date.now() - started,
+      body,
+    })
+    if (redirectHosts && res.status >= 300 && res.status < 400) {
+      const location = res.headers.get('location')
+      if (!location) throw new SourceError('http', `HTTP ${res.status} redirect without a Location header`, res.status)
+      const next = new URL(location, current)
+      // Only HTTPS redirects within the allowed hosts are followed; anything else is reported, not fetched.
+      if (next.protocol !== 'https:' || !redirectHosts.includes(next.hostname)) throw new ExternalRedirectError(next.toString())
+      if (hop >= MAX_REDIRECTS) throw new SourceError('http', `Too many redirects (more than ${MAX_REDIRECTS})`, res.status)
+      current = next.toString()
+      continue
+    }
+    checkResponse(res.status, body)
+    return body
+  }
+}
+
+export type FetchOpts = {
+  viaProxy?: boolean
+  onFallback?: (proxyErr: Error) => void
+  userAgent?: string
+  /** Follow redirects manually, only within these hosts over HTTPS (see `ExternalRedirectError`). Direct fetches only: the proxy path still follows every redirect. */
+  redirectHosts?: readonly string[]
+}
 
 export async function fetchText(
   url: string,
@@ -267,14 +307,14 @@ export async function fetchText(
 ): Promise<string> {
   const userAgent = opts.userAgent ?? UA
   const agent = opts.viaProxy ? getProxyAgent() : null
-  if (!agent) return directFetch(url, signal, accept, userAgent)
+  if (!agent) return directFetch(url, signal, accept, userAgent, opts.redirectHosts)
   try {
     return await fetchViaProxyAgent(url, signal, agent, accept, userAgent)
   } catch (proxyErr) {
     // Some networks (e.g. corporate firewalls) block the proxy protocol itself while still
     // allowing plain HTTPS browsing, so a direct fetch may succeed even when the proxy can't connect.
     try {
-      const text = await directFetch(url, signal, accept, userAgent)
+      const text = await directFetch(url, signal, accept, userAgent, opts.redirectHosts)
       const err = proxyErr instanceof Error ? proxyErr : new Error(String(proxyErr))
       // A broken proxy (e.g. expired NordVPN credentials) is otherwise invisible once the
       // fallback saves the request, so log it and let the caller surface a UI warning too.

@@ -87,7 +87,7 @@ the live registry and the shared file cache.
 | `anereta` | Anereta | Direct | WooCommerce Store API. |
 | `bottlery` | Bottlery | Proxy, then direct | WooCommerce; Cloudflare blocks datacenter IPs. |
 | `balticxl` | Baltic XL | Direct | |
-| `amberdrinks` | Amber Drinks | Direct | Needs User-Agent `price-check/1.0` (bot protection challenges browser-like agents). Prices are walk-in shelf prices; stock is inferred. |
+| `amberdrinks` | Amber Drinks | Direct | Needs User-Agent `price-check/1.0` (bot protection challenges browser-like agents). Prices are walk-in shelf prices; stock is inferred. Redirects are followed manually, only over HTTPS within `amberdrinks.lt`/`www.amberdrinks.lt` and at most 5 times. A search redirected to another site (the shop redirects `jameson` to bennet.lt) is not followed; it returns no offers with an incomplete warning. |
 | `prike` | Prike | Proxy, then direct | Behind Cloudflare like Bottlery; routed through the proxy defensively because datacenter blocking is unconfirmed. |
 | `winemaker` | Wine Maker | Direct | WooCommerce Store API. |
 | `smartakcija` | SmartAkcija | Proxy, then direct | Returns 403 to direct Vercel requests. 20 s timeout, 1.5 s request pacing, at most 4 product pages; more matching products mark the result incomplete with a warning. Only online listings from the approved retailers Vynoteka and ePROMO are kept; ePROMO prices become Promo Cash&Carry walk-in shelf estimates. Stale offers are dropped on cache hits. |
@@ -225,7 +225,8 @@ time out on their own.
   when matching products may be missing (unreadable listings; Vynomeka
   result pages that failed, repeated, were capped or fell short of the
   declared total; SmartAkcija searches with more than 4 matching products,
-  of which only 4 product pages are read); proxy fallback and missing stock status are informational
+  of which only 4 product pages are read; Amber Drinks searches redirected
+  to another site); proxy fallback and missing stock status are informational
   and leave the result complete. An empty degraded result is not cached; a
   non-empty one is cached with its warning and `incomplete` flag, which are
   returned again on cache hits (an older entry with a warning and no flag
@@ -687,6 +688,10 @@ DEV.
 - SmartAkcija reads at most 4 product pages. When more products match, the
   result is marked incomplete with a warning (so an empty one is inconclusive
   and not cached), but offers on the unread pages are still missing.
+- Amber Drinks has merchant-configured search redirects. When one leads to
+  another site (seen for `jameson`, which goes to an unrelated bennet.lt page),
+  Amber's catalogue is not checked for that query: no offers, an incomplete
+  warning, and no retry with other wording.
 - Proxy access depends on one paid account.
 - The Boozer live checks have only run locally with direct access. Behaviour
   from Vercel, including the proxy path and function-region latency, is

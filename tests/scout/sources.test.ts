@@ -22,7 +22,7 @@ import {
   type SmartAkcijaOffer,
   type SmartAkcijaSearchResult,
 } from '@/lib/scout/sources/smartakcija'
-import { absoluteUrl, detectBlockedPage, extractionPayload, withRequestLog, type RequestRecord } from '@/lib/scout/sources/http'
+import { absoluteUrl, detectBlockedPage, extractionPayload, MAX_REDIRECTS, withRequestLog, type RequestRecord } from '@/lib/scout/sources/http'
 import { extractVynomeka, parseVynomeka, searchVynomeka, vynomeka } from '@/lib/scout/sources/vynomeka'
 import { anereta, extractWoo, parseWoo, type WooProduct } from '@/lib/scout/sources/woocommerce'
 import { editCard, fixture, type CardEdit } from './fixture-edit'
@@ -420,6 +420,7 @@ describe('source failure classification', () => {
       [extractDrinkas, 'drinkas-empty.html'],
       [extractBalticXl, 'balticxl-empty.html'],
       [extractVynomeka, 'vynomeka-empty.html'],
+      [extractAmberdrinks, 'amberdrinks-empty.html'],
     ] as const) {
       const payload = extractionPayload(extract(fixture(name)))
       expect(payload, name).toMatchObject({ offers: [], extraction: { listings: 0, parsed: 0 } })
@@ -601,6 +602,108 @@ describe('source failure classification', () => {
       'https://www.amberdrinks.lt/catalogsearch/result/?q=stoli',
       expect.objectContaining({ headers: expect.objectContaining({ 'user-agent': 'price-check/1.0' }) }),
     )
+  })
+
+  describe('Amber Drinks search redirects', () => {
+    const SEARCH = 'https://www.amberdrinks.lt/catalogsearch/result/?q=Jameson'
+    const OFF_SITE = 'https://bennet.lt/lt/whisky?brand=Tullamore+D.E.W.'
+    const UNCHECKED = 'Search redirected off-site to bennet.lt; Amber Drinks results for this query were not checked'
+    const signal = () => AbortSignal.timeout(1_000)
+    const redirect = (location: string | null, status = 302) =>
+      new Response(null, { status, headers: location ? { location } : {} })
+    // Answers only the listed URLs, so any request elsewhere (e.g. the off-site destination) fails the test.
+    const routes = (map: Record<string, () => Response>) => {
+      const fetchMock = vi.fn(async (url: string) => {
+        if (!map[url]) throw new Error(`unexpected request to ${url}`)
+        return map[url]()
+      })
+      vi.stubGlobal('fetch', fetchMock)
+      return fetchMock
+    }
+    const requested = (fetchMock: ReturnType<typeof routes>) => fetchMock.mock.calls.map(([url]) => url)
+
+    it('reports an off-site redirect as unchecked coverage without requesting the destination', async () => {
+      const fetchMock = routes({ [SEARCH]: () => redirect(OFF_SITE) })
+      await expect(amberdrinks.search('Jameson', signal())).resolves.toEqual({ offers: [], warning: UNCHECKED, incomplete: true })
+      expect(requested(fetchMock)).toEqual([SEARCH])
+      expect(fetchMock).toHaveBeenCalledWith(SEARCH, expect.objectContaining({ redirect: 'manual' }))
+    })
+
+    it('does not cache the unchecked empty result', async () => {
+      const fetchMock = routes({ [SEARCH]: () => redirect(OFF_SITE) })
+      const cache = new FileCache(mkdtempSync(path.join(os.tmpdir(), 'scout-amber-')))
+      try {
+        for (let run = 1; run <= 2; run += 1) {
+          await expect(searchSource(amberdrinks, 'Jameson', { cache, ttlMs: 60_000 })).resolves.toMatchObject({
+            status: 'ok', offers: [], warning: UNCHECKED, incomplete: true, cached: false,
+          })
+        }
+        expect(requested(fetchMock)).toEqual([SEARCH, SEARCH])
+      } finally {
+        await cache.clear()
+      }
+    })
+
+    it('follows same-site redirects, including bare-domain and relative locations', async () => {
+      const fetchMock = routes({
+        'https://www.amberdrinks.lt/catalogsearch/result/?q=stoli': () => redirect('https://amberdrinks.lt/catalogsearch/result/?q=stoli', 301),
+        'https://amberdrinks.lt/catalogsearch/result/?q=stoli': () => redirect('/catalogsearch/result/index/?q=stoli'),
+        'https://amberdrinks.lt/catalogsearch/result/index/?q=stoli': () => new Response(fixture('amberdrinks.html')),
+      })
+      const payload = await amberdrinks.search('stoli', signal())
+      expect(payload).toEqual(extractionPayload(extractAmberdrinks(fixture('amberdrinks.html'))))
+      expect(payload).not.toHaveProperty('incomplete')
+      expect(requested(fetchMock)).toHaveLength(3)
+    })
+
+    it('treats insecure and look-alike hosts as off-site', async () => {
+      for (const [location, destination] of [
+        ['http://www.amberdrinks.lt/catalogsearch/result/?q=Jameson', 'http://www.amberdrinks.lt'],
+        ['https://amberdrinks.lt.example.com/search', 'amberdrinks.lt.example.com'],
+        ['https://shop.amberdrinks.lt/search', 'shop.amberdrinks.lt'],
+      ]) {
+        const fetchMock = routes({ [SEARCH]: () => redirect(location) })
+        await expect(amberdrinks.search('Jameson', signal())).resolves.toMatchObject({
+          offers: [], incomplete: true, warning: expect.stringContaining(`off-site to ${destination};`),
+        })
+        expect(requested(fetchMock)).toEqual([SEARCH])
+      }
+    })
+
+    it('stops a same-site redirect loop at the bound with a source error', async () => {
+      const fetchMock = vi.fn(async () => redirect(SEARCH))
+      vi.stubGlobal('fetch', fetchMock)
+      await expect(amberdrinks.search('Jameson', signal())).rejects.toMatchObject({
+        name: 'SourceError', kind: 'http', message: `Too many redirects (more than ${MAX_REDIRECTS})`,
+      })
+      expect(fetchMock).toHaveBeenCalledTimes(MAX_REDIRECTS + 1)
+      routes({ [SEARCH]: () => redirect(null) })
+      await expect(amberdrinks.search('Jameson', signal())).rejects.toMatchObject({ kind: 'http', status: 302 })
+    })
+
+    it('keeps HTTP errors, genuine empty results and access failures unchanged', async () => {
+      routes({ [SEARCH]: () => new Response('Not found', { status: 404 }) })
+      await expect(amberdrinks.search('Jameson', signal())).rejects.toMatchObject({ kind: 'http', status: 404, message: 'HTTP 404' })
+      routes({ [SEARCH]: () => new Response('Server error', { status: 503 }) })
+      await expect(amberdrinks.search('Jameson', signal())).rejects.toMatchObject({ kind: 'http', status: 503 })
+      routes({ [SEARCH]: () => new Response(fixture('amberdrinks-anubis.html')) })
+      await expect(amberdrinks.search('Jameson', signal())).rejects.toMatchObject({ kind: 'access' })
+
+      const empty = 'https://www.amberdrinks.lt/catalogsearch/result/?q=qzxwvjkq'
+      const fetchMock = routes({ [empty]: () => new Response(fixture('amberdrinks-empty.html')) })
+      const cache = new FileCache(mkdtempSync(path.join(os.tmpdir(), 'scout-amber-')))
+      try {
+        const fresh = await searchSource(amberdrinks, 'qzxwvjkq', { cache, ttlMs: 60_000 })
+        const cached = await searchSource(amberdrinks, 'qzxwvjkq', { cache, ttlMs: 60_000 })
+        expect(fresh).toMatchObject({ status: 'ok', offers: [], cached: false })
+        expect(fresh.warning).toBeUndefined()
+        expect(fresh).not.toHaveProperty('incomplete')
+        expect(cached).toMatchObject({ status: 'ok', offers: [], cached: true })
+        expect(fetchMock).toHaveBeenCalledTimes(1)
+      } finally {
+        await cache.clear()
+      }
+    })
   })
 
   it('keeps the existing user agent for other sources', async () => {
