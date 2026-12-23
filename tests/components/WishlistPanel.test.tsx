@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import WishlistPanel from '@/components/WishlistPanel'
+import WishlistPanel, { forgetExpandedWishes } from '@/components/WishlistPanel'
 import type { WishlistEntry } from '@/lib/types'
 
 const mocks = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn(), remove: vi.fn() }))
@@ -26,6 +26,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  forgetExpandedWishes()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })

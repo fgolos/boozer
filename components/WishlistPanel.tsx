@@ -223,9 +223,22 @@ type RowProps = {
   children: React.ReactNode
 }
 
+// Expanded rows survive in-app navigation, e.g. returning from Scout, but not a reload. Being empty on
+// a fresh load, the first render always matches the server's.
+const expandedRows = new Set<string>()
+
+export function forgetExpandedWishes() {
+  expandedRows.clear()
+}
+
 function WishlistRow({ entry, canEdit, busy, onEdit, onDelete, error, children }: RowProps) {
   const pathname = usePathname()
-  const [expanded, setExpanded] = useState(false)
+  const [expanded, setExpandedState] = useState(() => expandedRows.has(entry.id))
+  const setExpanded = (next: boolean) => {
+    if (next) expandedRows.add(entry.id)
+    else expandedRows.delete(entry.id)
+    setExpandedState(next)
+  }
   const [summary, ...details] = entry.notes?.split(/\r\n?|\n/, expanded ? undefined : 1) ?? []
   const titleId = `wishlist-title-${entry.id}`
   const detailsId = `wishlist-details-${entry.id}`

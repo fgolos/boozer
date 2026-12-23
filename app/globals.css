@@ -6,6 +6,12 @@
   select {
     background-color: #fff;
   }
+
+  /* Tailwind's preflight leaves buttons with the default cursor. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
 }
 
 html {

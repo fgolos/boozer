@@ -161,10 +161,15 @@ export default function ScoutResults({ search, wishes, fromWishId, currentPath, 
       />
     )
   } else if (cards.length > 0 && shown.length === 0) {
+    const filtering = sizeFilter.length > 0 || storeFilter.length > 0
+    const words = keywords.filter((entry) => tagged.some((item) => item.excluded?.id === entry.id)).map((entry) => `“${entry.keyword}”`)
     body = (
       <EmptyState
         title={`All ${cards.length} ${cards.length === 1 ? 'offer is' : 'offers are'} hidden`}
-        description="Your filters or excluded words hide every offer found."
+        description={[
+          filtering ? 'Your filters hide the offers found.' : null,
+          hiddenCount > 0 ? `Excluded ${words.length === 1 ? 'word' : 'words'} ${words.join(', ')} ${words.length === 1 ? 'hides' : 'hide'} ${filtering ? 'the rest' : 'every offer found'}.` : null,
+        ].filter(Boolean).join(' ')}
         action={(
           <div className="flex flex-wrap justify-center gap-2">
             {(sizeFilter.length > 0 || storeFilter.length > 0) && (
@@ -188,6 +193,7 @@ export default function ScoutResults({ search, wishes, fromWishId, currentPath, 
             key={key}
             card={card}
             includeShipping={prefs.includeShipping}
+            sort={prefs.sort}
             sourceName={sourceById.get(card.offer.sourceId)?.name ?? card.offer.sourceId}
             fetchedAt={sourceById.get(card.offer.sourceId)?.fetchedAt}
             purchase={matchPurchase(card.offer, references)}
@@ -230,19 +236,14 @@ export default function ScoutResults({ search, wishes, fromWishId, currentPath, 
   }
 
   return (
-    <section className="space-y-3" aria-label="Search results">
-      <div className="flex min-h-6 items-center justify-between gap-2 text-xs text-gray-600" aria-live="polite">
-        <p className="flex items-center gap-2">
-          {!state.done && <Spinner />}
-          <span>
-            <span className="font-semibold text-gray-900">{shown.length} {shown.length === 1 ? 'offer' : 'offers'}</span>
-            {' · '}{finished}/{state.sources.length || '…'} sources
-          </span>
-        </p>
-        <button type="button" onClick={onRefresh} disabled={!state.done} className="min-h-9 px-1 font-semibold text-indigo-700 disabled:opacity-40">
-          Refresh
-        </button>
-      </div>
+    <section className="space-y-2" aria-label="Search results">
+      <p className="flex min-h-5 items-center gap-2 text-xs text-gray-600" aria-live="polite">
+        {!state.done && <Spinner />}
+        <span>
+          <span className="font-semibold text-gray-900">{shown.length} {shown.length === 1 ? 'offer' : 'offers'}</span>
+          {' · '}{finished}/{state.sources.length || '…'} sources
+        </span>
+      </p>
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex rounded-xl bg-gray-100 p-0.5" role="group" aria-label="Sort by">
@@ -293,20 +294,20 @@ export default function ScoutResults({ search, wishes, fromWishId, currentPath, 
       )}
       {panel === 'sources' && <SourceList sources={state.sources} />}
 
-      {keywords.length > 0 && (
+      {/* Shown only while it hides something; configured words stay listed under Filters. When every offer is
+          hidden, the empty state below carries the single reveal action. */}
+      {hiddenCount > 0 && shown.length > 0 && (
         <div className="flex min-h-10 items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 text-xs text-amber-900">
           <span>
             {hiddenCount} hidden by {keywords.length === 1 ? `“${keywords[0].keyword}”` : `${keywords.length} excluded words`}
           </span>
-          {hiddenCount > 0 && (
-            <button type="button" onClick={() => setReveal(!reveal)} className="min-h-10 px-1 font-semibold">
-              {reveal ? 'Hide them' : 'Show them'}
-            </button>
-          )}
+          <button type="button" onClick={() => setReveal(!reveal)} className="min-h-10 px-1 font-semibold">
+            {reveal ? 'Hide them' : 'Show them'}
+          </button>
         </div>
       )}
 
-      {body}
+      <div className="pt-1">{body}</div>
 
       {pending > 0 && (
         <div className="pointer-events-none fixed inset-x-0 z-20 flex justify-center" style={{ bottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}>

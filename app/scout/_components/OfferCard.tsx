@@ -1,9 +1,9 @@
 'use client'
 
 import { useState, type ReactNode } from 'react'
-import { formatEur, type RankedOffer } from '@/lib/scout/scoring'
+import { formatEur, type RankedOffer, type SortMode } from '@/lib/scout/scoring'
 import { formatVolume } from '@/lib/scout/normalize'
-import { destination, fulfilmentLabel, fulfilmentNotes, stockLabel, timeAgo, type Tone } from '@/lib/scout-ui/offer-display'
+import { destination, fulfilmentLabel, fulfilmentNotes, linkLabels, sourceLine, stockLabel, timeAgo, type Tone } from '@/lib/scout-ui/offer-display'
 import { purchaseComparison, type PurchaseReference } from '@/lib/scout-ui/purchase-match'
 
 export type OfferCardData = { offer: RankedOffer; onlineOption?: RankedOffer }
@@ -11,6 +11,8 @@ export type OfferCardData = { offer: RankedOffer; onlineOption?: RankedOffer }
 type Props = {
   card: OfferCardData
   includeShipping: boolean
+  /** The active sort metric is the emphasised price. */
+  sort: SortMode
   sourceName: string
   /** When the source fetched its result; offers without their own timestamp use it. */
   fetchedAt?: string
@@ -49,17 +51,20 @@ function Thumbnail({ src }: { src: string | null }) {
   )
 }
 
-const LINK_TEXT = { product: 'View at', search: 'Search results at', website: 'Website of' } as const
-
-export default function OfferCard({ card, includeShipping, sourceName, fetchedAt, purchase, excludedWord, wishlistOpen, onWishlist, children }: Props) {
+export default function OfferCard({ card, includeShipping, sort, sourceName, fetchedAt, purchase, excludedWord, wishlistOpen, onWishlist, children }: Props) {
   const { offer, onlineOption } = card
   const stock = stockLabel(offer)
   const link = destination(offer)
+  const links = link ? linkLabels(link.kind, offer.storeName) : null
   const perL = includeShipping ? offer.effectivePerL : offer.shelfPerL
-  const notes = fulfilmentNotes(offer)
-  const seen = timeAgo(offer.updatedAt ?? fetchedAt)
+  const source = sourceLine(sourceName, offer.storeName, timeAgo(offer.updatedAt ?? fetchedAt))
   const comparison = purchase ? purchaseComparison(offer.price, purchase) : null
   const unit = offer.packCount > 1 ? 'pack' : 'bottle'
+  const discounted = offer.regularPrice != null && offer.regularPrice > offer.price
+  // The In store badge already says how a store offer is obtained; the line shows only extra terms.
+  const fulfilment = [offer.fulfilment === 'store' ? null : fulfilmentLabel(offer, includeShipping), ...fulfilmentNotes(offer)]
+    .filter((part): part is string => part != null)
+  const priceClass = (active: boolean) => (active ? 'text-base font-bold text-gray-900' : 'text-xs font-medium text-gray-600')
 
   return (
     <article className={`rounded-xl border bg-white p-3 shadow-sm ${excludedWord ? 'border-dashed border-gray-300 opacity-75' : 'border-gray-200'}`}>
@@ -67,27 +72,28 @@ export default function OfferCard({ card, includeShipping, sourceName, fetchedAt
       <div className="flex gap-3">
         <Thumbnail src={offer.imageUrl} />
         <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-2">
-            <h3 className="min-w-0 text-sm font-semibold leading-snug text-gray-900 [overflow-wrap:anywhere]">{offer.title}</h3>
-            <div className="shrink-0 text-right">
-              <p className="text-base font-bold leading-tight text-gray-900">{formatEur(offer.price)}</p>
-              <p className="text-[11px] text-gray-500">per {unit}</p>
-            </div>
-          </div>
+          <h3 className="text-sm font-semibold leading-snug text-gray-900 [overflow-wrap:anywhere]">{offer.title}</h3>
           <p className="mt-0.5 text-xs text-gray-600">
             {[formatVolume(offer.volumeL, offer.packCount), offer.abv != null ? `${offer.abv}%` : null, offer.storeName].filter(Boolean).join(' · ')}
           </p>
-          <p className="mt-0.5 text-xs text-gray-600">
-            <span className="font-medium text-gray-800">{perL != null ? `${formatEur(perL)}/L` : '€/L unknown'}</span>
-            {includeShipping && offer.shipping > 0 && perL != null && <span> incl. delivery</span>}
-            {offer.regularPrice != null && offer.regularPrice > offer.price && (
-              <>
-                {' · '}<span className="line-through">{formatEur(offer.regularPrice)}</span>
-                {offer.discountPct != null && <span className="font-medium text-green-700"> −{offer.discountPct}%</span>}
-              </>
-            )}
-            {offer.validUntil && <span> · until {offer.validUntil.slice(0, 10)}</span>}
-          </p>
+          {(discounted || offer.validUntil) && (
+            <p className="mt-0.5 text-xs text-gray-600">
+              {discounted && (
+                <>
+                  <span className="line-through">{formatEur(offer.regularPrice!)}</span>
+                  {offer.discountPct != null && <span className="font-medium text-green-700"> −{offer.discountPct}%</span>}
+                  {offer.validUntil && ' · '}
+                </>
+              )}
+              {offer.validUntil && `until ${offer.validUntil.slice(0, 10)}`}
+            </p>
+          )}
+        </div>
+        <div className="shrink-0 text-right leading-tight whitespace-nowrap">
+          <p className={priceClass(sort === 'total')}>{formatEur(offer.price)}</p>
+          <p className="text-[11px] text-gray-500">per {unit}</p>
+          <p className={`mt-1 ${priceClass(sort === 'perL')}`}>{perL != null ? `${formatEur(perL)}/L` : '€/L unknown'}</p>
+          {includeShipping && offer.shipping > 0 && perL != null && <p className="text-[11px] text-gray-500">incl. delivery</p>}
         </div>
       </div>
 
@@ -97,10 +103,7 @@ export default function OfferCard({ card, includeShipping, sourceName, fetchedAt
         <Badge tone={stock.tone}>{stock.text}</Badge>
       </div>
 
-      <p className="mt-1.5 text-xs text-gray-600">
-        {offer.shelfPriceEstimate ? 'Estimated from the online price; the shelf price may differ' : fulfilmentLabel(offer, includeShipping)}
-        {notes.length > 0 && <span className="text-gray-500"> · {notes.join(' · ')}</span>}
-      </p>
+      {fulfilment.length > 0 && <p className="mt-1.5 text-xs text-gray-600">{fulfilment.join(' · ')}</p>}
       {onlineOption && (
         <p className="mt-0.5 text-xs text-gray-600">Also online: {fulfilmentLabel(onlineOption, includeShipping)}</p>
       )}
@@ -111,10 +114,9 @@ export default function OfferCard({ card, includeShipping, sourceName, fetchedAt
         </p>
       )}
 
-      <div className="mt-2 flex items-center justify-between gap-2 border-t border-gray-100 pt-1">
-        <p className="min-w-0 truncate text-[11px] text-gray-400">
-          {sourceName}{seen ? ` · ${seen}` : ''}
-        </p>
+      {/* Negative margins absorb the 44 px targets' inner spacing so the card padding looks even. */}
+      <div className="-mr-2 -mb-3 mt-2 flex items-center justify-between gap-2 border-t border-gray-100">
+        <p className="min-w-0 flex-1 py-1 text-[11px] leading-snug text-gray-400">{source}</p>
         <div className="flex shrink-0 items-center">
           <button
             type="button"
@@ -125,19 +127,20 @@ export default function OfferCard({ card, includeShipping, sourceName, fetchedAt
           >
             + Wishlist
           </button>
-          {link && (
+          {link && links && (
             <a
               href={link.href}
               target="_blank"
               rel="noopener noreferrer"
+              aria-label={links.ariaLabel}
               className="flex min-h-11 items-center px-2 text-xs font-semibold text-indigo-700 hover:text-indigo-900"
             >
-              {LINK_TEXT[link.kind]} {offer.storeName} ↗
+              {links.text}
             </a>
           )}
         </div>
       </div>
-      {children}
+      <div className="mt-3 empty:hidden">{children}</div>
     </article>
   )
 }

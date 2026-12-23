@@ -8,6 +8,7 @@ import { loginPath } from '@/lib/auth-next'
 import { route } from '@/lib/routes'
 import { loadWishlistEntries } from '@/lib/wishlist-server'
 import ScoutApp from './_components/ScoutApp'
+import ScoutReturn from './_components/ScoutReturn'
 
 export const metadata: Metadata = {
   title: 'Scout',
@@ -30,7 +31,7 @@ export default async function ScoutPage({
 
   return (
     <div className="min-h-screen pb-bottom-nav">
-      <PageHeader title="Scout" />
+      <PageHeader title="Scout" back={<Suspense><ScoutReturn /></Suspense>} />
       <Suspense>
         <ScoutApp wishlist={wishlist.data} />
       </Suspense>

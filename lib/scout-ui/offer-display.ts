@@ -9,7 +9,7 @@ export type Tone = 'gray' | 'green' | 'amber' | 'red' | 'indigo'
  * or online stock, and inferred or unknown evidence is labelled as such.
  */
 export function stockLabel(offer: Offer): { text: string; tone: Tone } {
-  if (offer.stockEvidence === 'unknown') return { text: 'Stock unknown', tone: 'gray' }
+  if (offer.stockEvidence === 'unknown' || offer.shelfPriceEstimate) return { text: 'Stock unknown', tone: 'gray' }
   if (!offer.inStock) return { text: 'Out of stock', tone: 'red' }
   if (offer.stockEvidence === 'inferred') return { text: 'Stock not confirmed', tone: 'gray' }
   return { text: offer.channel === 'online' ? 'In stock online' : 'In stock (retailer)', tone: 'green' }
@@ -51,6 +51,20 @@ export function destination(offer: Offer): { href: string; kind: 'product' | 'se
   if (offer.url) return { href: offer.url, kind: offer.urlKind ?? (offer.sourceId === 'pricelio' ? 'search' : 'product') }
   const homepage = getStore(offer.storeId).homepage
   return homepage ? { href: homepage, kind: 'website' } : null
+}
+
+const LINK_TEXT = { product: 'View product', search: 'Search results', website: 'Store website' } as const
+
+/** A short visible label; the accessible name also says which store opens in a new tab. */
+export function linkLabels(kind: keyof typeof LINK_TEXT, storeName: string): { text: string; ariaLabel: string } {
+  const text = LINK_TEXT[kind]
+  return { text: `${text} ↗`, ariaLabel: `${text} at ${storeName} (opens in a new tab)` }
+}
+
+/** The source and age of an offer, leaving out a source that only repeats the seller. */
+export function sourceLine(sourceName: string, storeName: string, age: string | null): string | null {
+  const redundant = sourceName.trim().toLocaleLowerCase() === storeName.trim().toLocaleLowerCase()
+  return [redundant ? null : sourceName, age].filter(Boolean).join(' · ') || null
 }
 
 export function timeAgo(iso: string | null | undefined, now = Date.now()): string | null {

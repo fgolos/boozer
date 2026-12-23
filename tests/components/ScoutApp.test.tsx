@@ -3,6 +3,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ScoutApp from '@/app/scout/_components/ScoutApp'
+import ScoutReturn from '@/app/scout/_components/ScoutReturn'
 import { forgetSearches } from '@/app/scout/_components/useScoutSearch'
 import { SCOUT_SEARCH_INTENT } from '@/components/ScoutLink'
 import { excludedKeywords, recentSearches, searchPrefs } from '@/lib/scout-ui/local-state'
@@ -253,9 +254,25 @@ describe('Scout page', () => {
     await deliver(streams[0], [{ type: 'start', query: 'Aperol', sources: SOURCES }, ok('drinkas', [offer()])])
 
     expect(screen.getByText('All 1 offer is hidden')).toBeTruthy()
+    expect(screen.getByText('Excluded word “0.7” hides every offer found.')).toBeTruthy()
     expect(screen.queryByText('No matching offers')).toBeNull()
+    // The empty state carries the only reveal action.
+    expect(screen.queryByRole('button', { name: 'Show them' })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Show excluded' }))
     expect(cardTitles()).toEqual(['Aperol 0.7 l'])
+  })
+
+  it('shows no exclusion banner while nothing is hidden, keeping the words under Filters', async () => {
+    excludedKeywords.set([{ id: 'aperol::spritz', scope: 'aperol', keyword: 'spritz', addedAt: '2026-01-01' }])
+    const user = userEvent.setup()
+    const { streams } = controllableSearches()
+    render(<ScoutApp wishlist={[]} />)
+    await searchFor(user, 'Aperol')
+    await deliver(streams[0], [{ type: 'start', query: 'Aperol', sources: SOURCES }, ok('drinkas', [offer()])])
+
+    expect(screen.queryByText(/hidden by/)).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Filters · 1' }))
+    expect(screen.getByText('spritz')).toBeTruthy()
   })
 
   it('labels stock evidence and estimated shelf prices without implying local stock', async () => {
@@ -268,6 +285,7 @@ describe('Scout page', () => {
       ok('rimi', [
         offer({ storeId: 'rimi', storeName: 'Rimi', sourceId: 'rimi', title: 'Aperol 0.7 l', stockEvidence: 'unknown', inStock: false, url: 'https://rimi.lt/a' }),
         offer({ storeId: 'rimi', storeName: 'Rimi', sourceId: 'rimi', title: 'Aperol aperityvas 0.7 l', channel: 'offline', shelfPriceEstimate: true, stockEvidence: 'inferred', url: 'https://rimi.lt/b' }),
+        offer({ storeId: 'rimi', storeName: 'Rimi', sourceId: 'rimi', title: 'Aperol Bitter 0.7 l', stockEvidence: 'inferred', url: 'https://rimi.lt/c' }),
       ]),
     ])
 
@@ -275,7 +293,30 @@ describe('Scout page', () => {
     expect(text).toContain('Stock unknown')
     expect(text).toContain('Estimated shelf price')
     expect(text).toContain('Stock not confirmed')
-    expect(text).not.toMatch(/in stock at|available in/i)
+    expect(text).not.toMatch(/in stock at|available in|shelf price may differ/i)
+    const estimate = offerCards().find((card) => card.textContent!.includes('Estimated shelf price'))!
+    expect(within(estimate).getByText('Stock unknown')).toBeTruthy()
+  })
+
+  it('shows short retailer links, both prices and the source only where it adds information', async () => {
+    const user = userEvent.setup()
+    const { streams } = controllableSearches()
+    render(<ScoutApp wishlist={[]} />)
+    await searchFor(user, 'Aperol')
+    await deliver(streams[0], [
+      { type: 'start', query: 'Aperol', sources: [...SOURCES, { id: 'pricelio', name: 'Pricelio (Maxima, Iki, …)' }] },
+      ok('drinkas', [offer()]),
+      ok('pricelio', [offer({ storeId: 'maxima', storeName: 'Maxima / Barbora', sourceId: 'pricelio', channel: 'offline', title: 'Aperol aperityvas 11% 0.7 l', url: 'https://pricelio.lt/search?q=aperol', urlKind: 'search', price: 14.49 })], { sourceName: 'Pricelio (Maxima, Iki, …)' }),
+    ])
+
+    const [maxima, drinkas] = offerCards()
+    expect(within(drinkas).getByRole('link', { name: 'View product at Drinkas (opens in a new tab)' }).textContent).toBe('View product ↗')
+    expect(within(maxima).getByRole('link', { name: 'Search results at Maxima / Barbora (opens in a new tab)' }).textContent).toBe('Search results ↗')
+    expect(within(maxima).getByText(/^Pricelio \(Maxima, Iki, …\) · /)).toBeTruthy()
+    expect(within(drinkas).queryByText(/^Drinkas · /)).toBeNull()
+    expect(within(drinkas).getByText('just now')).toBeTruthy()
+    expect(within(drinkas).getByText('per bottle')).toBeTruthy()
+    expect(within(drinkas).getByText(/\/L$/)).toBeTruthy()
   })
 
   it('compares a confidently matched offer with the last purchase', async () => {
@@ -402,32 +443,98 @@ describe('Scout page', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
-  it('goes back through history only after arriving from inside Boozer', async () => {
+  it('returns from the header through history only after arriving from inside Boozer', async () => {
     const user = userEvent.setup()
-    controllableSearches()
     mocks.params = new URLSearchParams({ returnTo: '/purchases/p1/edit' })
     window.sessionStorage.setItem('boozer:scout:opened-in-app', '1')
     vi.spyOn(window.history, 'length', 'get').mockReturnValue(3)
-    const { unmount } = render(<ScoutApp wishlist={[]} />)
-    await user.click(screen.getByRole('button', { name: '← Back' }))
+    const { unmount } = render(<ScoutReturn />)
+    const back = screen.getByRole('link', { name: 'Back to Purchase' })
+    expect(back.textContent).toBe('‹Purchase')
+    await user.click(back)
     expect(mocks.back).toHaveBeenCalledTimes(1)
     expect(window.sessionStorage.getItem('boozer:scout:opened-in-app')).toBeNull()
     unmount()
 
-    render(<ScoutApp wishlist={[]} />)
-    await user.click(screen.getByRole('button', { name: '← Back' }))
-    expect(mocks.push).toHaveBeenCalledWith('/purchases/p1/edit')
-    expect(mocks.back).toHaveBeenCalledTimes(1)
+    // A reload keeps an ordinary link to the origin instead of leaving Boozer through history.
+    render(<ScoutReturn />)
+    expect(screen.getByRole('link', { name: 'Back to Purchase' }).getAttribute('href')).toBe('/purchases/p1/edit')
   })
 
-  it('manages recent searches', async () => {
-    recentSearches.set([{ query: 'Monin', searchedAt: '2026-01-01' }, { query: 'Disaronno', searchedAt: '2026-01-01' }])
+  it('labels the return by origin and offers none on a direct visit', () => {
+    mocks.params = new URLSearchParams({ q: 'Aperol', wish: 'w-aperol', returnTo: '/' })
+    const wish = render(<ScoutReturn />)
+    expect(screen.getByRole('link', { name: 'Back to Wishlist' })).toBeTruthy()
+    wish.unmount()
+
+    mocks.params = new URLSearchParams({ q: 'Aperol' })
+    const { container } = render(<ScoutReturn />)
+    expect(container.textContent).toBe('')
+  })
+
+  it('clears a streaming search, ignores its late results and keeps the return context', async () => {
+    const user = userEvent.setup()
+    const { fetchMock, streams } = controllableSearches()
+    mocks.params = new URLSearchParams({ returnTo: '/items' })
+    render(<ScoutApp wishlist={wishes} />)
+    await searchFor(user, 'Aperol')
+    await deliver(streams[0], [{ type: 'start', query: 'Aperol', sources: SOURCES }, ok('drinkas', [offer()])], false)
+    expect(cardTitles()).toEqual(['Aperol 0.7 l'])
+
+    await user.click(screen.getByRole('button', { name: 'Clear search' }))
+    expect(streams[0].signal.aborted).toBe(true)
+    const field = screen.getByRole('searchbox', { name: 'Search retailers' }) as HTMLInputElement
+    expect(field.value).toBe('')
+    expect(document.activeElement).toBe(field)
+    expect(screen.queryByRole('button', { name: 'Clear search' })).toBeNull()
+    expect(mocks.replace).toHaveBeenLastCalledWith('/scout?returnTo=%2Fitems', { scroll: false })
+    await deliver(streams[0], [ok('rimi', [offer({ title: 'Late Aperol' })])]).catch(() => {})
+    expect(offerCards()).toHaveLength(0)
+    expect(screen.getByRole('heading', { name: 'Recent searches' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'From your Wishlist' })).toBeTruthy()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('uses one submit action: Search for new or edited text, Refresh only for the finished query', async () => {
+    const user = userEvent.setup()
+    const { fetchMock, streams } = controllableSearches()
+    render(<ScoutApp wishlist={[]} />)
+    const field = screen.getByRole('searchbox', { name: 'Search retailers' })
+    expect((screen.getByRole('button', { name: 'Search' }) as HTMLButtonElement).disabled).toBe(true)
+
+    await user.type(field, 'Aperol{Enter}')
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/scout/search?q=Aperol', expect.anything())
+    const running = screen.getByRole('button', { name: 'Search' }) as HTMLButtonElement
+    expect(running.disabled).toBe(true)
+    expect(running.getAttribute('aria-busy')).toBe('true')
+
+    await deliver(streams[0], [{ type: 'start', query: 'Aperol', sources: SOURCES }, ok('drinkas', [offer()])])
+    await user.type(field, '{Enter}')
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/scout/search?q=Aperol&refresh=1', expect.anything())
+    await deliver(streams[1], [{ type: 'start', query: 'Aperol', sources: SOURCES }, ok('drinkas', [offer()])])
+
+    await user.type(field, ' Spritz')
+    expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Search' }))
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/scout/search?q=Aperol+Spritz', expect.anything())
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+
+  it('manages recent searches, showing the latest three until asked for all', async () => {
+    recentSearches.set(['Monin', 'Disaronno', 'Aperol', 'Campari', 'Jameson'].map((query) => ({ query, searchedAt: '2026-01-01' })))
     const user = userEvent.setup()
     const { fetchMock } = controllableSearches()
-    render(<ScoutApp wishlist={[]} />)
+    render(<ScoutApp wishlist={wishes} />)
+    const recentNames = () => within(screen.getByRole('heading', { name: 'Recent searches' }).closest('section')!)
+      .getAllByRole('button', { name: /^Remove/ }).map((button) => button.getAttribute('aria-label'))
+    expect(recentNames()).toHaveLength(3)
+    await user.click(screen.getByRole('button', { name: 'Show all (5)' }))
+    expect(recentNames()).toHaveLength(5)
+    expect(screen.getByRole('button', { name: 'Edit query: Aperol' }).textContent).toBe('Edit query')
 
     await user.click(screen.getByRole('button', { name: 'Remove Disaronno from recent searches' }))
-    expect(recentSearches.get().map((entry) => entry.query)).toEqual(['Monin'])
+    expect(recentSearches.get().map((entry) => entry.query)).toEqual(['Monin', 'Aperol', 'Campari', 'Jameson'])
     await user.click(screen.getByRole('button', { name: 'Monin' }))
     expect(fetchMock.mock.calls[0][0]).toBe('/api/scout/search?q=Monin')
   })

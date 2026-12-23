@@ -86,6 +86,7 @@ export function useScoutSearch(initialQuery: string | null) {
 
   const clear = useCallback(() => {
     controllerRef.current?.abort()
+    lastSearch = null
     setSearch(null)
   }, [])
 

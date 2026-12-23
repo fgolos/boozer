@@ -11,6 +11,17 @@ function queryOf(href: ComponentProps<typeof Link>['href']): string | null {
   return url?.searchParams.get('q') ?? null
 }
 
+/** Reads a one-shot arrival marker, so a later reload, bookmark or typed URL never borrows it. */
+export function takeSessionValue(key: string): string | null {
+  try {
+    const value = window.sessionStorage.getItem(key)
+    window.sessionStorage.removeItem(key)
+    return value
+  } catch {
+    return null
+  }
+}
+
 /**
  * Marks in-app arrival so Scout's Back can use browser history (restoring the origin's scroll
  * position), and records that the user tapped to search, so only a tap, never a reload or

@@ -2,7 +2,8 @@ import { describe, expect, it, vi, afterEach } from 'vitest'
 import type { Offer } from '@/lib/scout/types'
 import type { WishlistEntry } from '@/lib/types'
 import { QUERY_MAX_LENGTH as API_MAX, QUERY_MIN_LENGTH as API_MIN } from '@/lib/scout/service'
-import { destination, stableOrder, stockLabel } from '@/lib/scout-ui/offer-display'
+import { destination, linkLabels, sourceLine, stableOrder, stockLabel } from '@/lib/scout-ui/offer-display'
+import { returnLabel, submitMode } from '@/lib/scout-ui/navigation'
 import { addKeyword, excludedBy, keywordsFor, parsePrefs, recordRecent, removeKeyword, removeRecent, RECENT_LIMIT } from '@/lib/scout-ui/preferences'
 import { isCandidateItem, latestReferences, matchPurchase, purchaseComparison, type PurchaseReference } from '@/lib/scout-ui/purchase-match'
 import { allOffers, applySearchEvent, QUERY_MAX_LENGTH, QUERY_MIN_LENGTH, searchStarting, streamScoutSearch } from '@/lib/scout-ui/stream'
@@ -111,6 +112,19 @@ describe('Scout offer display', () => {
     expect(stockLabel(offer({ inStock: false })).text).toBe('Out of stock')
     expect(stockLabel(offer({ channel: 'offline' })).text).toBe('In stock (retailer)')
     expect(stockLabel(offer()).text).toBe('In stock online')
+    // A shelf estimate says nothing about the shelf's stock.
+    expect(stockLabel(offer({ channel: 'offline', shelfPriceEstimate: true, stockEvidence: 'inferred' })).text).toBe('Stock unknown')
+  })
+
+  it('omits a source that only repeats the seller', () => {
+    expect(sourceLine('Drinkas', 'Drinkas', '5 min ago')).toBe('5 min ago')
+    expect(sourceLine('Pricelio (Maxima, Iki, …)', 'Maxima / Barbora', '5 min ago')).toBe('Pricelio (Maxima, Iki, …) · 5 min ago')
+    expect(sourceLine('SmartAkcija', 'Rimi', null)).toBe('SmartAkcija')
+    expect(sourceLine('Rimi', 'Rimi', null)).toBeNull()
+  })
+
+  it('names the retailer in short link labels for assistive technology', () => {
+    expect(linkLabels('website', 'Iki')).toEqual({ text: 'Store website ↗', ariaLabel: 'Store website at Iki (opens in a new tab)' })
   })
 
   it('labels the retailer link by its kind', () => {
@@ -282,5 +296,26 @@ describe('Wishlist prefill', () => {
     const wishes = [wish('campari', 'Campari'), wish('aperol', 'Aperol'), wish('flexible', 'Aperol or Campari, max 15 €')]
     expect(findDuplicateWishes(wishes, 'Aperol 0.7 l', 'Aperol 0,7 l', 'flexible').map((entry) => entry.id)).toEqual(['flexible', 'aperol'])
     expect(findDuplicateWishes(wishes, 'Jameson', 'Jameson 0.7 l')).toEqual([])
+  })
+})
+
+describe('Scout navigation', () => {
+  it('names the origin Scout returns to', () => {
+    expect(returnLabel(null)).toBeNull()
+    expect(returnLabel('/')).toBe('Home')
+    expect(returnLabel('/', true)).toBe('Wishlist')
+    expect(returnLabel('/purchases/p1/edit?returnTo=%2Fpurchases')).toBe('Purchase')
+    expect(returnLabel('/purchases?q=gin')).toBe('Purchases')
+    expect(returnLabel('/items')).toBe('Items')
+    expect(returnLabel('/stores')).toBe('Stores')
+  })
+
+  it('refreshes only the unedited query of a finished search', () => {
+    expect(submitMode(' ', null)).toBe('disabled')
+    expect(submitMode('Aperol', null)).toBe('search')
+    expect(submitMode('Aperol', { query: 'Aperol', done: false })).toBe('searching')
+    expect(submitMode(' Aperol ', { query: 'Aperol', done: true })).toBe('refresh')
+    expect(submitMode('Aperol 1 l', { query: 'Aperol', done: true })).toBe('search')
+    expect(submitMode('Campari', { query: 'Aperol', done: false })).toBe('search')
   })
 })

@@ -305,12 +305,15 @@ Scout is promoted.
 the Wishlist form; it imports none of standalone Scout's shell, styles or
 branding.
 
-**Entry points.** A "Scout" action in the Home header, "Find prices" on an
+**Entry points.** A "Scout" action in the shared sticky header of Home,
+Purchases, Stores and Items (always a fresh idle search), "Find prices" on an
 expanded Wishlist row, and "Find current offers in Scout" on an existing
 purchase (item name and bottle volume). The five-item bottom navigation is
-unchanged. `returnTo` adds a "← Back" link that uses browser history when
-Scout was opened in the app, so the previous page keeps its state and scroll
-position, and otherwise navigates to `returnTo`.
+unchanged. `returnTo` adds a return action to the Scout header, labelled by
+origin ("‹ Home", "‹ Wishlist", "‹ Purchases", "‹ Purchase", "‹ Stores",
+"‹ Items"). It uses browser history when Scout was opened in the app, so the
+previous page keeps its state, scroll position and expanded Wishlist row,
+and otherwise navigates to `returnTo`. A direct visit shows no return action.
 
 **When retailers are contacted.** Only after an explicit search: submitting
 the field, tapping a recent search or Wishlist shortcut, refreshing, or
@@ -319,9 +322,17 @@ tapping a Scout link (which records a one-time search intent in
 fills the field. Only the query text is sent; notes, budgets and paid prices
 never leave Boozer.
 
-**Before a search.** Recent searches (up to 8 shown, individually removable,
-clearable) and Wishlist entries as one-tap searches, each with Edit to adjust
-the query first.
+**Search field.** One submit button: "Search" for new or edited text,
+"Refresh" (bypassing the cache) when the field still holds the finished
+search's query, and a disabled spinner while that search streams. Enter
+behaves the same. An inline × ("Clear search") aborts any streaming search,
+discards its late results, empties the field, removes the query from the URL
+(keeping `returnTo`) and returns to the idle screen; preferences and excluded
+words are kept. The browser's native search clear button is hidden.
+
+**Before a search.** Recent searches (three shown, "Show all" for up to 8,
+individually removable, clearable) and Wishlist entries as one-tap searches,
+each with "Edit query" to adjust the query first.
 
 **Results.** The client reads the NDJSON stream and shows offers as each
 source arrives, with "N offers · x/12 sources". Each search has its own
@@ -337,13 +348,19 @@ results distinguish "no matching offers" (with how many sources failed),
 kept in memory for 10 minutes, so returning from the Wishlist form or
 another page restores it without contacting retailers again.
 
-**Offer cards.** Thumbnail (🍾 fallback), title, price per bottle or pack,
-volume, ABV, retailer, price per litre (optionally including delivery), the
-regular price and discount, the channel, stock evidence (`reported` in or
-out of stock, "Stock not confirmed" for inferred, "Stock unknown"), an
-"Estimated shelf price" badge, fulfilment and pickup notes for the chosen
-city, the source and observation age, "+ Wishlist" and one retailer link
-labelled by link type (product, search results or website).
+**Offer cards.** A thumbnail (🍾 fallback), then the full retailer title with
+"volume · ABV · retailer" and any regular price, discount and end date
+beneath it, beside an independent right-hand price column: the price per
+bottle or pack and the price per litre (optionally including delivery,
+marked "incl. delivery"), with the active sort metric emphasised. Badges
+show "Estimated shelf price", the channel and stock evidence (`reported` in
+or out of stock, "Stock not confirmed" for inferred, "Stock unknown" for
+unknown evidence and shelf estimates). Fulfilment and pickup notes for the
+chosen city follow when they add information. The footer shows the source
+(omitted when it only repeats the retailer) and observation age,
+"+ Wishlist" and one short retailer link ("View product ↗", "Search
+results ↗" or "Store website ↗") whose accessible name includes the
+retailer.
 
 **Filters and preferences.**
 - A bottle size typed in the query (for example "Aperol 0.7 l") is
@@ -354,7 +371,9 @@ labelled by link type (product, search results or website).
 - Excluded words hide matching offers. As in standalone Scout they are
   scoped to the query's product words, persist between visits, show how
   many offers they hide, and can be revealed temporarily without deleting
-  them.
+  them. The "hidden by" banner appears only while it hides something; the
+  words stay listed under Filters. When every offer is hidden, the empty
+  state names the cause and carries the only reveal action.
 
 Browser storage uses `boozer:scout:recent`, `boozer:scout:prefs` and
 `boozer:scout:excluded-keywords` (plus two `sessionStorage` keys for

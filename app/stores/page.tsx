@@ -41,7 +41,7 @@ export default async function StoresPage() {
 
   return (
     <div className="min-h-screen pb-bottom-nav">
-      <PageHeader title="Stores" />
+      <PageHeader title="Stores" scout={ROUTES.stores} />
 
       <StoresList stores={storesWithCounts} />
 

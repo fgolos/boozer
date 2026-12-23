@@ -24,7 +24,7 @@ export default async function PurchasesPage() {
 
   return (
     <div className="min-h-screen pb-bottom-nav">
-      <PageHeader title="Purchases" />
+      <PageHeader title="Purchases" scout={ROUTES.purchases} />
 
       <main className="max-w-lg mx-auto px-4 pt-4">
         <Suspense>
