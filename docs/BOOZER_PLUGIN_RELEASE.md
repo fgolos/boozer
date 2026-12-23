@@ -1,22 +1,55 @@
 # Boozer plugin release channels
 
-## Scout retailer tools (#48, prepared, not published)
+## Scout retailer tools DEV release (#48, 2026-12-23)
 
-Pending after the #48 PR is merged into `dev` and its DEV deployment verified:
-MCP server `0.3.0` adds the read-only `search_offers` and
-`calculate_order_cost` tools (see [Scout MCP tools](SCOUT.md#mcp-tools)), and
-protocol `0.5.0` adds the "Retailer offers" section with the owner's shopping
-guidance. Backend contracts (context, analytics and management v4, import
-preview v5) and the database are unchanged. The next DEV plugin is `1.1.6`;
-Production stays on `1.1.5` until DEV acceptance passes and the owner approves
-a Production release, which would then use `1.1.6` per step 1 below.
+**Boozer DEV is on plugin 1.1.6, protocol 0.5.0, MCP server 0.3.0. Production
+stays on plugin 1.1.5, protocol 0.4.9, until DEV acceptance passes and the
+owner separately approves a Production release (then `1.1.6` per step 1 below).**
+MCP `0.3.0` adds the read-only `search_offers` and `calculate_order_cost` tools
+(see [Scout MCP tools](SCOUT.md#mcp-tools)); protocol `0.5.0` adds the
+"Retailer offers" section with the owner's shopping guidance. Backend
+contracts (context, analytics and management v4, import preview v5) and the
+database are unchanged.
 
-DEV steps: verify the DEV deployment SHA; export the current DEV `1.1.5`
-release; build and rebuild `1.1.6` with `--channel dev` as in step 3 and compare
-hashes; inspect per step 4; with owner approval upload it; refresh the Boozer
-DEV App's tools so the listing shows eleven tools; then run A25–A36 in
-[the AI regression suite](AI_REGRESSION_SUITE.md#scout-retailer-tools-48-pending-dev-release).
-Nothing here has been published.
+The package was built from source `a36969d` (PR #60) with `--channel dev` on
+the owner's fresh `1.1.5` export; two builds were identical. PR #63 changed
+only Scout source, tests and `docs/SCOUT.md`, not the plugin source, builder,
+manifests, MCP schemas or protocol, so the reviewed ZIP was uploaded unchanged
+while DEV served `7410ff5` (READY, `fra1`). The owner approved publication of
+that exact artifact. Uploading through **More actions → Upload new version**
+in the existing plugin's editor published it directly as release
+`splugrel_6b2bfd3b719081919b69582fea91e114` (version `1.1.6`, discoverability
+private, same App `asdk_app_6b193ba603c08191a8c7bc03f431ef81`).
+
+| ZIP | Bytes | SHA-256 |
+| --- | --- | --- |
+| Base export (`1.1.5`) | 13,627 | `d2111aa360efe66a644cd26b7dcdf507761b906fe30a8ac44f75703e8d6defff` |
+| Upload (`1.1.6`) | 43,600 | `0accee8215ef54c2e7a16482c57287695dea1195cffcc21b23e3c6e0a8ed56d6` |
+| Fresh export (`1.1.6`) | 17,007 | `693f13dbef28ec19a5872d14383dac721c0e42ca79b157a9a7e6d38f67852f4c` |
+
+The fresh export passed a ZIP integrity check and has the same five entries as
+the upload. `.app.json`, the legacy `plugin.json`, the skill and
+`agents/openai.yaml` are byte-identical; `.codex-plugin/plugin.json` differs
+only in key order and an added empty `keywords` array. Settings show version
+`1.1.6`, the enabled `boozer-dev-protocol` skill with the new home-bar buyer
+description and the DEV MCP endpoint. After **Refresh tools** the DEV App lists
+eleven tools: write `commit_import`, `discard_import`, `prepare_import`; read
+`calculate_order_cost`, `get_import_context`, `get_import_draft`,
+`get_management_record`, `list_import_drafts`, `query_purchases`,
+`search_offers`, `show_purchase_card`. The nine existing tool definitions are
+unchanged since `1.1.5`.
+
+The #62 Amber Drinks fix was accepted on DEV at `7410ff5`: `Jameson` returned
+62 offers from other retailers while Amber Drinks reported 0 offers,
+`incomplete` and the off-site redirect warning (no HTTP 404); a repeat search
+refetched Amber (not cached) while other sources were cached; the Stoli, Torres
+and Cross Keys controls still returned their products.
+
+Next: the owner runs A25–A41 in
+[the AI regression suite](AI_REGRESSION_SUITE.md#scout-retailer-tools-48-dev-release-116).
+Production uses its own export, build, approval and tool refresh, and needs
+the Production Scout proxy variables (`SCOUT_SOCKS_USER`, `SCOUT_SOCKS_PASS`,
+optionally `SCOUT_SOCKS_HOST`) checked before promotion.
 
 ## Wishlist release (2026-12-22)
 
