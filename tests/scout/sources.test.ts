@@ -16,6 +16,11 @@ import {
   matchesSmartAkcijaProduct,
   parseSmartAkcijaProduct,
   parseSmartAkcijaSearchResults,
+  searchSmartAkcijaPrototype,
+  smartakcija,
+  toSmartAkcijaPayload,
+  type SmartAkcijaOffer,
+  type SmartAkcijaSearchResult,
 } from '@/lib/scout/sources/smartakcija'
 import { absoluteUrl, detectBlockedPage, extractionPayload, withRequestLog, type RequestRecord } from '@/lib/scout/sources/http'
 import { extractVynomeka, parseVynomeka, searchVynomeka, vynomeka } from '@/lib/scout/sources/vynomeka'
@@ -206,11 +211,90 @@ describe('source parsers (saved fixtures)', () => {
 
   it('SmartAkcija search validates query names and requested bottle volume', () => {
     const results = parseSmartAkcijaSearchResults(fixture('smartakcija-search.html'), 'Aperol 700 ml')
-    expect(results.map((result) => result.url)).toEqual(['https://smartakcija.lt/product/aperol-700'])
-    expect(parseSmartAkcijaSearchResults(fixture('smartakcija-search.html'), 'Coca-Cola 2 l')).toEqual([])
+    expect(results.links.map((result) => result.url)).toEqual(['https://smartakcija.lt/product/aperol-700'])
+    expect(parseSmartAkcijaSearchResults(fixture('smartakcija-search.html'), 'Coca-Cola 2 l')).toEqual({ links: [], matched: 0 })
     expect(matchesSmartAkcijaProduct('Coca-Cola Zero 2 l', 'Gazuotas gД—rimas COCA-COLA ZERO, 2 l')).toBe(true)
     expect(matchesSmartAkcijaProduct('Coca-Cola 2 l', 'Gazuotas gД—rimas COCA-COLA ZERO, 2 l')).toBe(false)
     expect(matchesSmartAkcijaProduct('HendrickвЂ™s Gin 700 ml', 'HendrickвЂ™s Gin Neptunia 700 ml')).toBe(false)
+  })
+
+  describe('SmartAkcija product-page cap', () => {
+    const searchPage = (count: number) =>
+      `<h1>Paieška</h1>${Array.from({ length: count }, (_, i) =>
+        `<a class="pcard-name-link" href="/product/aperol-${i}">Aperityvas APEROL, 11%, 0,7 l</a>`).join('')}`
+    const result = (productPages: number, matchedProducts: number, offers: SmartAkcijaOffer[] = [], warning?: string): SmartAkcijaSearchResult =>
+      ({ offers, rejected: [], productPages, matchedProducts, requestCount: productPages + 1, durationMs: 1, ...(warning ? { warning } : {}) })
+    const vynoteka = (): SmartAkcijaOffer => ({
+      ...parseSmartAkcijaProduct(fixture('smartakcija-product.html'), 'https://smartakcija.lt/product/aperityvas-aperol-11-0-7-l')
+        .find((offer) => offer.storeId === 'vynoteka' && offer.channel === 'online')!,
+      trusted: true,
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+      vi.unstubAllGlobals()
+    })
+
+    it('reads every link when at most four match and caps the rest without dropping the count', () => {
+      for (const count of [3, 4, 6]) {
+        const { links, matched } = parseSmartAkcijaSearchResults(searchPage(count), 'Aperol 700 ml')
+        expect({ links: links.length, matched }, `${count} links`).toEqual({ links: Math.min(count, 4), matched: count })
+      }
+    })
+
+    it('is complete below and exactly at the cap', () => {
+      for (const pages of [3, 4]) {
+        const payload = toSmartAkcijaPayload(result(pages, pages, [vynoteka()]))
+        expect(payload.offers, `${pages} pages`).toHaveLength(1)
+        expect(payload.warning, `${pages} pages`).toBeUndefined()
+        expect(payload.incomplete, `${pages} pages`).toBeUndefined()
+      }
+    })
+
+    it('flags unread matching products as incomplete, with or without offers, keeping other warnings', () => {
+      expect(toSmartAkcijaPayload(result(4, 6, [vynoteka()]))).toMatchObject({
+        offers: [{ storeId: 'vynoteka', sourceId: 'smartakcija' }],
+        warning: 'only 4 of 6 matching products were read; offers on the others may be missing',
+        incomplete: true,
+      })
+      expect(toSmartAkcijaPayload(result(4, 5, [], 'Residential proxy failed (x); used a direct connection instead.'))).toMatchObject({
+        offers: [],
+        warning: 'only 4 of 5 matching products were read; offers on the others may be missing; Residential proxy failed (x); used a direct connection instead.',
+        incomplete: true,
+      })
+    })
+
+    it('still makes one search request plus four product requests when more products match', async () => {
+      vi.useFakeTimers()
+      vi.stubEnv('SCOUT_SOCKS_USER', '')
+      const fetchMock = vi.fn(async (url: string | URL | Request) => new Response(
+        String(url).includes('/?q=') ? searchPage(9) : fixture('smartakcija-product.html'),
+        { status: 200, headers: { 'content-type': 'text/html' } },
+      ))
+      vi.stubGlobal('fetch', fetchMock)
+      const pending = searchSmartAkcijaPrototype('Aperol 700 ml', new AbortController().signal)
+      await vi.runAllTimersAsync()
+      const found = await pending
+      vi.unstubAllEnvs()
+      expect(fetchMock).toHaveBeenCalledTimes(5)
+      expect(found).toMatchObject({ productPages: 4, matchedProducts: 9, requestCount: 5 })
+      expect(toSmartAkcijaPayload(found)).toMatchObject({ incomplete: true, warning: expect.stringContaining('only 4 of 9') })
+    })
+
+    it('does not reuse cache entries written before capped pages were flagged', async () => {
+      const cache = new FileCache(mkdtempSync(path.join(os.tmpdir(), 'scout-smartakcija-')))
+      try {
+        await cache.set('v1:smartakcija:aperol 700 ml', { offers: [mapSmartAkcijaOffer(vynoteka())] })
+        const search = vi.fn(async () => toSmartAkcijaPayload(result(4, 6, [vynoteka()])))
+        const source = { ...smartakcija, search }
+        const fresh = await searchSource(source, 'Aperol 700 ml', { cache, ttlMs: 60_000 })
+        const cached = await searchSource(source, 'Aperol 700 ml', { cache, ttlMs: 60_000 })
+        expect(search).toHaveBeenCalledTimes(1)
+        expect(fresh).toMatchObject({ cached: false, incomplete: true })
+        expect(cached).toMatchObject({ cached: true, incomplete: true, warning: expect.stringContaining('only 4 of 6') })
+      } finally {
+        await cache.clear()
+      }
+    })
   })
 
   it('SmartAkcija product parser retains provenance and retailer offers but trusts only fresh, valid observations', () => {

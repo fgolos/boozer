@@ -203,13 +203,19 @@ function unknownPolicyTerms(retailerId: string, channel: OrderChannel, city: str
 
 const pricedCents = (fees: FeeComponent[]) => fees.reduce((sum, fee) => sum + (fee.amount_eur == null ? 0 : toCents(fee.amount_eur)), 0)
 
+/** How far a subtotal falls short of the channel's minimum order, in cents (0 when met or there is none). */
+export function minimumShortfallCents(terms: Pick<ChannelTerms, 'minimum_cents'>, subtotalCents: number): number {
+  return terms.minimum_cents != null && subtotalCents < terms.minimum_cents ? terms.minimum_cents - subtotalCents : 0
+}
+
 function retailerCost(line: OrderLine, city: string): RetailerCost {
   const subtotal = toCents(line.subtotal_eur)
   const terms = channelTerms(line.retailer_id, line.channel, subtotal, city)
   const issues = [...(subtotal === 0 ? ['Empty order.'] : []), ...terms.issues]
   const minimum = terms.minimum_cents
-  const minimumMet = minimum == null || subtotal >= minimum
-  if (!minimumMet) issues.push(`Below the ${money(minimum!)} minimum order by ${money(minimum! - subtotal)}.`)
+  const shortfall = minimumShortfallCents(terms, subtotal)
+  const minimumMet = shortfall === 0
+  if (!minimumMet) issues.push(`Below the ${money(minimum!)} minimum order by ${money(shortfall)}.`)
 
   const feasible = issues.length > 0 ? false : terms.feasible
   const status = terms.cost_status
@@ -227,7 +233,7 @@ function retailerCost(line: OrderLine, city: string): RetailerCost {
     cost_status: status,
     minimum_order_eur: minimum == null ? null : eur(minimum),
     minimum_met: minimumMet,
-    ...(minimumMet ? {} : { shortfall_eur: eur(minimum! - subtotal) }),
+    ...(minimumMet ? {} : { shortfall_eur: eur(shortfall) }),
     ...(freeFrom != null ? { free_delivery_from_eur: eur(freeFrom) } : {}),
     ...(remaining != null ? { remaining_for_free_delivery_eur: eur(remaining) } : {}),
     pickup_in_city: terms.pickup_in_city,

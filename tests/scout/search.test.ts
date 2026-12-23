@@ -58,7 +58,7 @@ describe('searchSource', () => {
       promotional: true,
       validUntil: new Date(Date.now() - 1).toISOString(),
     }
-    await cache.set('v1:smartakcija:campari', [freshOffer, staleOffer, expiredPromotion])
+    await cache.set(`v${smartakcija.cacheVersion}:smartakcija:campari`, [freshOffer, staleOffer, expiredPromotion])
 
     const result = await searchSource(smartakcija, 'Campari', { cache, ttlMs: 12 * 60 * 60 * 1000 })
 

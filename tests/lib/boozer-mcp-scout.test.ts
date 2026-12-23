@@ -13,7 +13,7 @@ import { purchaseOptionCards } from '@/lib/scout/scoring'
 import { streamScoutSearch } from '@/lib/scout/service'
 import type { SourceAdapter } from '@/lib/scout/sources'
 import { extractionPayload } from '@/lib/scout/sources/http'
-import { mapSmartAkcijaOffer } from '@/lib/scout/sources/smartakcija'
+import { mapSmartAkcijaOffer, toSmartAkcijaPayload, type SmartAkcijaOffer } from '@/lib/scout/sources/smartakcija'
 import type { Offer } from '@/lib/scout/types'
 import { parsePricelio } from '@/lib/scout/sources/pricelio'
 import { stockLabel } from '@/lib/scout-ui/offer-display'
@@ -315,6 +315,43 @@ describe('search_offers coverage completeness', () => {
     const { results: [result] } = await search({ queries: [{ query: 'Campari 1 l' }] }, { sources: only(noStock) })
     expect(result).toMatchObject({ outcome: 'none_found', coverage: { complete: true, warnings: [{ source: 'gerimas', warning: '1 listings had no stock status' }] } })
   })
+
+  describe('SmartAkcija product-page cap', () => {
+    const vynoteka = (price: number): SmartAkcijaOffer => ({
+      ...offer('vynoteka', 'Jameson 1 l', price, 1), ean: null, observedAt: null, validUntil: null, retailerUrl: null,
+      provenanceUrl: 'https://smartakcija.lt/product/jameson-1-l', promotional: false, trusted: true, rejectionReasons: [],
+    })
+    const capped = (offers: SmartAkcijaOffer[], matchedProducts: number) => async () =>
+      toSmartAkcijaPayload({ offers, rejected: [], productPages: Math.min(matchedProducts, 4), matchedProducts, requestCount: 5, durationMs: 1 })
+
+    it('reports a capped result with offers as partial, fresh and cached', async () => {
+      for (const cached of [false, true]) {
+        const { results: [result] } = await search({ queries: [{ query: 'Jameson 1 l' }] }, { sources: only(capped([vynoteka(24)], 6)) })
+        expect(result).toMatchObject({ outcome: 'offers', total_matches: 1, offers: [{ retailer_id: 'vynoteka', price_eur: 24 }] })
+        expect(result.coverage).toMatchObject({
+          complete: false, cached: cached ? 7 : 0,
+          partial: [{ source: 'gerimas', detail: 'only 4 of 6 matching products were read; offers on the others may be missing' }],
+        })
+      }
+      expect(calls.gerimas).toBe(1)
+    })
+
+    it('reports a capped empty result as inconclusive and does not cache it', async () => {
+      for (let run = 1; run <= 2; run += 1) {
+        const { results: [result] } = await search({ queries: [{ query: 'Jameson 1 l' }] }, { sources: only(capped([], 5)) })
+        expect(result).toMatchObject({ outcome: 'inconclusive', total_matches: 0, coverage: { complete: false, cached: run === 1 ? 0 : 6, partial: [{ source: 'gerimas' }] } })
+      }
+      expect(calls.gerimas).toBe(2)
+    })
+
+    it('stays conclusive when exactly four products matched and all were read', async () => {
+      const { results: [result] } = await search({ queries: [{ query: 'Jameson 1 l' }] }, { sources: only(capped([vynoteka(24)], 4)) })
+      expect(result).toMatchObject({ outcome: 'offers', coverage: { complete: true } })
+      expect(result.coverage.partial).toBeUndefined()
+      const empty = await search({ queries: [{ query: 'Aperol' }] }, { sources: only(capped([], 4)) })
+      expect(empty.results[0]).toMatchObject({ outcome: 'none_found', coverage: { complete: true } })
+    })
+  })
 })
 
 describe('search_offers query validation', () => {
@@ -345,6 +382,7 @@ describe('search_offers query validation', () => {
 
 describe('search_offers fulfilment certainty', () => {
   const single = async (item: Offer, city = 'Vilnius') => {
+    await cache.clear()
     const sources = fixtureSources(calls, Object.fromEntries([...Object.keys(catalogue), 'iki'].map((id) => [id, async () => id === 'gerimas' ? [item] : []])))
     const { results: [result] } = await search({ queries: [{ query: 'Jameson' }], city }, { sources })
     return result.offers[0]
@@ -374,6 +412,48 @@ describe('search_offers fulfilment certainty', () => {
     expect(result.fulfilment).toMatchObject({ mode: 'delivery', fee_status: 'estimated', fee_eur: 4.99, estimated_total_eur: 64.99, pickup_only_in: ['Vilnius'] })
     const [cost] = calculateOrderCost([{ retailer_id: 'balticxl', subtotal_eur: 60, channel: 'delivery' }], 'Kaunas').retailers
     expect([cost.cost_status, cost.estimated_total_eur]).toEqual(['estimated', 64.99])
+  })
+
+  it.each([
+    ['Rimi pickup, Vilnius', 'rimi', 'Vilnius', 'pickup', 19.99, 0],
+    ['Baltic XL delivery, Kaunas', 'balticxl', 'Kaunas', 'delivery', 50, 4.99],
+  ])('withholds a single-offer total below the minimum order: %s', async (_label, retailer, city, mode, minimum, fee) => {
+    for (const price of [minimum - 0.01, minimum, minimum + 0.01].map((value) => Math.round(value * 100) / 100)) {
+      const { fulfilment } = await single(offer(retailer, 'Jameson 1 l', price, 1), city)
+      const [cost] = calculateOrderCost([{ retailer_id: retailer, subtotal_eur: price, channel: mode as 'delivery' | 'pickup' }], city).retailers
+      const total = fulfilment.total_eur ?? fulfilment.estimated_total_eur
+      expect(fulfilment, `€${price}`).toMatchObject({ mode, fee_eur: fee })
+      if (price < minimum) {
+        expect(fulfilment, `€${price}`).toMatchObject({ minimum_met: false, min_order_eur: minimum, shortfall_eur: 0.01 })
+        expect(total, `€${price}`).toBeUndefined()
+        expect(fulfilment.total_per_litre_eur ?? fulfilment.estimated_total_per_litre_eur, `€${price}`).toBeUndefined()
+        expect([cost.feasible, cost.shortfall_eur, cost.total_eur ?? null, cost.estimated_total_eur ?? null]).toEqual([false, 0.01, null, null])
+      } else {
+        expect(fulfilment.minimum_met, `€${price}`).toBeUndefined()
+        expect(fulfilment.shortfall_eur, `€${price}`).toBeUndefined()
+        expect(total, `€${price}`).toBe(Math.round((price + fee) * 100) / 100)
+        expect(cost.feasible, `€${price}`).toBe(true)
+        expect(cost.total_eur ?? cost.estimated_total_eur).toBe(total)
+      }
+    }
+  })
+
+  it('applies the same minimum to the online option of a shelf-price estimate', async () => {
+    const pricelio = (price: number) => offer('rimi', 'Jameson 1 l', price, 1, { shelfPriceEstimateEligible: true, sourceId: 'pricelio', storeName: 'Rimi' })
+    const below = await single(pricelio(15))
+    expect(below).toMatchObject({ channel: 'walk_in', estimated_shelf_price: true, price_eur: 15 })
+    expect(below.online_option.fulfilment).toMatchObject({ mode: 'pickup', fee_eur: 0, minimum_met: false, min_order_eur: 19.99, shortfall_eur: 4.99 })
+    expect(below.online_option.fulfilment.total_eur).toBeUndefined()
+    const above = await single(pricelio(20))
+    expect(above.online_option.fulfilment).toMatchObject({ mode: 'pickup', fee_status: 'known', total_eur: 20 })
+    expect(above.online_option.fulfilment.minimum_met).toBeUndefined()
+  })
+
+  it('keeps a below-minimum offer searchable and ranked by its product price', async () => {
+    const sources = fixtureSources(calls, Object.fromEntries([...Object.keys(catalogue), 'iki'].map((id) => [id, async () =>
+      id === 'gerimas' ? [offer('rimi', 'Jameson 1 l', 15, 1)] : id === 'anereta' ? [offer('anereta', 'Jameson 1 l', 18, 1)] : []])))
+    const { results: [result] } = await search({ queries: [{ query: 'Jameson' }], sort: 'bottle_price' }, { sources })
+    expect(result.offers.map((item: { retailer_id: string; price_eur: number }) => [item.retailer_id, item.price_eur])).toEqual([['rimi', 15], ['anereta', 18]])
   })
 
   it('keeps PWA ranking unchanged: the typical fee still orders unknown fees', async () => {

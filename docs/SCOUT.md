@@ -90,7 +90,7 @@ the live registry and the shared file cache.
 | `amberdrinks` | Amber Drinks | Direct | Needs User-Agent `price-check/1.0` (bot protection challenges browser-like agents). Prices are walk-in shelf prices; stock is inferred. |
 | `prike` | Prike | Proxy, then direct | Behind Cloudflare like Bottlery; routed through the proxy defensively because datacenter blocking is unconfirmed. |
 | `winemaker` | Wine Maker | Direct | WooCommerce Store API. |
-| `smartakcija` | SmartAkcija | Proxy, then direct | Returns 403 to direct Vercel requests. 20 s timeout, 1.5 s request pacing, at most 4 product pages. Only online listings from the approved retailers Vynoteka and ePROMO are kept; ePROMO prices become Promo Cash&Carry walk-in shelf estimates. Stale offers are dropped on cache hits. |
+| `smartakcija` | SmartAkcija | Proxy, then direct | Returns 403 to direct Vercel requests. 20 s timeout, 1.5 s request pacing, at most 4 product pages; more matching products mark the result incomplete with a warning. Only online listings from the approved retailers Vynoteka and ePROMO are kept; ePROMO prices become Promo Cash&Carry walk-in shelf estimates. Stale offers are dropped on cache hits. |
 | `vynomeka` | Vynomeka | Direct | Split euro/cent prices. Reads at most 4 × 32 listings and warns about truncated, failed or repeated pages. Vynomeka is not Vynoteka: Vynoteka offers arrive only through SmartAkcija and `vynoteka` is not a source ID. |
 
 Four adapters use the proxy path ("Proxy, then direct"): Pricelio, Bottlery
@@ -224,7 +224,8 @@ time out on their own.
 - **Degraded**: `status: "ok"` with a `warning`. Sources set `incomplete`
   when matching products may be missing (unreadable listings; Vynomeka
   result pages that failed, repeated, were capped or fell short of the
-  declared total); proxy fallback and missing stock status are informational
+  declared total; SmartAkcija searches with more than 4 matching products,
+  of which only 4 product pages are read); proxy fallback and missing stock status are informational
   and leave the result complete. An empty degraded result is not cached; a
   non-empty one is cached with its warning and `incomplete` flag, which are
   returned again on cache hits (an older entry with a warning and no flag
@@ -566,7 +567,12 @@ calculator uses for a one-item order, so certainty always agrees:
 the free-delivery threshold), `fee_eur` (priced fees), `unpriced_fees`,
 `total_eur` and `total_per_litre_eur` only when known (otherwise
 `estimated_total_eur` and `estimated_total_per_litre_eur`, excluding unpriced
-fees), `free_delivery_from_eur`, `min_order_eur` and `pickup_only_in`. A
+fees), `free_delivery_from_eur`, `min_order_eur` and `pickup_only_in`. When
+the item alone is below the channel's minimum order (one cent below counts),
+`fulfilment` adds `minimum_met: false`, `min_order_eur` and `shortfall_eur`,
+keeps `fee_eur` and omits every total, exactly as the calculator marks that
+one-item order infeasible; the offer is still listed and ranked by its own
+price and can join a larger order. `online_option` follows the same rules. A
 retailer without a maintained policy gets `fee_status: "unknown"` and no fee
 or total. Ranking is unchanged: it still uses the screen's fee, including the
 typical €4.99 for unknown courier fees. Titles are stripped of control and bidirectional
@@ -678,8 +684,9 @@ DEV.
 - Retailer fees, pickup points and shelf policies in `stores.ts` are curated
   by hand and can go stale. Baltic XL's €50 minimum is modelled for delivery
   only; its published terms do not state a click & collect minimum.
-- SmartAkcija reads at most 4 product pages and does not flag the cap as
-  incomplete, so a broad SmartAkcija search can miss listings silently.
+- SmartAkcija reads at most 4 product pages. When more products match, the
+  result is marked incomplete with a warning (so an empty one is inconclusive
+  and not cached), but offers on the unread pages are still missing.
 - Proxy access depends on one paid account.
 - The Boozer live checks have only run locally with direct access. Behaviour
   from Vercel, including the proxy path and function-region latency, is

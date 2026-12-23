@@ -65,6 +65,8 @@ export type SmartAkcijaSearchResult = {
   rejected: SmartAkcijaOffer[]
   /** Matching product pages selected from the search results (capped). */
   productPages: number
+  /** Matching products on the search page; more than `productPages` means unread products were skipped. */
+  matchedProducts: number
   requestCount: number
   durationMs: number
   warning?: string
@@ -358,7 +360,8 @@ function absoluteImage(src: string | undefined, base: string): string | null {
   return absoluteUrl(src, base)
 }
 
-export function parseSmartAkcijaSearchResults(html: string, query: string): ProductLink[] {
+/** Matching product links to read (at most MAX_PRODUCT_PAGES) and how many matched before capping. */
+export function parseSmartAkcijaSearchResults(html: string, query: string): { links: ProductLink[]; matched: number } {
   const $ = cheerio.load(html)
   if (!normalizeText($('h1').first().text()).includes('paieska')) {
     throw new SourceError('structure', 'SmartAkcija search page is missing its expected results heading')
@@ -371,7 +374,7 @@ export function parseSmartAkcijaSearchResults(html: string, query: string): Prod
     if (!url || new URL(url).origin !== BASE || !matchesSmartAkcijaProduct(query, title)) return
     found.set(url, { title, url })
   })
-  return [...found.values()].slice(0, MAX_PRODUCT_PAGES)
+  return { links: [...found.values()].slice(0, MAX_PRODUCT_PAGES), matched: found.size }
 }
 
 export async function searchSmartAkcijaPrototype(query: string, signal: AbortSignal): Promise<SmartAkcijaSearchResult> {
@@ -388,7 +391,7 @@ export async function searchSmartAkcijaPrototype(query: string, signal: AbortSig
   signal.throwIfAborted()
   requestCount += 1
   const searchHtml = await fetchText(searchUrl, signal, 'text/html', fetchOptions)
-  const links = parseSmartAkcijaSearchResults(searchHtml, query)
+  const { links, matched } = parseSmartAkcijaSearchResults(searchHtml, query)
   const parsedQuery = parseQuery(query)
   const parsedOffers: SmartAkcijaOffer[] = []
 
@@ -416,6 +419,7 @@ export async function searchSmartAkcijaPrototype(query: string, signal: AbortSig
     offers,
     rejected,
     productPages: links.length,
+    matchedProducts: matched,
     requestCount,
     durationMs: Math.round(performance.now() - started),
     ...(warning ? { warning } : {}),
@@ -461,15 +465,24 @@ export function mapSmartAkcijaOffer(offer: SmartAkcijaOffer): Offer | null {
   }
 }
 
-/** Converts a SmartAkcija pipeline result into the payload Scout serves (trusted Vynoteka/Promo offers only). */
-export function toSmartAkcijaPayload({ offers, productPages, warning }: SmartAkcijaSearchResult): SearchPayload {
+/**
+ * Converts a SmartAkcija pipeline result into the payload Scout serves (trusted Vynoteka/Promo offers only).
+ * Matching products beyond the page cap were not read, so the result is then incomplete.
+ */
+export function toSmartAkcijaPayload({ offers, productPages, matchedProducts, warning }: SmartAkcijaSearchResult): SearchPayload {
   const mappedOffers = offers.flatMap((offer) => {
     const mapped = mapSmartAkcijaOffer(offer)
     return mapped ? [mapped] : []
   })
+  const truncated = matchedProducts > productPages
+  const warnings = [
+    truncated && `only ${productPages} of ${matchedProducts} matching products were read; offers on the others may be missing`,
+    warning,
+  ].filter((w): w is string => Boolean(w))
   return {
     offers: mappedOffers,
-    ...(warning ? { warning } : {}),
+    ...(warnings.length ? { warning: warnings.join('; ') } : {}),
+    ...(truncated ? { incomplete: true } : {}),
     extraction: { listings: productPages, parsed: mappedOffers.length, unreadable: 0, missingAvailability: 0 },
   }
 }
@@ -478,7 +491,8 @@ export const smartakcija: SourceAdapter = {
   id: 'smartakcija',
   name: 'SmartAkcija',
   timeoutMs: 20_000,
-  cacheVersion: 1,
+  // 2: entries record capped product pages as incomplete; older ones could not, so they are not reused.
+  cacheVersion: 2,
   isOfferFresh: isCachedSmartAkcijaOfferFresh,
   async search(query, signal) {
     return toSmartAkcijaPayload(await searchSmartAkcijaPrototype(query, signal))
