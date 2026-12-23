@@ -191,8 +191,9 @@ not expectations.
 | A37 | PASS (observations) | Query `Aperol`, `refresh: true`: 21 offers, 12/12 sources; identity filtering, price comparison and fulfilment correct. Observations: unnecessary cache bypass; current vs historical value not distinguished; about 17 s end to end vs about 8 s for the earlier web workflow (no evidence for Scout performance changes). |
 | A25, A28–A36, A38–A41 | NOT RUN | |
 
-Next round: DEV plugin 1.1.7, protocol 0.5.1, same model; repeat A26, A27 and
-A37 in fresh chats, then the remaining cases.
+Next round: DEV plugin 1.1.7, protocol 0.5.1 (published and tools refreshed on
+2026-12-23, see [the release record](BOOZER_PLUGIN_RELEASE.md)), same model;
+repeat A26, A27 and A37 in fresh chats, then the remaining cases. NOT RUN yet.
 
 ## Future automation
 
