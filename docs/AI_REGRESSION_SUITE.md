@@ -142,11 +142,12 @@ ordinary ChatGPT chat (Instant), permanent DEV endpoint, management v4.
   zero open drafts and neither test wish. No commit. DEV request timing
   corroborated the interaction; raw tool arguments were not independently captured.
 
-## Scout retailer tools (#48, pending DEV release)
+## Scout retailer tools (#48, DEV release 1.1.6)
 
 A25–A41 cover `search_offers` and `calculate_order_cost` (MCP 0.3.0, protocol
-0.5.0). All are NOT RUN: they require the merged DEV deployment and the DEV
-plugin `1.1.6` release with refreshed tools. Run each in a fresh ordinary chat
+0.5.0). All are NOT RUN. Their prerequisites are met: DEV plugin `1.1.6` was
+published on 2026-12-23 and the DEV App's tools were refreshed (eleven tools;
+see [the release record](BOOZER_PLUGIN_RELEASE.md)). Run each in a fresh ordinary chat
 with Boozer DEV explicitly selected; record actual tool calls and arguments.
 Confirm every Scout call returned outer environment `dev`, that queries held
 only product words, and that the read-only trace check passed. Compare at least
