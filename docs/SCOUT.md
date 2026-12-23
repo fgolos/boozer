@@ -279,12 +279,23 @@ Scout is promoted.
   (Washington); the #46 DEV acceptance and both Washington benchmarks were
   measured there. Check SmartAkcija latency against its 20 s timeout and
   the 30 s function limit on DEV.
-- **Dependencies.** `cheerio` and `socks-proxy-agent`. `package.json`
-  overrides cheerio's `parse5` packages to fix a high-severity advisory;
-  `parse5-htmlparser2-tree-adapter` is held at 8.0.0, the last release
-  compatible with cheerio's `domhandler` 5. `npm audit` still reports
-  moderate `css-what` advisories through `cheerio`. Their fix needs a
-  `css-select`/`domhandler` major that cheerio 1.2 does not support. Scout only
+- **Dependencies.** `cheerio` and `socks-proxy-agent`. cheerio 1.2.0 (the
+  latest release) still pins parser packages with published advisories
+  (`domutils` 3, `htmlparser2` 10, `css-select` 5, `css-what` 6, older
+  `parse5`). The `overrides.cheerio` block in `package.json` moves that subtree
+  to the patched majors cheerio's `main` branch already uses (`domutils` 4,
+  `domhandler` 6, `htmlparser2` 12, `dom-serializer` 3, `css-select` 7,
+  `css-what` 8.1, `parse5` 8). `cheerio-select` 2.1.0 needs a small adaptation
+  for those majors (`_compileToken` became `_compileUnsafe`, and `isTag` moved
+  from `domutils` to `domhandler`). `patches/cheerio-select+2.1.0.patch`
+  mirrors upstream's change and is applied by `postinstall`
+  (`patch-package --error-on-fail --error-on-warn`), so a cheerio-select
+  version bump fails installation instead of silently skipping the patch.
+  `.vercelignore` allowlists `patches/` so Vercel builds apply it too.
+  When cheerio releases against these majors, delete the patch, its
+  `.vercelignore` entry, the `postinstall` script, `patch-package` and the
+  parser overrides, then rerun
+  `npm audit --omit=dev`, the offline tests and the full live smoke. Scout only
   uses static selectors from its own code, never user-supplied selectors.
 
 ## Scout screen

@@ -7,6 +7,7 @@
 !next.config.ts
 !package.json
 !package-lock.json
+!patches
 !postcss.config.mjs
 !proxy.ts
 !tsconfig.json
