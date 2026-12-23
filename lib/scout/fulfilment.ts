@@ -41,11 +41,15 @@ export function shippingFor(offer: Offer): number | null {
 const cityKey = (s: string) =>
   s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase()
 
+/** The location in `city` (accent- and case-insensitive), if any. */
+export function locationIn(locations: PickupLocation[], city: string | null): PickupLocation | null {
+  return city ? locations.find((l) => cityKey(l.city) === cityKey(city)) ?? null : null
+}
+
 /** The store's pickup point in `city` (accent- and case-insensitive), if it has one. */
 export function pickupIn(storeId: string, city: string | null): PickupLocation | null {
   const pickup = getStore(storeId).shipping.pickup
-  if (!pickup || !city) return null
-  return pickup.locations.find((l) => cityKey(l.city) === cityKey(city)) ?? null
+  return pickup ? locationIn(pickup.locations, city) : null
 }
 
 export type OrderFulfilment = { fee: number; mode: Fulfilment }

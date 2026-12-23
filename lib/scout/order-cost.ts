@@ -1,5 +1,5 @@
-import { courierFeeParts, ESTIMATED_DELIVERY_FEE, pickupIn } from './fulfilment'
-import { STORES } from './stores'
+import { courierFeeParts, ESTIMATED_DELIVERY_FEE, locationIn, pickupIn } from './fulfilment'
+import { getStore, STORES } from './stores'
 
 /** How a retailer's part of a plan is obtained: courier, click & collect, or a walk-in shelf purchase. */
 export type OrderChannel = 'delivery' | 'pickup' | 'store'
@@ -8,6 +8,9 @@ export type OrderLine = { retailer_id: string; subtotal_eur: number; channel: Or
 
 /** `known`: from the retailer policy; `estimated`: a typical or slot-dependent price; `unknown`: charged but not priceable. */
 export type CostStatus = 'known' | 'estimated' | 'unknown'
+
+/** `maintained`: Scout's researched retailer policy; `unknown`: a retailer discovered by an aggregator (e.g. Pricelio's Aibė). */
+export type RetailerPolicy = 'maintained' | 'unknown'
 
 export type FeeComponent = {
   kind: 'delivery' | 'small_order' | 'pickup' | 'extra'
@@ -20,6 +23,7 @@ export type FeeComponent = {
 export type RetailerCost = {
   retailer_id: string
   retailer: string
+  policy: RetailerPolicy
   channel: OrderChannel
   merchandise_eur: number
   fees: FeeComponent[]
@@ -29,9 +33,11 @@ export type RetailerCost = {
   shortfall_eur?: number
   free_delivery_from_eur?: number
   remaining_for_free_delivery_eur?: number
-  pickup_in_city: boolean
+  /** Null when the retailer has no maintained policy. */
+  pickup_in_city: boolean | null
   pickup_cities?: string[]
-  feasible: boolean
+  /** Null when feasibility cannot be verified (no maintained policy for this channel). */
+  feasible: boolean | null
   /** Reasons the order cannot be placed as specified. */
   issues: string[]
   /** Non-blocking points to check. */
@@ -46,7 +52,8 @@ export type RetailerCost = {
 
 export type OrderCost = {
   city: string
-  status: 'payable' | 'estimated' | 'infeasible'
+  /** `unverified`: some retailer's channel has no maintained policy, so neither feasibility nor fees are known. */
+  status: 'payable' | 'estimated' | 'unverified' | 'infeasible'
   merchandise_eur: number
   /** Set only when payable. */
   fees_eur: number | null
@@ -58,7 +65,9 @@ export type OrderCost = {
 
 export const MAX_ORDER_LINES = 15
 export const MAX_SUBTOTAL_EUR = 100_000
-export const ORDER_RETAILER_IDS = Object.keys(STORES) as [string, ...string[]]
+/** Retailer IDs as search_offers returns them: maintained retailers and aggregator chains slugged by storeIdFromName. */
+export const RETAILER_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+export const RETAILER_ID_MAX_LENGTH = 40
 
 export class OrderCostError extends Error {
   constructor(message: string) {
@@ -82,11 +91,30 @@ export function toCents(value: number): number {
 const statusOf = (fees: FeeComponent[]): CostStatus =>
   fees.some((fee) => fee.status === 'unknown') ? 'unknown' : fees.some((fee) => fee.status === 'estimated') ? 'estimated' : 'known'
 
-function retailerCost(line: OrderLine, city: string): RetailerCost {
-  const store = STORES[line.retailer_id]
-  if (!store) throw new OrderCostError(`Unknown retailer: ${String(line.retailer_id).slice(0, 40)}`)
+/** A retailer channel's fulfilment terms for a subtotal: shared by calculate_order_cost and search_offers. */
+export type ChannelTerms = {
+  retailer: string
+  policy: RetailerPolicy
+  fees: FeeComponent[]
+  cost_status: CostStatus
+  /** Sum of the priced fees in cents; unknown components are listed in `fees`, never counted as zero. */
+  priced_fees_cents: number
+  minimum_cents: number | null
+  free_from_cents: number | null
+  pickup_in_city: boolean | null
+  pickup_cities: string[]
+  /** Null when the channel has no maintained policy, so feasibility cannot be verified. */
+  feasible: boolean | null
+  issues: string[]
+  warnings: string[]
+  policy_note?: string
+  policy_source?: string
+}
+
+export function channelTerms(retailerId: string, channel: OrderChannel, subtotalCents: number, city: string): ChannelTerms {
+  const store = STORES[retailerId]
+  if (!store) return unknownPolicyTerms(retailerId, channel, city)
   const policy = store.shipping
-  const subtotal = toCents(line.subtotal_eur)
   const pickupHere = pickupIn(store.id, city)
   const pickupCities = policy.pickup?.locations.map((location) => location.city) ?? []
   const fees: FeeComponent[] = []
@@ -95,12 +123,14 @@ function retailerCost(line: OrderLine, city: string): RetailerCost {
   let minimum: number | null = null
   let freeFrom: number | null = null
 
-  if (subtotal === 0) issues.push('Empty order.')
-  if (line.channel === 'store') {
+  if (channel === 'store') {
+    // Walk-in: a shelf purchase in a physical shop. Pickup points double as shops unless shops are listed separately.
+    const shops = store.shops ?? policy.pickup?.locations ?? []
     if (!store.channels.includes('offline')) issues.push(`${store.name} has no walk-in shop.`)
-    else if (pickupCities.length > 0 && !pickupHere) warnings.push(`No listed ${store.name} shop in ${city}; listed: ${pickupCities.join(', ')}.`)
-  } else if (line.channel === 'pickup') {
-    if (!policy.pickup) issues.push(`${store.name} offers no click & collect.`)
+    else if (shops.length > 0 && !locationIn(shops, city)) warnings.push(`No listed ${store.name} shop in ${city}; listed: ${shops.map((shop) => shop.city).join(', ')}.`)
+  } else if (channel === 'pickup') {
+    // Click & collect is an online order collected in person, so it needs online ordering as well as a pickup point.
+    if (!store.channels.includes('online') || !policy.pickup) issues.push(`${store.name} offers no click & collect.`)
     else if (!pickupHere) issues.push(`${store.name} has no pickup point in ${city}.`)
     else {
       fees.push({ kind: 'pickup', amount_eur: policy.pickup.fee, status: 'known' })
@@ -111,7 +141,7 @@ function retailerCost(line: OrderLine, city: string): RetailerCost {
   } else {
     minimum = policy.minOrder
     if (policy.freeOver != null) freeFrom = toCents(policy.freeOver)
-    const parts = courierFeeParts(store.id, eur(subtotal))
+    const parts = courierFeeParts(store.id, eur(subtotalCents))
     if (parts.free) {
       fees.push({ kind: 'delivery', amount_eur: 0, status: 'known', note: `Free from ${money(freeFrom!)}.` })
     } else if (parts.deliveryCents == null) {
@@ -125,42 +155,92 @@ function retailerCost(line: OrderLine, city: string): RetailerCost {
       fees.push({ kind: 'small_order', amount_eur: eur(parts.smallOrderCents), status: 'known',
         note: `Under ${money(toCents(policy.smallBasket!.under))}.` })
     }
+    // Extras such as Maxima packaging still apply above the free-delivery threshold.
     for (const extra of policy.unpricedExtras ?? []) fees.push({ kind: 'extra', amount_eur: null, status: 'unknown', note: `${extra} charged at checkout` })
   }
 
-  const minimumCents = minimum == null ? null : toCents(minimum)
-  const minimumMet = minimumCents == null || subtotal >= minimumCents
-  if (!minimumMet) issues.push(`Below the ${money(minimumCents!)} minimum order by ${money(minimumCents! - subtotal)}.`)
-
-  const feasible = issues.length === 0
-  const status = statusOf(fees)
-  const pricedFees = fees.reduce((sum, fee) => sum + (fee.amount_eur == null ? 0 : toCents(fee.amount_eur)), 0)
-  const remaining = freeFrom != null && subtotal < freeFrom ? freeFrom - subtotal : null
-
   return {
-    retailer_id: store.id,
     retailer: store.name,
-    channel: line.channel,
-    merchandise_eur: eur(subtotal),
+    policy: 'maintained',
     fees,
-    cost_status: status,
-    minimum_order_eur: minimumCents == null ? null : eur(minimumCents),
-    minimum_met: minimumMet,
-    ...(minimumMet ? {} : { shortfall_eur: eur(minimumCents! - subtotal) }),
-    ...(freeFrom != null ? { free_delivery_from_eur: eur(freeFrom) } : {}),
-    ...(remaining != null ? { remaining_for_free_delivery_eur: eur(remaining) } : {}),
+    cost_status: statusOf(fees),
+    priced_fees_cents: pricedCents(fees),
+    minimum_cents: minimum == null ? null : toCents(minimum),
+    free_from_cents: freeFrom,
     pickup_in_city: pickupHere != null,
-    ...(!pickupHere && pickupCities.length > 0 ? { pickup_cities: pickupCities } : {}),
-    feasible,
+    pickup_cities: pickupHere ? [] : pickupCities,
+    feasible: issues.length === 0,
     issues,
     warnings,
-    total_eur: feasible && status === 'known' ? eur(subtotal + pricedFees) : null,
-    ...(feasible && status !== 'known' ? { estimated_total_eur: eur(subtotal + pricedFees) } : {}),
     ...(policy.notes ? { policy_note: policy.notes } : {}),
     ...(policy.source ? { policy_source: policy.source } : {}),
   }
 }
 
+/** A retailer Scout has no maintained policy for: walk-in shelf prices are costed as-is, online channels stay unverified. */
+function unknownPolicyTerms(retailerId: string, channel: OrderChannel, city: string): ChannelTerms {
+  const name = getStore(retailerId).name
+  const fees: FeeComponent[] = channel === 'store' ? [] : [{
+    kind: channel, amount_eur: null, status: 'unknown', note: `No maintained ${channel} policy for ${name}.`,
+  }]
+  return {
+    retailer: name,
+    policy: 'unknown',
+    fees,
+    cost_status: statusOf(fees),
+    priced_fees_cents: 0,
+    minimum_cents: null,
+    free_from_cents: null,
+    pickup_in_city: null,
+    pickup_cities: [],
+    feasible: channel === 'store' ? true : null,
+    issues: [],
+    warnings: [channel === 'store'
+      ? `No maintained policy for ${name}: shop locations in ${city} and shelf prices are unverified.`
+      : `No maintained policy for ${name}: whether it offers ${channel === 'pickup' ? 'click & collect' : 'delivery'}, its fees and any minimum order are unverified.`],
+  }
+}
+
+const pricedCents = (fees: FeeComponent[]) => fees.reduce((sum, fee) => sum + (fee.amount_eur == null ? 0 : toCents(fee.amount_eur)), 0)
+
+function retailerCost(line: OrderLine, city: string): RetailerCost {
+  const subtotal = toCents(line.subtotal_eur)
+  const terms = channelTerms(line.retailer_id, line.channel, subtotal, city)
+  const issues = [...(subtotal === 0 ? ['Empty order.'] : []), ...terms.issues]
+  const minimum = terms.minimum_cents
+  const minimumMet = minimum == null || subtotal >= minimum
+  if (!minimumMet) issues.push(`Below the ${money(minimum!)} minimum order by ${money(minimum! - subtotal)}.`)
+
+  const feasible = issues.length > 0 ? false : terms.feasible
+  const status = terms.cost_status
+  const freeFrom = terms.free_from_cents
+  const remaining = freeFrom != null && subtotal < freeFrom ? freeFrom - subtotal : null
+  const sum = eur(subtotal + terms.priced_fees_cents)
+
+  return {
+    retailer_id: line.retailer_id,
+    retailer: terms.retailer,
+    policy: terms.policy,
+    channel: line.channel,
+    merchandise_eur: eur(subtotal),
+    fees: terms.fees,
+    cost_status: status,
+    minimum_order_eur: minimum == null ? null : eur(minimum),
+    minimum_met: minimumMet,
+    ...(minimumMet ? {} : { shortfall_eur: eur(minimum! - subtotal) }),
+    ...(freeFrom != null ? { free_delivery_from_eur: eur(freeFrom) } : {}),
+    ...(remaining != null ? { remaining_for_free_delivery_eur: eur(remaining) } : {}),
+    pickup_in_city: terms.pickup_in_city,
+    ...(terms.pickup_cities.length > 0 ? { pickup_cities: terms.pickup_cities } : {}),
+    feasible,
+    issues,
+    warnings: terms.warnings,
+    total_eur: feasible === true && status === 'known' ? sum : null,
+    ...(feasible === true && status !== 'known' ? { estimated_total_eur: sum } : {}),
+    ...(terms.policy_note ? { policy_note: terms.policy_note } : {}),
+    ...(terms.policy_source ? { policy_source: terms.policy_source } : {}),
+  }
+}
 /**
  * Deterministic cost of a proposed purchasing plan using Scout's retailer policies. Amounts are summed in
  * whole cents. Unknown fees are never treated as zero, and an infeasible plan never gets a payable total.
@@ -172,20 +252,28 @@ export function calculateOrderCost(lines: OrderLine[], city: string): OrderCost 
     const key = `${line.retailer_id}:${line.channel}`
     if (seen.has(key)) throw new OrderCostError(`Duplicate ${line.channel} order for ${line.retailer_id}; combine its subtotals`)
     seen.add(key)
+    if (!RETAILER_ID_PATTERN.test(line.retailer_id) || line.retailer_id.length > RETAILER_ID_MAX_LENGTH) {
+      throw new OrderCostError(`Invalid retailer ID: ${String(line.retailer_id).slice(0, RETAILER_ID_MAX_LENGTH)}`)
+    }
   }
   const retailers = lines.map((line) => retailerCost(line, city))
   const cents = (field: 'merchandise_eur' | 'total_eur' | 'estimated_total_eur') =>
     retailers.reduce((sum, retailer) => sum + toCents(retailer[field] ?? retailer.total_eur ?? 0), 0)
   const merchandise = cents('merchandise_eur')
-  const status: OrderCost['status'] = retailers.some((retailer) => !retailer.feasible)
+  const status: OrderCost['status'] = retailers.some((retailer) => retailer.feasible === false)
     ? 'infeasible'
-    : retailers.every((retailer) => retailer.total_eur != null) ? 'payable' : 'estimated'
+    : retailers.some((retailer) => retailer.feasible == null) ? 'unverified'
+      : retailers.every((retailer) => retailer.total_eur != null) ? 'payable' : 'estimated'
   const notes = [
     'Fees come from Boozer Scout\'s maintained retailer policies; confirm them at checkout.',
     'Walk-in (store) purchases carry no fee. Travel, fuel and convenience are not costed.',
   ]
   if (status === 'infeasible') notes.push('At least one retailer order is infeasible as specified, so no total is payable.')
+  if (status === 'unverified') notes.push('At least one retailer has no maintained policy for its channel, so feasibility and fees are unverified and no total is given. Check that retailer directly or choose another channel.')
   if (status === 'estimated') notes.push('Some fees are estimated or unknown: total_eur is withheld; estimated_total_eur is not a verified cost and excludes unknown components.')
+  if (retailers.some((retailer) => retailer.policy === 'unknown' && retailer.channel === 'store')) {
+    notes.push('Retailers marked policy "unknown" are costed at their listed walk-in price only; their shop locations are unverified.')
+  }
   const total = status === 'payable' ? cents('total_eur') : null
   return {
     city,

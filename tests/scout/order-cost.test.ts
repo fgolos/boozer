@@ -87,6 +87,51 @@ describe('calculateOrderCost channels', () => {
     expect(one(line('epromo', 30, 'delivery')).feasible).toBe(false)
   })
 
+  it('keeps walk-in, click & collect and delivery distinct for a walk-in-only retailer (ePromo)', () => {
+    expect(one(line('epromo', 30, 'store'))).toMatchObject({ feasible: true, total_eur: 30, fees: [], warnings: [] })
+    expect(one(line('epromo', 30, 'store'), 'Utena').warnings[0]).toContain('No listed Promo Cash&Carry shop in Utena')
+    const pickup = one(line('epromo', 30, 'pickup'))
+    expect(pickup).toMatchObject({ feasible: false, total_eur: null })
+    expect(pickup.issues).toContain('Promo Cash&Carry offers no click & collect.')
+    expect(one(line('epromo', 30, 'delivery')).issues).toContain('Promo Cash&Carry does not deliver.')
+  })
+
+  it('keeps routine Baltic XL pickup and walk-in in Vilnius alongside delivery', () => {
+    expect(one(line('balticxl', 30, 'pickup'))).toMatchObject({ feasible: true, total_eur: 30, fees: [{ kind: 'pickup', amount_eur: 0, status: 'known' }] })
+    expect(one(line('balticxl', 30, 'store'))).toMatchObject({ feasible: true, total_eur: 30, warnings: [] })
+    expect(one(line('balticxl', 30, 'delivery'))).toMatchObject({ feasible: false, minimum_order_eur: 50 })
+    expect(one(line('gerimas', 30, 'delivery'))).toMatchObject({ feasible: true, total_eur: 34.99 })
+  })
+})
+
+describe('calculateOrderCost retailers without a maintained policy', () => {
+  it('costs a Pricelio chain (Aibė) at its walk-in price and marks the policy unknown', () => {
+    const retailer = one(line('aibe', 8.99, 'store'))
+    expect(retailer).toMatchObject({ retailer_id: 'aibe', retailer: 'aibe', policy: 'unknown', feasible: true, total_eur: 8.99, fees: [], pickup_in_city: null })
+    expect(retailer.warnings[0]).toContain('shop locations in Vilnius and shelf prices are unverified')
+  })
+
+  it.each(['delivery', 'pickup'] as const)('never invents %s fees or feasibility for it', (channel) => {
+    const cost = calculateOrderCost([line('aibe', 8.99, channel)], 'Vilnius')
+    expect(cost).toMatchObject({ status: 'unverified', total_eur: null, fees_eur: null })
+    expect(cost.estimated_total_eur).toBeUndefined()
+    expect(cost.retailers[0]).toMatchObject({ feasible: null, total_eur: null, cost_status: 'unknown',
+      fees: [{ kind: channel, amount_eur: null, status: 'unknown' }] })
+    expect(cost.retailers[0].estimated_total_eur).toBeUndefined()
+  })
+
+  it('keeps it in a mixed plan without an exact payable total', () => {
+    const cost = calculateOrderCost([line('aibe', 8.99, 'store'), line('gerimas', 75.5)], 'Vilnius')
+    expect(cost).toMatchObject({ status: 'payable', merchandise_eur: 84.49, fees_eur: 4.99, total_eur: 89.48 })
+    expect(cost.retailers.map((retailer) => retailer.policy)).toEqual(['unknown', 'maintained'])
+    expect(cost.notes.join(' ')).toContain('policy "unknown"')
+    const delivered = calculateOrderCost([line('aibe', 8.99, 'delivery'), line('gerimas', 75.5)], 'Vilnius')
+    expect(delivered).toMatchObject({ status: 'unverified', total_eur: null })
+    expect(delivered.retailers[1].total_eur).toBe(80.49)
+    const infeasible = calculateOrderCost([line('aibe', 8.99, 'delivery'), line('balticxl', 20)], 'Vilnius')
+    expect(infeasible.status).toBe('infeasible')
+  })
+
   it('costs walk-in purchases at the shelf price and only warns about a shop in another city', () => {
     const retailer = one(line('drinkas', 30, 'store'))
     expect(retailer).toMatchObject({ feasible: true, total_eur: 30, fees: [] })
@@ -117,7 +162,8 @@ describe('calculateOrderCost totals', () => {
     [[line('gerimas', 10.005)], 'Invalid EUR amount'],
     [[line('gerimas', -1)], 'Invalid EUR amount'],
     [[line('gerimas', 10), line('gerimas', 5)], 'Duplicate delivery order'],
-    [[line('nowhere', 10)], 'Unknown retailer'],
+    [[line('vynoteka.lt', 10)], 'Invalid retailer ID'],
+    [[line('Aibe', 10, 'store')], 'Invalid retailer ID'],
     [[], 'Provide 1–15'],
   ])('rejects invalid plans instead of rounding them (%#)', (lines, message) => {
     expect(() => calculateOrderCost(lines, 'Vilnius')).toThrow(OrderCostError)

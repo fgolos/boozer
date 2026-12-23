@@ -2,7 +2,7 @@ import { cacheTtlMs, defaultCacheDir, FileCache, type Cache } from './cache'
 import { storeSearchTerm } from './match'
 import { rankForQuery, type RankedResults, type RankOptions } from './scoring'
 import { SOURCES, type SourceAdapter } from './sources'
-import { classifyError, toOffers, warningOf } from './sources/http'
+import { classifyError, incompleteOf, toOffers, warningOf } from './sources/http'
 import type { Offer, SearchStreamEvent, SourceResult } from './types'
 
 export type SearchOptions = {
@@ -14,8 +14,11 @@ export type SearchOptions = {
 
 export const normalizeQueryKey = (q: string) => q.trim().toLowerCase().replace(/\s+/g, ' ')
 
-/** Older entries stored a bare offer array; newer ones keep the source warning alongside the offers. */
-type CachedResult = Offer[] | { offers: Offer[]; warning?: string }
+/**
+ * Older entries stored a bare offer array; newer ones keep the source warning alongside the offers. Entries
+ * with a warning record `incomplete`; one written before that flag existed is treated as incomplete.
+ */
+type CachedResult = Offer[] | { offers: Offer[]; warning?: string; incomplete?: boolean }
 
 export async function searchSource(
   source: SourceAdapter,
@@ -32,12 +35,14 @@ export async function searchSource(
       const { isOfferFresh } = source
       const cachedOffers = Array.isArray(hit.value) ? hit.value : hit.value.offers
       const warning = Array.isArray(hit.value) ? undefined : hit.value.warning
+      const incomplete = !Array.isArray(hit.value) && (hit.value.incomplete ?? Boolean(warning))
       const offers = isOfferFresh ? cachedOffers.filter((offer) => isOfferFresh(offer, new Date())) : cachedOffers
       return {
         ...base,
         status: 'ok',
         offers,
         ...(warning ? { warning } : {}),
+        ...(incomplete ? { incomplete } : {}),
         cached: true,
         fetchedAt: hit.storedAt,
         durationMs: Date.now() - started,
@@ -49,12 +54,22 @@ export async function searchSource(
     const result = await source.search(query, AbortSignal.timeout(source.timeoutMs ?? timeoutMs))
     const offers = toOffers(result)
     const warning = warningOf(result)
+    const incomplete = incompleteOf(result)
     // An empty result that came with a warning (unreadable listings, proxy trouble, …) is suspicious:
     // serve it, but don't let it masquerade as a trustworthy cached "no results" for the next 12 h.
     if (offers.length > 0 || !warning) {
-      await cache.set<CachedResult>(key, warning ? { offers, warning } : { offers }).catch(() => undefined)
+      await cache.set<CachedResult>(key, warning ? { offers, warning, incomplete } : { offers }).catch(() => undefined)
     }
-    return { ...base, status: 'ok', offers, warning, cached: false, fetchedAt: new Date().toISOString(), durationMs: Date.now() - started }
+    return {
+      ...base,
+      status: 'ok',
+      offers,
+      warning,
+      ...(incomplete ? { incomplete } : {}),
+      cached: false,
+      fetchedAt: new Date().toISOString(),
+      durationMs: Date.now() - started,
+    }
   } catch (err) {
     const error =
       err instanceof Error ? (err.name === 'TimeoutError' ? 'Timed out' : err.message) : 'Unknown error'

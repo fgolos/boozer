@@ -356,6 +356,7 @@ describe('source failure classification', () => {
     )
     expect(payload.offers).toHaveLength(1)
     expect(payload.warning).toBe('1 of 2 listings could not be read (missing title or price)')
+    expect(payload.incomplete).toBe(true)
     expect(payload.extraction).toEqual({ listings: 2, parsed: 1, unreadable: 1, missingAvailability: 0 })
   })
 
@@ -366,6 +367,7 @@ describe('source failure classification', () => {
     expect(payload.offers[0].inStock).toBe(false)
     expect(payload.offers[0].stockEvidence).toBe('unknown')
     expect(payload.warning).toBe('1 listings had no stock status')
+    expect(payload.incomplete).toBeUndefined()
   })
 
   it('labels whether stock was reported, inferred or unknown without changing availability', () => {
@@ -614,6 +616,7 @@ describe('source failure classification', () => {
       ])
       expect(payload.offers.map((o) => o.sourceProductId)).toEqual(['1', '2', '3'])
       expect(payload.warning).toBe('results page 3 could not be loaded (HTTP 502)')
+      expect(payload.incomplete).toBe(true)
     })
 
     it('caps pagination and warns that cheaper listings may be missing', async () => {
@@ -625,6 +628,7 @@ describe('source failure classification', () => {
       expect(fetchPage).toHaveBeenCalledTimes(4)
       expect(payload.offers).toHaveLength(128)
       expect(payload.warning).toBe('only the 128 most expensive of 801 results were read; refine the search')
+      expect(payload.incomplete).toBe(true)
     })
 
     describe('46-result search with a full first page', () => {
@@ -636,6 +640,7 @@ describe('source failure classification', () => {
         const payload = await search(page(46, range(33, 46)))
         expect(payload.offers).toHaveLength(46)
         expect(payload.warning).toBeUndefined()
+        expect(payload.incomplete).toBeUndefined()
         expect(payload.extraction).toMatchObject({ listings: 46, parsed: 46, unreadable: 0 })
       })
 

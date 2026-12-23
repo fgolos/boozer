@@ -291,17 +291,13 @@ export const STORES: Record<string, StoreInfo> = {
     name: 'Promo Cash&Carry',
     homepage: 'https://epromo.lt',
     channels: ['offline'],
+    shops: [{ city: 'Vilnius' }, { city: 'Kaunas' }, { city: 'Klaipėda' }, { city: 'Panevėžys' }, { city: 'Alytus' }],
     shipping: {
       deliveryFee: null,
       freeOver: null,
       minOrder: null,
-      pickup: {
-        fee: 0,
-        minOrder: null,
-        locations: [{ city: 'Vilnius' }, { city: 'Kaunas' }, { city: 'Klaipėda' }, { city: 'Panevėžys' }, { city: 'Alytus' }],
-      },
       notes:
-        'PROMO is modelled as a walk-in retailer. SmartAkcija ePROMO online prices are treated as shelf-price estimates; ePROMO terms state online and store prices may differ.',
+        'PROMO is modelled as a walk-in retailer with no online ordering, delivery or click & collect. SmartAkcija ePROMO online prices are treated as shelf-price estimates; ePROMO terms state online and store prices may differ.',
       source: 'https://epromo.lt/en/e-promo-terms-and-conditions',
     },
   },

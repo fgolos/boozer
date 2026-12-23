@@ -8,11 +8,14 @@ import { stockStatus } from '@/lib/mcp/scout-tools'
 import { DEV_ISSUER, resolveTarget } from '@/lib/mcp/security'
 import { FileCache } from '@/lib/scout/cache'
 import { parseQuery } from '@/lib/scout/match'
+import { calculateOrderCost } from '@/lib/scout/order-cost'
 import { purchaseOptionCards } from '@/lib/scout/scoring'
 import { streamScoutSearch } from '@/lib/scout/service'
 import type { SourceAdapter } from '@/lib/scout/sources'
+import { extractionPayload } from '@/lib/scout/sources/http'
 import { mapSmartAkcijaOffer } from '@/lib/scout/sources/smartakcija'
 import type { Offer } from '@/lib/scout/types'
+import { parsePricelio } from '@/lib/scout/sources/pricelio'
 import { stockLabel } from '@/lib/scout-ui/offer-display'
 import { allOffers, applySearchEvent, searchStarting } from '@/lib/scout-ui/stream'
 
@@ -141,7 +144,7 @@ describe('search_offers', () => {
       .toMatchObject({ stock: 'unknown', stock_evidence: 'unknown' })
     expect(result.offers.find((item: { retailer_id: string }) => item.retailer_id === 'maxima')).toMatchObject({
       channel: 'walk_in', estimated_shelf_price: true, stock: 'unknown', stock_evidence: 'inferred', fulfilment: { mode: 'walk_in' },
-      online_option: { source: 'pricelio', stock: 'in_stock', fulfilment: { mode: 'pickup', fee_eur: 0 } },
+      online_option: { source: 'pricelio', stock: 'in_stock', fulfilment: { mode: 'pickup', fee_status: 'known', fee_eur: 0, total_eur: 26 } },
     })
   })
 
@@ -272,6 +275,140 @@ describe('search_offers', () => {
   })
 })
 
+describe('search_offers coverage completeness', () => {
+  // Every source answers with nothing except `gerimas`, which returns what the test gives it.
+  const only = (gerimas: SourceAdapter['search']) => fixtureSources(calls, Object.fromEntries(
+    [...Object.keys(catalogue), 'iki'].map((id) => [id, id === 'gerimas' ? gerimas : async () => []]),
+  ))
+  const pageTwoFailed = async () => extractionPayload(
+    { offers: [offer('gerimas', 'Jameson 0.7 l', 20, 0.7)], listings: 1, unreadable: 0 }, 'results page 2 could not be loaded (HTTP 502)', true)
+
+  it('never reports none_found when a source may be missing listings, fresh or cached', async () => {
+    for (const cached of [false, true]) {
+      const { results: [result] } = await search({ queries: [{ query: 'Jameson 1 l' }] }, { sources: only(pageTwoFailed) })
+      expect(result).toMatchObject({ outcome: 'inconclusive', total_matches: 0 })
+      expect(result.coverage).toMatchObject({ complete: false, cached: cached ? 7 : 0, partial: [{ source: 'gerimas', detail: 'results page 2 could not be loaded (HTTP 502)' }] })
+      expect(result.coverage.failed).toBeUndefined()
+      expect(result.coverage.warnings).toBeUndefined()
+    }
+    expect(calls.gerimas).toBe(1)
+  })
+
+  it('treats unreadable listings as incomplete', async () => {
+    const unreadable = async () => extractionPayload({ offers: [], listings: 3, unreadable: 3 })
+    const { results: [result] } = await search({ queries: [{ query: 'Jameson' }] }, { sources: only(unreadable) })
+    expect(result).toMatchObject({ outcome: 'inconclusive', coverage: { complete: false, partial: [{ source: 'gerimas' }] } })
+  })
+
+  it('treats a cache entry written before the flag existed as incomplete when it has a warning', async () => {
+    await cache.set('v1:gerimas:jameson', { offers: [offer('gerimas', 'Jameson 0.7 l', 20, 0.7)], warning: 'results page 2 could not be loaded (HTTP 502)' })
+    const { results: [result] } = await search({ queries: [{ query: 'Jameson 1 l' }] }, { sources: only(async () => []) })
+    expect(result).toMatchObject({ outcome: 'inconclusive', coverage: { partial: [{ source: 'gerimas' }] } })
+  })
+
+  it('keeps informational warnings (proxy fallback, stock status) conclusive', async () => {
+    const informational = async () => extractionPayload(
+      { offers: [], listings: 0, unreadable: 0, missingAvailability: 0, emptyMarker: true }, 'Residential proxy failed (HTTP 407); used a direct connection instead.')
+    const empty = await search({ queries: [{ query: 'Aperol' }] }, { sources: only(informational) })
+    expect(empty.results[0]).toMatchObject({ outcome: 'none_found', coverage: { complete: true, warnings: [{ source: 'gerimas' }] } })
+    const noStock = async () => extractionPayload({ offers: [offer('gerimas', 'Campari 0.7 l', 15, 0.7)], listings: 1, unreadable: 0, missingAvailability: 1 })
+    const { results: [result] } = await search({ queries: [{ query: 'Campari 1 l' }] }, { sources: only(noStock) })
+    expect(result).toMatchObject({ outcome: 'none_found', coverage: { complete: true, warnings: [{ source: 'gerimas', warning: '1 listings had no stock status' }] } })
+  })
+})
+
+describe('search_offers query validation', () => {
+  it.each([
+    ['Бурбон для коктейлей', 'No Latin-script product words'],
+    ['!!! ???', 'No product words'],
+    ['1 l', 'Only a bottle size'],
+    ['700 ml', 'Only a bottle size'],
+    ['виски 1 l', 'No Latin-script product words'],
+  ])('rejects %s before any retailer request', async (query, message) => {
+    const { results: [result] } = await search({ queries: [{ query }] })
+    expect(result).toEqual({ query, outcome: 'invalid_query', error: expect.stringContaining(message) })
+    expect(calls).toEqual({})
+  })
+
+  it.each(['Šampanas', 'Jameson виски', 'Licor 43', '1800 tequila', 'Glenfiddich 12', 'Jägermeister 0,7 l'])('searches %s', async (query) => {
+    const { results: [result] } = await search({ queries: [{ query }] })
+    expect(result.outcome).not.toBe('invalid_query')
+    expect(calls.gerimas).toBe(1)
+  })
+
+  it('names the invalid query in a batch and still searches the others', async () => {
+    const { results } = await search({ queries: [{ query: 'Jameson' }, { query: 'Бурбон' }] })
+    expect(results.map((result: { query: string; outcome: string }) => [result.query, result.outcome])).toEqual([['Jameson', 'offers'], ['Бурбон', 'invalid_query']])
+    expect(calls.gerimas).toBe(1)
+  })
+})
+
+describe('search_offers fulfilment certainty', () => {
+  const single = async (item: Offer, city = 'Vilnius') => {
+    const sources = fixtureSources(calls, Object.fromEntries([...Object.keys(catalogue), 'iki'].map((id) => [id, async () => id === 'gerimas' ? [item] : []])))
+    const { results: [result] } = await search({ queries: [{ query: 'Jameson' }], city }, { sources })
+    return result.offers[0]
+  }
+
+  it.each([
+    ['fixed fee (Gėrimas)', offer('gerimas', 'Jameson 1 l', 27, 1), 'delivery', { fee_status: 'known', fee_eur: 4.99, total_eur: 31.99, total_per_litre_eur: 31.99 }],
+    ['free over the threshold (Gėrimas)', offer('gerimas', 'Jameson 6 x 1 l', 150, 1, { packCount: 6 }), 'delivery', { fee_status: 'known', fee_eur: 0, total_eur: 150, total_per_litre_eur: 25 }],
+    ['variable slot fee plus surcharge and packaging (Maxima)', offer('maxima', 'Jameson 1 l', 27, 1, { storeName: 'Maxima / Barbora' }), 'delivery',
+      { fee_status: 'unknown', fee_eur: 6.49, estimated_total_eur: 33.49, unpriced_fees: ['packaging charged at checkout'] }],
+    ['free delivery that does not hide packaging (Maxima)', offer('maxima', 'Jameson 6 x 1 l', 150, 1, { packCount: 6 }), 'delivery',
+      { fee_status: 'unknown', fee_eur: 0, estimated_total_eur: 150, unpriced_fees: ['packaging charged at checkout'] }],
+    ['checkout-only fee (Baltic XL)', offer('balticxl', 'Jameson 1 l', 27, 1), 'pickup', { fee_status: 'known', fee_eur: 0, total_eur: 27 }],
+  ])('%s matches calculate_order_cost', async (_label, item, mode, expected) => {
+    // Šiauliai has no Maxima Drive-in, so Maxima is delivered there.
+    const city = item.storeId === 'maxima' ? 'Šiauliai' : 'Vilnius'
+    const result = await single(item, city)
+    expect(result.fulfilment).toMatchObject({ mode, ...expected })
+    if (expected.fee_status !== 'known') expect(result.fulfilment.total_eur).toBeUndefined()
+    const [cost] = calculateOrderCost([{ retailer_id: item.storeId, subtotal_eur: item.price, channel: mode as 'delivery' | 'pickup' }], city).retailers
+    expect(cost.cost_status).toBe(result.fulfilment.fee_status)
+    expect(cost.total_eur ?? cost.estimated_total_eur ?? null).toBe(result.fulfilment.total_eur ?? result.fulfilment.estimated_total_eur ?? null)
+  })
+
+  it('estimates the Baltic XL courier fee outside Vilnius, as the calculator does', async () => {
+    const result = await single(offer('balticxl', 'Jameson 1 l', 60, 1), 'Kaunas')
+    expect(result.fulfilment).toMatchObject({ mode: 'delivery', fee_status: 'estimated', fee_eur: 4.99, estimated_total_eur: 64.99, pickup_only_in: ['Vilnius'] })
+    const [cost] = calculateOrderCost([{ retailer_id: 'balticxl', subtotal_eur: 60, channel: 'delivery' }], 'Kaunas').retailers
+    expect([cost.cost_status, cost.estimated_total_eur]).toEqual(['estimated', 64.99])
+  })
+
+  it('keeps PWA ranking unchanged: the typical fee still orders unknown fees', async () => {
+    const sources = fixtureSources(calls, Object.fromEntries([...Object.keys(catalogue), 'iki'].map((id) => [id, async () =>
+      id === 'gerimas' ? [offer('anereta', 'Jameson 1 l', 26, 1)] : id === 'anereta' ? [offer('balticxl', 'Jameson 1 l', 26.5, 1)] : []])))
+    const ranked = async (include_fees: boolean) => (await search({ queries: [{ query: 'Jameson' }], include_fees, sort: 'bottle_price', city: 'Kaunas' }, { sources }))
+      .results[0].offers.map((item: { retailer_id: string; fulfilment: { fee_status: string } }) => `${item.retailer_id}:${item.fulfilment.fee_status}`)
+    expect(await ranked(false)).toEqual(['anereta:known', 'balticxl:estimated'])
+    // €26.50 + typical €4.99 < €26 + €6 fixed: the estimate still ranks as before, it just isn't presented as known.
+    expect(await ranked(true)).toEqual(['balticxl:estimated', 'anereta:known'])
+  })
+})
+
+describe('search_offers and calculate_order_cost with Pricelio chains', () => {
+  it('returns an Aibė offer with an unknown policy and costs it in a mixed plan', async () => {
+    const item = (store_chain: string, best_price: number) => ({ name: 'Aperol aperityvas 11%, 0,7 l', image_url: null, pack_size_value: 0.7, pack_size_unit: 'l',
+      best_price, best_source: 'OFFLINE', store_chain, old_price: null, actual_price: null, updated_at: '2026-05-01T08:00:00Z' })
+    const [aibe] = parsePricelio([item('Aibė', 13.49), item('Maxima', 14.99)], 'Aperol')
+    const sources = fixtureSources(calls, { maxima: async () => [aibe] })
+    const { results: [result] } = await search({ queries: [{ query: 'Aperol' }] }, { sources })
+    const lead = result.offers.find((item: { retailer: string }) => item.retailer === 'Aibė')
+    expect(lead).toMatchObject({ retailer_id: 'aibe', retailer_policy: 'unknown', channel: 'walk_in', fulfilment: { mode: 'walk_in' } })
+
+    const { isError, body } = await tool('calculate_order_cost', { orders: [
+      { retailer_id: lead.retailer_id, subtotal_eur: lead.price_eur, channel: 'store' },
+      { retailer_id: 'gerimas', subtotal_eur: 75.5, channel: 'delivery' },
+    ] })
+    expect(isError).toBe(false)
+    expect(body.result).toMatchObject({ status: 'payable', merchandise_eur: 88.99, total_eur: 93.98 })
+    expect(body.result.retailers[0]).toMatchObject({ retailer_id: 'aibe', policy: 'unknown', feasible: true })
+
+    const delivered = await tool('calculate_order_cost', { orders: [{ retailer_id: 'aibe', subtotal_eur: 13.49, channel: 'delivery' }] })
+    expect(delivered.body.result).toMatchObject({ status: 'unverified', total_eur: null, retailers: [{ feasible: null, fees: [{ amount_eur: null, status: 'unknown' }] }] })
+  })
+})
 describe('calculate_order_cost', () => {
   it('returns per-retailer and overall totals through MCP', async () => {
     const { isError, body } = await tool('calculate_order_cost', { city: 'Vilnius', orders: [

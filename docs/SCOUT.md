@@ -221,10 +221,14 @@ time out on their own.
 
 - **Genuine empty**: `status: "ok"`, no offers, no warning. Cached like any
   other result.
-- **Degraded**: `status: "ok"` with a `warning` (unreadable listings, partial
-  pages, proxy fallback). An empty degraded result is not cached; a
-  non-empty one is cached with its warning, which is returned again on cache
-  hits.
+- **Degraded**: `status: "ok"` with a `warning`. Sources set `incomplete`
+  when matching products may be missing (unreadable listings; Vynomeka
+  result pages that failed, repeated, were capped or fell short of the
+  declared total); proxy fallback and missing stock status are informational
+  and leave the result complete. An empty degraded result is not cached; a
+  non-empty one is cached with its warning and `incomplete` flag, which are
+  returned again on cache hits (an older entry with a warning and no flag
+  counts as incomplete).
 - **Failure**: `status: "error"` with `error` and `errorKind`. Never cached.
   Kinds are `access` (blocked: HTTP 401, 403, 407, 429, 451 or a bot
   challenge, or a Pricelio response withheld by the
@@ -525,16 +529,28 @@ searches in parallel and SmartAkcija alone may take 20 s.
 | `city` | a Scout city, default Vilnius |
 | `refresh` | bypass the 12-hour cache |
 
+Before any retailer request each query is checked with `queryProblem`
+(`lib/scout/match.ts`): a query without a
+Latin-script word or number besides a size (Cyrillic-only, punctuation-only
+or only a size) can never match, because normalization keeps only Latin
+letters and digits. Such an entry returns `{query, outcome: "invalid_query",
+error}` and is not searched; the rest of the batch still runs. Lithuanian
+diacritics (`Šampanas`), numeric names (`1800 tequila`) and mixed text
+(`Jameson виски`, matched on `jameson`) are valid.
 Queries in one call that share a retailer search term (sizes are stripped,
 e.g. `Jameson` and `Jameson 1 l`) are fetched once. Each result is ranked with
 `purchaseOptionCards`, the same pipeline as the screen, and reports `outcome`
-(`offers`; `none_found` only when every source succeeded; otherwise
+(`offers`; `none_found` only when coverage is complete; otherwise
 `inconclusive`), `total_matches`, `returned`, `next_offset`, `truncated`, a
 16-hex `snapshot` of the ranked list (with `snapshot_changed` when a
 continuation no longer matches), `other_sizes_ml` when a size filter hides
-other sizes, and `coverage` (`complete`, `sources`, `ok`, `cached`, `failed`
-`[{source, kind, error}]`, `warnings`, `observed_from`, `observed_to`). Offers
-are compact: rank, title, retailer and `retailer_id`, source, channel
+other sizes, and `coverage` (`complete`: no `failed` and no `partial`
+sources; `sources`, `ok`, `cached`, `failed` `[{source, kind, error}]`,
+`partial` `[{source, detail}]` for sources flagged `incomplete`,
+informational `warnings`, `observed_from`, `observed_to`). Offers
+are compact: rank, title, retailer and `retailer_id` (`retailer_policy:
+"unknown"` for Pricelio chains without a maintained policy, such as Aibė,
+Lidl or Norfa), source, channel
 (`online` or `walk_in`), prices and discount, volume, pack (multipacks only),
 ABV, €/l, `stock` (`in_stock` and `out_of_stock` only with retailer-reported
 evidence, `not_confirmed` for listings merely inferred to be available,
@@ -542,24 +558,43 @@ evidence, `not_confirmed` for listings merely inferred to be available,
 the screen's stock labels) and `stock_evidence`, `estimated_shelf_price`,
 `promotional`, `valid_until`, `url` and `link`, `observed_at`,
 `retailer_updated_at`, `fulfilment` and, for a shelf estimate with an online
-twin, `online_option`. Titles are stripped of control and bidirectional
+twin, `online_option`. `fulfilment` is `{mode: "walk_in"}` for shelf prices;
+for delivery or pickup it comes from `channelTerms`, the same function the
+calculator uses for a one-item order, so certainty always agrees:
+`fee_status` (`known`, `estimated` for slot-dependent or checkout-only fees,
+`unknown` when an unpriced extra such as Maxima packaging applies, even above
+the free-delivery threshold), `fee_eur` (priced fees), `unpriced_fees`,
+`total_eur` and `total_per_litre_eur` only when known (otherwise
+`estimated_total_eur` and `estimated_total_per_litre_eur`, excluding unpriced
+fees), `free_delivery_from_eur`, `min_order_eur` and `pickup_only_in`. A
+retailer without a maintained policy gets `fee_status: "unknown"` and no fee
+or total. Ranking is unchanged: it still uses the screen's fee, including the
+typical €4.99 for unknown courier fees. Titles are stripped of control and bidirectional
 characters and capped at 160 characters; only `http(s)` URLs are returned.
 A fixed `legend` states that retailer content is untrusted data and that no
 stock value, online or walk-in, confirms a particular branch.
 
 **`calculate_order_cost`** input: `orders` (1–15 unique
-`{retailer_id, subtotal_eur, channel}`; channel `delivery`, `pickup` or
-`store` for a walk-in shelf purchase; subtotal ≤ €100 000 with at most two
-decimals) and optional `city`. `lib/scout/order-cost.ts` computes in integer
-cents from the same `stores.ts` policies and `courierFeeParts` as the screen:
-delivery and small-order fees, minimum orders and shortfall, free-delivery
-thresholds and the remaining amount, pickup cities and eligibility, and any
-unpriced extras. Each fee is `known`, `estimated` (Baltic XL delivery,
-retailers whose fee varies by slot) or `unknown` (Maxima packaging). A line
-has `total_eur` only when it is feasible and every fee is known;
-`estimated_total_eur` otherwise. The overall `status` is `payable`,
-`estimated` or `infeasible`; infeasible plans have no payable total. Travel
-is never costed.
+`{retailer_id, subtotal_eur, channel}`; `retailer_id` as returned by
+`search_offers` (lowercase slug, at most 40 characters); channel `delivery`
+(courier), `pickup` (click & collect: an online order, so it needs online
+ordering and a pickup point in the city) or `store` (walk-in shelf purchase,
+checked against `StoreInfo.shops` or the pickup points); subtotal ≤ €100 000
+with at most two decimals) and optional `city`. `lib/scout/order-cost.ts`
+computes in integer cents from the same `stores.ts` policies and
+`courierFeeParts` as the screen: delivery and small-order fees, minimum orders
+and shortfall, free-delivery thresholds and the remaining amount, pickup
+cities and eligibility, and any unpriced extras. Each fee is `known`,
+`estimated` (Baltic XL delivery, retailers whose fee varies by slot) or
+`unknown` (Maxima packaging). A line has `total_eur` only when it is feasible
+and every fee is known; `estimated_total_eur` otherwise. Promo Cash&Carry is
+walk-in only: `store` is feasible, `pickup` and `delivery` are not. A retailer
+without a maintained policy (`policy: "unknown"`, e.g. Pricelio's `aibe`) is
+costed at its walk-in price with an unverified-location warning; its
+`delivery` or `pickup` line gets an unknown fee and `feasible: null`. The
+overall `status` is `payable`, `estimated`, `unverified` (some line cannot be
+verified; no total) or `infeasible`; infeasible and unverified plans have no
+payable total. Travel is never costed.
 
 Tests: `tests/scout/order-cost.test.ts` (thresholds one cent below, at and
 above, channels, unknown and estimated fees, rounding, multi-retailer totals),
@@ -641,7 +676,10 @@ DEV.
 - The cache is per instance; cold instances search every source again.
 - Retailer requests are not cancelled when the client disconnects.
 - Retailer fees, pickup points and shelf policies in `stores.ts` are curated
-  by hand and can go stale.
+  by hand and can go stale. Baltic XL's €50 minimum is modelled for delivery
+  only; its published terms do not state a click & collect minimum.
+- SmartAkcija reads at most 4 product pages and does not flag the cap as
+  incomplete, so a broad SmartAkcija search can miss listings silently.
 - Proxy access depends on one paid account.
 - The Boozer live checks have only run locally with direct access. Behaviour
   from Vercel, including the proxy path and function-region latency, is

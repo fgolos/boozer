@@ -22,6 +22,20 @@ export function parseQuery(raw: string): ParsedQuery {
   return { raw: raw.trim(), tokens: tokenize(raw.replace(SIZE_PATTERN, ' ')), size }
 }
 
+/**
+ * Why a query can never match a product, or null when it can. Matching needs at least one Latin-script word
+ * or number besides a size; other scripts (e.g. Cyrillic) are dropped by normalization. Checked before any
+ * retailer request.
+ */
+export function queryProblem(raw: string): string | null {
+  if (parseQuery(raw).tokens.length > 0) return null
+  if (/\p{L}/u.test(raw.replace(SIZE_PATTERN, ' '))) {
+    return 'No Latin-script product words: search with the public product or brand name as sold in Lithuania (e.g. "bourbon", not "бурбон").'
+  }
+  if (parseSize(raw)) return 'Only a bottle size: add the product or brand name.'
+  return 'No product words: search with the product or brand name.'
+}
+
 /** Text sent to store search engines: sizes are dropped because many shops AND every word. */
 export function storeSearchTerm(raw: string): string {
   const stripped = raw.replace(SIZE_PATTERN, ' ').replace(/\s+/g, ' ').trim()

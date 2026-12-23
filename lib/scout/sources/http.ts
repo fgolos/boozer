@@ -14,7 +14,13 @@ export type ExtractionStats = {
   missingAvailability: number
 }
 
-export type SearchPayload = { offers: Offer[]; warning?: string; extraction?: ExtractionStats }
+export type SearchPayload = {
+  offers: Offer[]
+  warning?: string
+  /** Matching products may be missing (unreadable listings, unloaded or capped result pages), unlike informational warnings. */
+  incomplete?: boolean
+  extraction?: ExtractionStats
+}
 
 export type SourceErrorKind = 'access' | 'http' | 'format' | 'structure'
 
@@ -100,11 +106,13 @@ const SKIPPED_REASON = 'could not be read (missing title or price)'
 /**
  * Turns a parser's raw extraction into a search payload. A page with neither listings nor a recognised
  * empty-results message is treated as a structural failure instead of a genuine empty result, and
- * partial extraction keeps the usable offers while surfacing a warning.
+ * partial extraction keeps the usable offers while surfacing a warning. Unreadable listings, or a caller
+ * reporting `incomplete` retrieval, mark the payload incomplete; stock-status and proxy warnings do not.
  */
 export function extractionPayload(
   extraction: { offers: Offer[]; listings: number; unreadable: number; missingAvailability?: number; emptyMarker?: boolean },
   warning?: string,
+  incomplete = false,
 ): SearchPayload {
   const { offers, listings, unreadable, missingAvailability = 0, emptyMarker } = extraction
   if (listings === 0 && emptyMarker === false) {
@@ -118,6 +126,7 @@ export function extractionPayload(
   return {
     offers,
     ...(warnings.length ? { warning: warnings.join('; ') } : {}),
+    ...(incomplete || unreadable > 0 ? { incomplete: true } : {}),
     extraction: { listings, parsed: offers.length, unreadable, missingAvailability },
   }
 }
@@ -143,6 +152,10 @@ export function toOffers(result: Offer[] | SearchPayload): Offer[] {
 
 export function warningOf(result: Offer[] | SearchPayload): string | undefined {
   return Array.isArray(result) ? undefined : result.warning
+}
+
+export function incompleteOf(result: Offer[] | SearchPayload): boolean {
+  return !Array.isArray(result) && result.incomplete === true
 }
 
 const UA =
