@@ -1,5 +1,35 @@
 # Boozer plugin release channels
 
+## Search strategy protocol 0.5.1 (#65, DEV 1.1.7 prepared, not published)
+
+The first conversational UAT of DEV `1.1.6` (GPT-6.2 Sol Instant) failed A26
+and A27 and passed A37 with observations
+([UAT round 1](AI_REGRESSION_SUITE.md#uat-round-1-2026-12-23-dev-plugin-116-protocol-050)).
+The tools behaved correctly; the assistant searched badly. It shortlisted
+familiar brands before searching the category, appended descriptors that
+retailers omit (Scout keeps only titles containing every query word), accepted
+a single-retailer result as the market price and bypassed the cache for an
+ordinary "now" question. Protocol `0.5.1` rewrites the Retailer offers search
+guidance (Search strategy, Discovery, Adaptive refinement, Cache, Presentation,
+Value) without product-specific rules. MCP server `0.3.0`, tool schemas,
+Scout and the database are unchanged.
+
+DEV `1.1.7` is built with `--channel dev` from the installed `1.1.6` fresh
+export (release `splugrel_6b2bfd3b719081919b69582fea91e114`); two builds were
+identical. Against the base only both manifests' `version` changed
+(`1.1.6` → `1.1.7`); `.app.json` (App `asdk_app_6b193ba603c08191a8c7bc03f431ef81`)
+and `agents/openai.yaml` are byte-identical, and the skill equals the DEV
+rendering of the source (`v0.5.1`, UTF-8 without BOM).
+
+| ZIP | Bytes | SHA-256 |
+| --- | --- | --- |
+| Base export (`1.1.6`) | 17,007 | `693f13dbef28ec19a5872d14383dac721c0e42ca79b157a9a7e6d38f67852f4c` |
+| Candidate (`1.1.7`) | 45,753 | `aba18712590aa35519736ebf4d4d331d88210139eadeff5d584480351f1a7f8f` |
+
+Publication and **Refresh tools** need the owner's separate approval; then
+repeat A26, A27 and A37 in fresh chats with the same model before the
+remaining cases. Production stays on `1.1.5`/`0.4.9`.
+
 ## Scout retailer tools DEV release (#48, 2026-12-23)
 
 **Boozer DEV is on plugin 1.1.6, protocol 0.5.0, MCP server 0.3.0. Production
@@ -46,7 +76,7 @@ refetched Amber (not cached) while other sources were cached; the Stoli, Torres
 and Cross Keys controls still returned their products.
 
 Next: the owner runs A25–A41 in
-[the AI regression suite](AI_REGRESSION_SUITE.md#scout-retailer-tools-48-dev-release-116).
+[the AI regression suite](AI_REGRESSION_SUITE.md#scout-retailer-tools-48-65).
 Production uses its own export, build, approval and tool refresh, and needs
 the Production Scout proxy variables (`SCOUT_SOCKS_USER`, `SCOUT_SOCKS_PASS`,
 optionally `SCOUT_SOCKS_HOST`) checked before promotion.
