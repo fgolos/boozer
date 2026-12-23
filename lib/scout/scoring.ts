@@ -123,7 +123,24 @@ export function compareOffers(a: RankedOffer, b: RankedOffer, opts: RankOptions)
   return 0
 }
 
-export function combinePurchaseOptionCards(offers: RankedOffer[]): { offer: RankedOffer; onlineOption?: RankedOffer }[] {
+export type PurchaseOptionCard = { offer: RankedOffer; onlineOption?: RankedOffer }
+
+const sameVolume = (a: number, b: number) => Math.abs(a - b) < 0.001
+
+/** Whether a bottle of `volumeL` passes a size filter (litres per unit; empty means any size, multipacks included). */
+export const inSizes = (volumeL: number | null, sizes: number[]) =>
+  sizes.length === 0 || (volumeL != null && sizes.some((size) => sameVolume(size, volumeL)))
+
+/**
+ * Ranked purchase-option cards for `offers` as the Scout results view shows them: ranked across all sizes,
+ * same-priced shelf and online listings combined, then narrowed to `sizes`.
+ */
+export function purchaseOptionCards(offers: Offer[], query: ParsedQuery, opts: RankOptions, sizes: number[]) {
+  const ranked = rankOffers(offers, query, { ...opts, sizeFilter: [] })
+  return { ranked, cards: combinePurchaseOptionCards(ranked.exact).filter(({ offer }) => inSizes(offer.volumeL, sizes)) }
+}
+
+export function combinePurchaseOptionCards(offers: RankedOffer[]): PurchaseOptionCard[] {
   const consumed = new Set<RankedOffer>()
   const cards: { offer: RankedOffer; onlineOption?: RankedOffer }[] = []
   for (const offer of offers) {

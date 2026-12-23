@@ -8,6 +8,13 @@
 > checks passed. Deployment, promotion and rollback are described in the
 > [DEV deployment runbook](VERCEL_DEV_DEPLOYMENT.md).
 
+> **Scout tools (#48, pending DEV release):** MCP `0.3.0` adds the read-only
+> `search_offers` and `calculate_order_cost` tools behind the same OAuth and
+> `check_access` gate; they never call the gateway or write data. Protocol
+> `0.5.0` and DEV plugin `1.1.6` are prepared, not published. See
+> [Scout MCP tools](SCOUT.md#mcp-tools) and
+> [plugin release channels](BOOZER_PLUGIN_RELEASE.md).
+
 > **Plugin release (2026-12-22):** Both channels now use plugin `1.1.5` and
 > protocol `0.4.9` for wishlist notes. The MCP server, endpoints and contracts
 > are unchanged. See [plugin release channels](BOOZER_PLUGIN_RELEASE.md).

@@ -57,6 +57,10 @@ export type ShippingPolicy = {
   freeOver: number | null
   minOrder: number | null
   smallBasket?: { under: number; fee: number }
+  /** `deliveryFee` is the usual slot price; the actual fee depends on the chosen delivery slot. */
+  deliveryFeeVaries?: boolean
+  /** Charges the retailer adds at checkout that this policy cannot price (e.g. packaging). */
+  unpricedExtras?: string[]
   pickup?: PickupPolicy
   notes?: string
   source?: string
@@ -69,6 +73,8 @@ export type StoreInfo = {
   searchUrl?: (query: string) => string
   shipping: ShippingPolicy
   channels: Channel[]
+  /** Walk-in shop cities for a retailer without click & collect; otherwise its pickup points are its shops. */
+  shops?: PickupLocation[]
 }
 
 export type SourceStatus = 'pending' | 'ok' | 'error'
@@ -86,6 +92,8 @@ export type SourceResult = {
   errorKind?: SourceFailureKind
   /** Set when the result is degraded but not an error (e.g. a proxy fallback kicked in). */
   warning?: string
+  /** Matching products may be missing from `offers`; zero matches are then not conclusive. */
+  incomplete?: boolean
   cached: boolean
   fetchedAt: string
   durationMs: number

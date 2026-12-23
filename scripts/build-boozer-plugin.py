@@ -127,7 +127,7 @@ def check(source):
     prod, dev = render(source, 'prod'), render(source, 'dev')
     require(prod == source, 'Production skill changed by rendering')
     require(dev.startswith('---\nname: boozer-dev-protocol\n'), 'DEV skill identity mismatch')
-    for rule in ('## Maximum Enrichment', '## Store coordinates', '## Full-history Analytics', '## Management', 'explicit human approval', 'Never transfer DEV data', 'Require an explicit DEV request'):
+    for rule in ('## Maximum Enrichment', '## Store coordinates', '## Full-history Analytics', '## Retailer offers', '## Management', 'explicit human approval', 'Never transfer DEV data', 'Require an explicit DEV request'):
         require(rule in dev, 'Missing DEV rule: ' + rule)
     require('Never use Boozer DEV,' in prod and 'Never use Boozer (Production),' in dev, 'Opposite-channel guard missing')
     require('display name: `Boozer`' in prod and 'display name: `Boozer DEV`' in dev, 'Channel display name mismatch')

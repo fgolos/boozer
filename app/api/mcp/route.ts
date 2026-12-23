@@ -4,6 +4,8 @@ import { makeHandler } from '@/lib/mcp/handler'
 import { allowedOrigin, resolveTarget, verifyToken, type Target } from '@/lib/mcp/security'
 
 export const runtime = 'nodejs'
+// search_offers runs up to three Scout searches in parallel; SmartAkcija alone may take 20 s.
+export const maxDuration = 60
 const secureHeaders = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
 const challenge = (target: Target) => new Response('Unauthorized', {
   status: 401,

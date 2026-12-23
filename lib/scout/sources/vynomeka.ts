@@ -183,6 +183,7 @@ export async function searchVynomeka(
   return extractionPayload(
     { offers, listings: read, unreadable, missingAvailability: offers.filter((o) => !o.inStock).length, emptyMarker: first.emptyMarker },
     warnings.length ? warnings.join('; ') : undefined,
+    warnings.length > 0,
   )
 }
 

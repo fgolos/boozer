@@ -1,5 +1,23 @@
 # Boozer plugin release channels
 
+## Scout retailer tools (#48, prepared, not published)
+
+Pending after the #48 PR is merged into `dev` and its DEV deployment verified:
+MCP server `0.3.0` adds the read-only `search_offers` and
+`calculate_order_cost` tools (see [Scout MCP tools](SCOUT.md#mcp-tools)), and
+protocol `0.5.0` adds the "Retailer offers" section with the owner's shopping
+guidance. Backend contracts (context, analytics and management v4, import
+preview v5) and the database are unchanged. The next DEV plugin is `1.1.6`;
+Production stays on `1.1.5` until DEV acceptance passes and the owner approves
+a Production release, which would then use `1.1.6` per step 1 below.
+
+DEV steps: verify the DEV deployment SHA; export the current DEV `1.1.5`
+release; build and rebuild `1.1.6` with `--channel dev` as in step 3 and compare
+hashes; inspect per step 4; with owner approval upload it; refresh the Boozer
+DEV App's tools so the listing shows eleven tools; then run A25–A36 in
+[the AI regression suite](AI_REGRESSION_SUITE.md#scout-retailer-tools-48-pending-dev-release).
+Nothing here has been published.
+
 ## Wishlist release (2026-12-22)
 
 **Boozer DEV and Boozer (Production) are both on plugin 1.1.5, protocol 0.4.9.**

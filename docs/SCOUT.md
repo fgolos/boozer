@@ -9,7 +9,8 @@ migration is accepted.
 
 This module provides the server-side engine, an owner-only streaming search
 API, manual source-health checks and the Boozer [Scout screen](#scout-screen)
-(#47). MCP tools (#48) will consume the same service.
+(#47). The read-only MCP tools `search_offers` and `calculate_order_cost`
+(#48, [MCP tools](#mcp-tools)) call the same service directly.
 
 ## Architecture and boundaries
 
@@ -22,6 +23,7 @@ lib/scout/
   scoring.ts        ranking, price per litre, shelf-price estimates
   stores.ts         retailer identities and shipping, pickup and shelf policies
   fulfilment.ts     courier fees, pickup points and one-store order routes
+  order-cost.ts     deterministic cents-based cost of a proposed multi-retailer plan
   types.ts          Offer, SourceResult and stream event types
   sources/          one adapter per source; shared HTTP, proxy and error classification in http.ts
   health/           live control catalogue evaluation, report writing and sanitisation
@@ -29,15 +31,16 @@ app/api/scout/search/route.ts   owner-gated NDJSON adapter around streamScoutSea
 app/scout/                      the Scout screen (client components)
 lib/scout-ui/                   browser-side stream client, preferences, offer display, purchase matching, Wishlist prefill
 lib/actions/scout.ts            server action: latest paid prices for purchase comparison
+lib/mcp/scout-tools.ts          MCP search_offers and calculate_order_cost (read-only)
 ```
 
 - `lib/scout` is self-contained: besides relative imports it imports only
   Node built-ins, `cheerio` (with its `domhandler` types) and
   `socks-proxy-agent`. It never imports Next.js, React, `@/` modules, Neon
   or Boozer's purchase, item, store or Wishlist code. A test enforces this.
-  The route is the only importer of the networked modules (`service`,
-  `sources`, `cache`, `health`). The Scout screen may import only the pure
-  modules (`match`, `normalize`, `scoring`, `stores`, `fulfilment`, `types`),
+  The route and `lib/mcp/scout-tools.ts` are the only importers of the networked
+  modules (`service`, `sources`, `cache`, `health`). The Scout screen may import only the pure
+  modules (`match`, `normalize`, `scoring`, `stores`, `fulfilment`, `order-cost`, `types`),
   so ranking, matching and fulfilment run on the same code in the browser.
 - Scout stores are retailer policies, not rows in Boozer's `stores` table.
 - Routine searches never write to Neon. The route's only database access is
@@ -59,7 +62,11 @@ client.
   event, one `source` event per source as it completes, then `done`. Used by
   the route; intended for the PWA.
 - `searchScout(request, rankOptions?, deps?)`: waits for every source and
-  returns `{ query, sources, ranked }`. Intended for MCP.
+  returns `{ query, sources, ranked }`. Used by `search_offers`.
+- `purchaseOptionCards(offers, parsedQuery, options, sizes)` in `scoring.ts`:
+  the Scout screen's card pipeline (rank without a size filter, combine shelf
+  estimates with online twins, then filter sizes). `search_offers` uses it, so
+  both consumers rank and group identically.
 - `rankForQuery(query, offers, options?)` in `scoring.ts`: ranks offers
   server-side. `RankOptions` are `includeShipping` (default `false`),
   `sizeFilter` (litres, default `[]` = any), `sort` (default `perL`) and
@@ -83,7 +90,7 @@ the live registry and the shared file cache.
 | `amberdrinks` | Amber Drinks | Direct | Needs User-Agent `price-check/1.0` (bot protection challenges browser-like agents). Prices are walk-in shelf prices; stock is inferred. |
 | `prike` | Prike | Proxy, then direct | Behind Cloudflare like Bottlery; routed through the proxy defensively because datacenter blocking is unconfirmed. |
 | `winemaker` | Wine Maker | Direct | WooCommerce Store API. |
-| `smartakcija` | SmartAkcija | Proxy, then direct | Returns 403 to direct Vercel requests. 20 s timeout, 1.5 s request pacing, at most 4 product pages. Only online listings from the approved retailers Vynoteka and ePROMO are kept; ePROMO prices become Promo Cash&Carry walk-in shelf estimates. Stale offers are dropped on cache hits. |
+| `smartakcija` | SmartAkcija | Proxy, then direct | Returns 403 to direct Vercel requests. 20 s timeout, 1.5 s request pacing, at most 4 product pages; more matching products mark the result incomplete with a warning. Only online listings from the approved retailers Vynoteka and ePROMO are kept; ePROMO prices become Promo Cash&Carry walk-in shelf estimates. Stale offers are dropped on cache hits. |
 | `vynomeka` | Vynomeka | Direct | Split euro/cent prices. Reads at most 4 × 32 listings and warns about truncated, failed or repeated pages. Vynomeka is not Vynoteka: Vynoteka offers arrive only through SmartAkcija and `vynoteka` is not a source ID. |
 
 Four adapters use the proxy path ("Proxy, then direct"): Pricelio, Bottlery
@@ -214,10 +221,15 @@ time out on their own.
 
 - **Genuine empty**: `status: "ok"`, no offers, no warning. Cached like any
   other result.
-- **Degraded**: `status: "ok"` with a `warning` (unreadable listings, partial
-  pages, proxy fallback). An empty degraded result is not cached; a
-  non-empty one is cached with its warning, which is returned again on cache
-  hits.
+- **Degraded**: `status: "ok"` with a `warning`. Sources set `incomplete`
+  when matching products may be missing (unreadable listings; Vynomeka
+  result pages that failed, repeated, were capped or fell short of the
+  declared total; SmartAkcija searches with more than 4 matching products,
+  of which only 4 product pages are read); proxy fallback and missing stock status are informational
+  and leave the result complete. An empty degraded result is not cached; a
+  non-empty one is cached with its warning and `incomplete` flag, which are
+  returned again on cache hits (an older entry with a warning and no flag
+  counts as incomplete).
 - **Failure**: `status: "error"` with `error` and `errorKind`. Never cached.
   Kinds are `access` (blocked: HTTP 401, 403, 407, 429, 451 or a bot
   challenge, or a Pricelio response withheld by the
@@ -492,6 +504,112 @@ make a check pass.
 4. Run `npm test` (catalogue completeness) and
    `npm run scout:smoke -- --source <id>`.
 
+## MCP tools
+
+The authenticated Boozer MCP server (`app/api/mcp/route.ts`, MCP 0.3.0)
+registers two read-only tools from `lib/mcp/scout-tools.ts`. The route verifies
+the OAuth token and runs the owner/client/environment `check_access` gateway
+call before the handler exists, so a denied request never reaches a retailer.
+Neither tool calls the Boozer gateway or writes anything. Both are annotated
+read-only, non-destructive and idempotent. Like the other Boozer tools they
+return one JSON text content `{"environment":"dev"|"prod","result":...}`;
+validation and policy errors return `isError` with `{environment, error}`.
+The route allows 60 s (`maxDuration`) because a batch runs up to three Scout
+searches in parallel and SmartAkcija alone may take 20 s.
+
+**`search_offers`** input (strict):
+
+| Field | Rule |
+| --- | --- |
+| `queries` | 1–3 different `{query, volume_ml?, offset?, snapshot?}`; query 2–100 characters |
+| `volume_ml` | integer 10–5000; a hard size filter; must agree with a size typed in the query |
+| `offset`, `snapshot` | continue a page: previous `next_offset` and `snapshot` |
+| `limit` | offers per query, 1–25, default 10 |
+| `sort` | `per_litre` (default, PWA €/l) or `bottle_price` (PWA €/bottle) |
+| `include_fees` | rank by price plus the single-item delivery or pickup fee |
+| `city` | a Scout city, default Vilnius |
+| `refresh` | bypass the 12-hour cache |
+
+Before any retailer request each query is checked with `queryProblem`
+(`lib/scout/match.ts`): a query without a
+Latin-script word or number besides a size (Cyrillic-only, punctuation-only
+or only a size) can never match, because normalization keeps only Latin
+letters and digits. Such an entry returns `{query, outcome: "invalid_query",
+error}` and is not searched; the rest of the batch still runs. Lithuanian
+diacritics (`Šampanas`), numeric names (`1800 tequila`) and mixed text
+(`Jameson виски`, matched on `jameson`) are valid.
+Queries in one call that share a retailer search term (sizes are stripped,
+e.g. `Jameson` and `Jameson 1 l`) are fetched once. Each result is ranked with
+`purchaseOptionCards`, the same pipeline as the screen, and reports `outcome`
+(`offers`; `none_found` only when coverage is complete; otherwise
+`inconclusive`), `total_matches`, `returned`, `next_offset`, `truncated`, a
+16-hex `snapshot` of the ranked list (with `snapshot_changed` when a
+continuation no longer matches), `other_sizes_ml` when a size filter hides
+other sizes, and `coverage` (`complete`: no `failed` and no `partial`
+sources; `sources`, `ok`, `cached`, `failed` `[{source, kind, error}]`,
+`partial` `[{source, detail}]` for sources flagged `incomplete`,
+informational `warnings`, `observed_from`, `observed_to`). Offers
+are compact: rank, title, retailer and `retailer_id` (`retailer_policy:
+"unknown"` for Pricelio chains without a maintained policy, such as Aibė,
+Lidl or Norfa), source, channel
+(`online` or `walk_in`), prices and discount, volume, pack (multipacks only),
+ABV, €/l, `stock` (`in_stock` and `out_of_stock` only with retailer-reported
+evidence, `not_confirmed` for listings merely inferred to be available,
+`unknown` for missing evidence and every estimated shelf price, exactly as
+the screen's stock labels) and `stock_evidence`, `estimated_shelf_price`,
+`promotional`, `valid_until`, `url` and `link`, `observed_at`,
+`retailer_updated_at`, `fulfilment` and, for a shelf estimate with an online
+twin, `online_option`. `fulfilment` is `{mode: "walk_in"}` for shelf prices;
+for delivery or pickup it comes from `channelTerms`, the same function the
+calculator uses for a one-item order, so certainty always agrees:
+`fee_status` (`known`, `estimated` for slot-dependent or checkout-only fees,
+`unknown` when an unpriced extra such as Maxima packaging applies, even above
+the free-delivery threshold), `fee_eur` (priced fees), `unpriced_fees`,
+`total_eur` and `total_per_litre_eur` only when known (otherwise
+`estimated_total_eur` and `estimated_total_per_litre_eur`, excluding unpriced
+fees), `free_delivery_from_eur`, `min_order_eur` and `pickup_only_in`. When
+the item alone is below the channel's minimum order (one cent below counts),
+`fulfilment` adds `minimum_met: false`, `min_order_eur` and `shortfall_eur`,
+keeps `fee_eur` and omits every total, exactly as the calculator marks that
+one-item order infeasible; the offer is still listed and ranked by its own
+price and can join a larger order. `online_option` follows the same rules. A
+retailer without a maintained policy gets `fee_status: "unknown"` and no fee
+or total. Ranking is unchanged: it still uses the screen's fee, including the
+typical €4.99 for unknown courier fees. Titles are stripped of control and bidirectional
+characters and capped at 160 characters; only `http(s)` URLs are returned.
+A fixed `legend` states that retailer content is untrusted data and that no
+stock value, online or walk-in, confirms a particular branch.
+
+**`calculate_order_cost`** input: `orders` (1–15 unique
+`{retailer_id, subtotal_eur, channel}`; `retailer_id` as returned by
+`search_offers` (lowercase slug, at most 40 characters); channel `delivery`
+(courier), `pickup` (click & collect: an online order, so it needs online
+ordering and a pickup point in the city) or `store` (walk-in shelf purchase,
+checked against `StoreInfo.shops` or the pickup points); subtotal ≤ €100 000
+with at most two decimals) and optional `city`. `lib/scout/order-cost.ts`
+computes in integer cents from the same `stores.ts` policies and
+`courierFeeParts` as the screen: delivery and small-order fees, minimum orders
+and shortfall, free-delivery thresholds and the remaining amount, pickup
+cities and eligibility, and any unpriced extras. Each fee is `known`,
+`estimated` (Baltic XL delivery, retailers whose fee varies by slot) or
+`unknown` (Maxima packaging). A line has `total_eur` only when it is feasible
+and every fee is known; `estimated_total_eur` otherwise. Promo Cash&Carry is
+walk-in only: `store` is feasible, `pickup` and `delivery` are not. A retailer
+without a maintained policy (`policy: "unknown"`, e.g. Pricelio's `aibe`) is
+costed at its walk-in price with an unverified-location warning; its
+`delivery` or `pickup` line gets an unknown fee and `feasible: null`. The
+overall `status` is `payable`, `estimated`, `unverified` (some line cannot be
+verified; no total) or `infeasible`; infeasible and unverified plans have no
+payable total. Travel is never costed.
+
+Tests: `tests/scout/order-cost.test.ts` (thresholds one cent below, at and
+above, channels, unknown and estimated fees, rounding, multi-retailer totals),
+`tests/lib/boozer-mcp-scout.test.ts` (schemas, environment envelopes, no
+gateway calls, volume and packs, sorting, paging and snapshots, batches and
+cache, empty versus inconclusive, failures, untrusted content and PWA parity)
+and `tests/lib/boozer-mcp-scout-route.test.ts` (denied requests make no
+retailer request).
+
 ## Tests
 
 `npm test` runs the offline Scout suite in `tests/scout/` with the rest of
@@ -564,7 +682,11 @@ DEV.
 - The cache is per instance; cold instances search every source again.
 - Retailer requests are not cancelled when the client disconnects.
 - Retailer fees, pickup points and shelf policies in `stores.ts` are curated
-  by hand and can go stale.
+  by hand and can go stale. Baltic XL's €50 minimum is modelled for delivery
+  only; its published terms do not state a click & collect minimum.
+- SmartAkcija reads at most 4 product pages. When more products match, the
+  result is marked incomplete with a warning (so an empty one is inconclusive
+  and not cached), but offers on the unread pages are still missing.
 - Proxy access depends on one paid account.
 - The Boozer live checks have only run locally with direct access. Behaviour
   from Vercel, including the proxy path and function-region latency, is

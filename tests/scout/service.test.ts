@@ -83,7 +83,7 @@ describe('module isolation', () => {
       if (entry.isDirectory()) return files(relative)
       return /\.tsx?$/.test(entry.name) ? [relative.split(path.sep).join('/')] : []
     })
-  const imports = (file: string) => [...readFileSync(path.join(root, file), 'utf8').matchAll(/from '([^']+)'/g)].map((m) => m[1])
+  const imports = (file: string) => [...readFileSync(path.join(root, file), 'utf8').matchAll(/from ['"]([^'"]+)['"]/g)].map((m) => m[1])
 
   it('keeps the Scout engine independent of Boozer persistence, auth, React and Next.js', () => {
     const allowed = (specifier: string) =>
@@ -94,7 +94,7 @@ describe('module isolation', () => {
   })
 
   // Client-safe modules without network, cache or parser dependencies, shared with the PWA.
-  const PURE = ['match', 'normalize', 'scoring', 'stores', 'fulfilment', 'types']
+  const PURE = ['match', 'normalize', 'scoring', 'stores', 'fulfilment', 'order-cost', 'types']
   const scoutModule = (specifier: string) => specifier.match(/^@\/lib\/scout\/([^/]+)$/)?.[1] ?? (specifier === '@/lib/scout' ? 'index' : null)
 
   it('keeps the shared modules free of the networked search engine', () => {
@@ -104,7 +104,7 @@ describe('module isolation', () => {
     }
   })
 
-  it('runs searches only through the Scout search route; the PWA reuses only the shared modules', () => {
+  it('runs searches only through the Scout search route and the read-only MCP tools; the PWA reuses only the shared modules', () => {
     const consumers = ['app', 'components', 'lib', 'proxy.ts']
       .flatMap((entry) => (entry.endsWith('.ts') ? [entry] : files(entry)))
       .filter((file) => !file.startsWith('lib/scout/'))
@@ -112,9 +112,9 @@ describe('module isolation', () => {
       .filter(({ modules }) => modules.length > 0)
 
     expect(consumers.filter(({ modules }) => modules.some((name) => !PURE.includes(name))).map(({ file }) => file))
-      .toEqual(['app/api/scout/search/route.ts'])
+      .toEqual(['app/api/scout/search/route.ts', 'lib/mcp/scout-tools.ts'])
     for (const { file } of consumers) {
-      expect(file, 'Scout stays out of purchases, catalogue, stores and MCP').toMatch(/^(app\/api\/scout\/|app\/scout\/|lib\/scout-ui\/|lib\/actions\/scout\.ts$)/)
+      expect(file, 'Scout stays out of purchases, catalogue, stores and the MCP data tools').toMatch(/^(app\/api\/scout\/|app\/scout\/|lib\/scout-ui\/|lib\/actions\/scout\.ts$|lib\/mcp\/scout-tools\.ts$)/)
     }
   })
 })

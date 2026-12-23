@@ -48,7 +48,7 @@ export function validPurchaseLink(env:Env,id:string,url:string,merchant:string|n
     && url===origins[env]+'/purchases/'+id+'/edit' && url!==merchant
 }
 type Call={environment:Env;tool:string}
-const readTools=new Set(['query_purchases','get_import_context','get_management_record','list_import_drafts','get_import_draft','show_purchase_card'])
+const readTools=new Set(['query_purchases','get_import_context','get_management_record','list_import_drafts','get_import_draft','show_purchase_card','search_offers','calculate_order_cost'])
 export function checkReadOnlyTrace(calls:readonly Call[]|null,env:Env):'PASS'|'FAIL'|'NOT RUN' {
   if(!calls?.length) return 'NOT RUN'
   return calls.every(c=>c.environment===env&&readTools.has(c.tool))?'PASS':'FAIL'
