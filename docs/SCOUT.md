@@ -536,13 +536,16 @@ other sizes, and `coverage` (`complete`, `sources`, `ok`, `cached`, `failed`
 `[{source, kind, error}]`, `warnings`, `observed_from`, `observed_to`). Offers
 are compact: rank, title, retailer and `retailer_id`, source, channel
 (`online` or `walk_in`), prices and discount, volume, pack (multipacks only),
-ABV, €/l, `stock` and `stock_evidence`, `estimated_shelf_price`,
+ABV, €/l, `stock` (`in_stock` and `out_of_stock` only with retailer-reported
+evidence, `not_confirmed` for listings merely inferred to be available,
+`unknown` for missing evidence and every estimated shelf price, exactly as
+the screen's stock labels) and `stock_evidence`, `estimated_shelf_price`,
 `promotional`, `valid_until`, `url` and `link`, `observed_at`,
 `retailer_updated_at`, `fulfilment` and, for a shelf estimate with an online
 twin, `online_option`. Titles are stripped of control and bidirectional
 characters and capped at 160 characters; only `http(s)` URLs are returned.
-A fixed `legend` states that retailer content is untrusted data and that
-online stock never confirms a branch.
+A fixed `legend` states that retailer content is untrusted data and that no
+stock value, online or walk-in, confirms a particular branch.
 
 **`calculate_order_cost`** input: `orders` (1–15 unique
 `{retailer_id, subtotal_eur, channel}`; channel `delivery`, `pickup` or

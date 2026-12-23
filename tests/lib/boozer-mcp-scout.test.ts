@@ -4,13 +4,16 @@ import os from 'node:os'
 import path from 'node:path'
 import { vi } from 'vitest'
 import { makeHandler, type GatewayClient } from '@/lib/mcp/handler'
+import { stockStatus } from '@/lib/mcp/scout-tools'
 import { DEV_ISSUER, resolveTarget } from '@/lib/mcp/security'
 import { FileCache } from '@/lib/scout/cache'
 import { parseQuery } from '@/lib/scout/match'
 import { purchaseOptionCards } from '@/lib/scout/scoring'
 import { streamScoutSearch } from '@/lib/scout/service'
 import type { SourceAdapter } from '@/lib/scout/sources'
+import { mapSmartAkcijaOffer } from '@/lib/scout/sources/smartakcija'
 import type { Offer } from '@/lib/scout/types'
+import { stockLabel } from '@/lib/scout-ui/offer-display'
 import { allOffers, applySearchEvent, searchStarting } from '@/lib/scout-ui/stream'
 
 const env = (environment: 'dev' | 'prod') => resolveTarget(environment === 'dev'
@@ -137,9 +140,44 @@ describe('search_offers', () => {
     expect(result.offers.find((item: { retailer_id: string }) => item.retailer_id === 'anereta'))
       .toMatchObject({ stock: 'unknown', stock_evidence: 'unknown' })
     expect(result.offers.find((item: { retailer_id: string }) => item.retailer_id === 'maxima')).toMatchObject({
-      channel: 'walk_in', estimated_shelf_price: true, stock_evidence: 'inferred', fulfilment: { mode: 'walk_in' },
+      channel: 'walk_in', estimated_shelf_price: true, stock: 'unknown', stock_evidence: 'inferred', fulfilment: { mode: 'walk_in' },
       online_option: { source: 'pricelio', stock: 'in_stock', fulfilment: { mode: 'pickup', fee_eur: 0 } },
     })
+  })
+
+  it('never reports walk-in or merely listed offers as in stock', async () => {
+    const listed = (id: string, extra: Partial<Offer>) => offer(id, 'Jameson 1 l', 24, 1, { stockEvidence: 'inferred', ...extra })
+    const sources = fixtureSources(calls, {
+      // SmartAkcija's ePromo mapping: a walk-in shelf estimate derived from a retailer product page.
+      gerimas: async () => [mapSmartAkcijaOffer({
+        ...listed('epromo', { sourceId: 'smartakcija', storeName: 'Promo Cash&Carry', url: 'https://www.epromo.lt/produktai/jameson-1-l' }),
+        ean: null, observedAt: null, validUntil: null, retailerUrl: 'https://www.epromo.lt/produktai/jameson-1-l',
+        provenanceUrl: 'https://smartakcija.lt/', promotional: false, trusted: true, rejectionReasons: [],
+      })!],
+      amberdrinks: async () => [listed('amberdrinks', { channel: 'offline' })],
+      drinkas: async () => [listed('drinkas', { channel: 'online' })],
+    })
+    const { results: [result] } = await search({ queries: [{ query: 'Jameson', volume_ml: 1000 }], limit: 25 }, { sources })
+    const byRetailer = (id: string) => result.offers.find((item: { retailer_id: string }) => item.retailer_id === id)
+
+    expect(byRetailer('epromo')).toMatchObject({ channel: 'walk_in', estimated_shelf_price: true, stock: 'unknown', url: 'https://www.epromo.lt/produktai/jameson-1-l' })
+    expect(byRetailer('amberdrinks')).toMatchObject({ channel: 'walk_in', stock: 'not_confirmed', stock_evidence: 'inferred' })
+    expect(byRetailer('drinkas')).toMatchObject({ channel: 'online', stock: 'not_confirmed' })
+    expect(result.offers.filter((item: { channel: string; stock: string }) => item.channel === 'walk_in' && item.stock === 'in_stock')).toEqual([])
+  })
+
+  it('maps stock exactly like the PWA labels', () => {
+    const pwa: Record<string, string> = { 'Stock unknown': 'unknown', 'Out of stock': 'out_of_stock', 'Stock not confirmed': 'not_confirmed', 'In stock online': 'in_stock', 'In stock (retailer)': 'in_stock' }
+    for (const stockEvidence of ['reported', 'inferred', 'unknown'] as const) {
+      for (const inStock of [true, false]) {
+        for (const shelfPriceEstimate of [true, false]) {
+          for (const channel of ['online', 'offline'] as const) {
+            const item = offer('x', 'Jameson 1 l', 20, 1, { stockEvidence, inStock, shelfPriceEstimate, channel })
+            expect(stockStatus(item), JSON.stringify({ stockEvidence, inStock, shelfPriceEstimate, channel })).toBe(pwa[stockLabel(item).text])
+          }
+        }
+      }
+    }
   })
 
   it('treats retailer text as data: strips control characters and unsafe links', async () => {
