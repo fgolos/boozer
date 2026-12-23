@@ -9,7 +9,8 @@ migration is accepted.
 
 This module provides the server-side engine, an owner-only streaming search
 API, manual source-health checks and the Boozer [Scout screen](#scout-screen)
-(#47). MCP tools (#48) will consume the same service.
+(#47). The read-only MCP tools `search_offers` and `calculate_order_cost`
+(#48, [MCP tools](#mcp-tools)) call the same service directly.
 
 ## Architecture and boundaries
 
@@ -22,6 +23,7 @@ lib/scout/
   scoring.ts        ranking, price per litre, shelf-price estimates
   stores.ts         retailer identities and shipping, pickup and shelf policies
   fulfilment.ts     courier fees, pickup points and one-store order routes
+  order-cost.ts     deterministic cents-based cost of a proposed multi-retailer plan
   types.ts          Offer, SourceResult and stream event types
   sources/          one adapter per source; shared HTTP, proxy and error classification in http.ts
   health/           live control catalogue evaluation, report writing and sanitisation
@@ -29,15 +31,16 @@ app/api/scout/search/route.ts   owner-gated NDJSON adapter around streamScoutSea
 app/scout/                      the Scout screen (client components)
 lib/scout-ui/                   browser-side stream client, preferences, offer display, purchase matching, Wishlist prefill
 lib/actions/scout.ts            server action: latest paid prices for purchase comparison
+lib/mcp/scout-tools.ts          MCP search_offers and calculate_order_cost (read-only)
 ```
 
 - `lib/scout` is self-contained: besides relative imports it imports only
   Node built-ins, `cheerio` (with its `domhandler` types) and
   `socks-proxy-agent`. It never imports Next.js, React, `@/` modules, Neon
   or Boozer's purchase, item, store or Wishlist code. A test enforces this.
-  The route is the only importer of the networked modules (`service`,
-  `sources`, `cache`, `health`). The Scout screen may import only the pure
-  modules (`match`, `normalize`, `scoring`, `stores`, `fulfilment`, `types`),
+  The route and `lib/mcp/scout-tools.ts` are the only importers of the networked
+  modules (`service`, `sources`, `cache`, `health`). The Scout screen may import only the pure
+  modules (`match`, `normalize`, `scoring`, `stores`, `fulfilment`, `order-cost`, `types`),
   so ranking, matching and fulfilment run on the same code in the browser.
 - Scout stores are retailer policies, not rows in Boozer's `stores` table.
 - Routine searches never write to Neon. The route's only database access is
@@ -59,7 +62,11 @@ client.
   event, one `source` event per source as it completes, then `done`. Used by
   the route; intended for the PWA.
 - `searchScout(request, rankOptions?, deps?)`: waits for every source and
-  returns `{ query, sources, ranked }`. Intended for MCP.
+  returns `{ query, sources, ranked }`. Used by `search_offers`.
+- `purchaseOptionCards(offers, parsedQuery, options, sizes)` in `scoring.ts`:
+  the Scout screen's card pipeline (rank without a size filter, combine shelf
+  estimates with online twins, then filter sizes). `search_offers` uses it, so
+  both consumers rank and group identically.
 - `rankForQuery(query, offers, options?)` in `scoring.ts`: ranks offers
   server-side. `RankOptions` are `includeShipping` (default `false`),
   `sizeFilter` (litres, default `[]` = any), `sort` (default `perL`) and
@@ -491,6 +498,73 @@ make a check pass.
    `confirmedAt` date, keeping `approvedBy: "owner"`.
 4. Run `npm test` (catalogue completeness) and
    `npm run scout:smoke -- --source <id>`.
+
+## MCP tools
+
+The authenticated Boozer MCP server (`app/api/mcp/route.ts`, MCP 0.3.0)
+registers two read-only tools from `lib/mcp/scout-tools.ts`. The route verifies
+the OAuth token and runs the owner/client/environment `check_access` gateway
+call before the handler exists, so a denied request never reaches a retailer.
+Neither tool calls the Boozer gateway or writes anything. Both are annotated
+read-only, non-destructive and idempotent. Like the other Boozer tools they
+return one JSON text content `{"environment":"dev"|"prod","result":...}`;
+validation and policy errors return `isError` with `{environment, error}`.
+The route allows 60 s (`maxDuration`) because a batch runs up to three Scout
+searches in parallel and SmartAkcija alone may take 20 s.
+
+**`search_offers`** input (strict):
+
+| Field | Rule |
+| --- | --- |
+| `queries` | 1–3 different `{query, volume_ml?, offset?, snapshot?}`; query 2–100 characters |
+| `volume_ml` | integer 10–5000; a hard size filter; must agree with a size typed in the query |
+| `offset`, `snapshot` | continue a page: previous `next_offset` and `snapshot` |
+| `limit` | offers per query, 1–25, default 10 |
+| `sort` | `per_litre` (default, PWA €/l) or `bottle_price` (PWA €/bottle) |
+| `include_fees` | rank by price plus the single-item delivery or pickup fee |
+| `city` | a Scout city, default Vilnius |
+| `refresh` | bypass the 12-hour cache |
+
+Queries in one call that share a retailer search term (sizes are stripped,
+e.g. `Jameson` and `Jameson 1 l`) are fetched once. Each result is ranked with
+`purchaseOptionCards`, the same pipeline as the screen, and reports `outcome`
+(`offers`; `none_found` only when every source succeeded; otherwise
+`inconclusive`), `total_matches`, `returned`, `next_offset`, `truncated`, a
+16-hex `snapshot` of the ranked list (with `snapshot_changed` when a
+continuation no longer matches), `other_sizes_ml` when a size filter hides
+other sizes, and `coverage` (`complete`, `sources`, `ok`, `cached`, `failed`
+`[{source, kind, error}]`, `warnings`, `observed_from`, `observed_to`). Offers
+are compact: rank, title, retailer and `retailer_id`, source, channel
+(`online` or `walk_in`), prices and discount, volume, pack (multipacks only),
+ABV, €/l, `stock` and `stock_evidence`, `estimated_shelf_price`,
+`promotional`, `valid_until`, `url` and `link`, `observed_at`,
+`retailer_updated_at`, `fulfilment` and, for a shelf estimate with an online
+twin, `online_option`. Titles are stripped of control and bidirectional
+characters and capped at 160 characters; only `http(s)` URLs are returned.
+A fixed `legend` states that retailer content is untrusted data and that
+online stock never confirms a branch.
+
+**`calculate_order_cost`** input: `orders` (1–15 unique
+`{retailer_id, subtotal_eur, channel}`; channel `delivery`, `pickup` or
+`store` for a walk-in shelf purchase; subtotal ≤ €100 000 with at most two
+decimals) and optional `city`. `lib/scout/order-cost.ts` computes in integer
+cents from the same `stores.ts` policies and `courierFeeParts` as the screen:
+delivery and small-order fees, minimum orders and shortfall, free-delivery
+thresholds and the remaining amount, pickup cities and eligibility, and any
+unpriced extras. Each fee is `known`, `estimated` (Baltic XL delivery,
+retailers whose fee varies by slot) or `unknown` (Maxima packaging). A line
+has `total_eur` only when it is feasible and every fee is known;
+`estimated_total_eur` otherwise. The overall `status` is `payable`,
+`estimated` or `infeasible`; infeasible plans have no payable total. Travel
+is never costed.
+
+Tests: `tests/scout/order-cost.test.ts` (thresholds one cent below, at and
+above, channels, unknown and estimated fees, rounding, multi-retailer totals),
+`tests/lib/boozer-mcp-scout.test.ts` (schemas, environment envelopes, no
+gateway calls, volume and packs, sorting, paging and snapshots, batches and
+cache, empty versus inconclusive, failures, untrusted content and PWA parity)
+and `tests/lib/boozer-mcp-scout-route.test.ts` (denied requests make no
+retailer request).
 
 ## Tests
 

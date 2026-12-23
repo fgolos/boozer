@@ -96,6 +96,7 @@ export const STORES: Record<string, StoreInfo> = {
     channels: ['online', 'offline'],
     shipping: {
       deliveryFee: 3.99,
+      deliveryFeeVaries: true,
       freeOver: 64.99,
       minOrder: 29.99,
       pickup: {
@@ -122,6 +123,8 @@ export const STORES: Record<string, StoreInfo> = {
     channels: ['online', 'offline'],
     shipping: {
       deliveryFee: 2.49,
+      deliveryFeeVaries: true,
+      unpricedExtras: ['packaging'],
       freeOver: 69.99,
       minOrder: null,
       smallBasket: { under: 39.99, fee: 4 },
@@ -144,6 +147,7 @@ export const STORES: Record<string, StoreInfo> = {
     channels: ['online', 'offline'],
     shipping: {
       deliveryFee: 2.79,
+      deliveryFeeVaries: true,
       freeOver: 64.99,
       minOrder: 29.99,
       pickup: {

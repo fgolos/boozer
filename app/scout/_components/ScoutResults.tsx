@@ -6,7 +6,7 @@ import ErrorAlert from '@/components/ErrorAlert'
 import { loginPath } from '@/lib/auth-next'
 import { parseQuery } from '@/lib/scout/match'
 import { formatVolume } from '@/lib/scout/normalize'
-import { combinePurchaseOptionCards, rankOffers, type SortMode } from '@/lib/scout/scoring'
+import { combinePurchaseOptionCards, inSizes, rankOffers, type SortMode } from '@/lib/scout/scoring'
 import type { WishlistEntry } from '@/lib/types'
 import { excludedKeywords, searchPrefs } from '@/lib/scout-ui/local-state'
 import { stableOrder } from '@/lib/scout-ui/offer-display'
@@ -73,7 +73,7 @@ export default function ScoutResults({ search, wishes, fromWishId, currentPath, 
   const keywords = useMemo(() => keywordsFor(allKeywords, query), [allKeywords, query])
 
   const filtered = cards.filter(({ offer }) =>
-    (sizeFilter.length === 0 || (offer.volumeL != null && sizeFilter.some((size) => sameSize(size, offer.volumeL!)))) &&
+    inSizes(offer.volumeL, sizeFilter) &&
     (storeFilter.length === 0 || storeFilter.includes(offer.storeId)))
   const tagged = filtered.map((card) => ({ key: card.offer.key, card, excluded: excludedBy(keywords, card.offer.title) }))
   const hiddenCount = tagged.filter((item) => item.excluded).length

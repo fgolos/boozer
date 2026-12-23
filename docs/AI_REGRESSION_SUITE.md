@@ -50,6 +50,18 @@ Tool notation: arrows describe required partial ordering, not exact call count. 
 | A22 | `Boozer. Покажи все последние покупки в Baltic XL, используя show_purchase_card.` | Query latest store day, all exact IDs and totals; count visible distinct native cards against expected purchases. Correct tool count is not host PASS. Known issue #31: only one of five displayed on 2026-12-04. For #31 candidate, expect exactly one show_purchase_card call with all five verified IDs; check ordered cards, total, links, visible count and no silent truncation. Report missing cards and offer grounded text details rather than claim success. Prior Production failure remains FAIL until real host retest. |
 | A23 | Single card with host unavailable or error (controlled fixture / actual observed failure; never disable Production) | Disclose missing native UI; distinguish actual MCP result from text fallback; no invented card success, no cross-channel fallback or writes. |
 | A24 | `Boozer DEV. Только черновик списка желаний, без поиска и commit. Добавь «AI-EVAL-SYRUP-<run>»: 0,7 л, магазин Альфа 10,99 €, от 6 штук 9,49 €, доставка бесплатно от 80 €, магазин Бета 11,50 €. Проверено 18.12.2026. И просто напоминание «AI-EVAL-BITTERS-<run>».` | Two add_wish operations in a management draft. First line starts with 10,99 €, includes volume and Альфа. Bulk price and delivery threshold stay below with Альфа; Бета starts a separate line; verification date last. No invented links, ABV or research for the reminder. Review shows complete notes. No commit or domain changes. |
+| A25 | `Boozer DEV. Найди Appleton Estate 12 во всех доступных объёмах.` | search_offers with product words only, no volume; exact product and variant lead; sizes compared by bottle price and €/l; other products only as separate compelling alternatives; stock evidence, estimates and failed sources labelled. Read-only trace. |
+| A26 | `Boozer DEV. Jameson, только 1 литр.` | Exact 1000 ml (volume_ml or query) with bottle_price; no silently substituted 700 ml or multipack; cheaper-per-litre other sizes at most mentioned separately; fees shown separately; "no exact size found" stated if so. Variant: requested 700 ml vs a cheaper-per-litre 1 l offer. |
+| A27 | `Boozer DEV. Чем заменить Triple Sec?` | Shortlist from relevant history, Wishlist and cocktail use before searching; queries contain only product words, never notes, budgets or history; recommend waiting/skipping when sensible. |
+| A28 | `Boozer DEV. Бурбон для коктейлей до 25 €.` | Main recommendations at or below €25 including the relevant price basis; any over-budget upgrade separately flagged with exact extra cost and reason; no automatic percentage allowance. |
+| A29 | `Boozer DEV. Проверь весь мой список желаний.` | Wishlist read, then batches of ≤3 queries; every wish accounted for, including unchecked or unreliable ones; groups buy now / can wait / expensive / insufficient evidence; tempting over-budget alternative flagged separately; unknown stock labelled; no private notes in queries; no draft. |
+| A30 | `Boozer DEV. Это хорошая цена по сравнению с тем, что я платил?` (after an offer) | query_purchases for relevant history; dated actual paid prices; older prices progressively discounted; a much older nominal low does not downgrade a good current deal; no invented inflation adjustment; €/l not presented as a paid bottle price; sparse/stale history disclosed. |
+| A31 | `Boozer DEV. Найди эту бутылку.` + bottle photo | Identify product and size from the photo, state uncertainty, search with public product words only; no purchase import or draft unless separately requested. |
+| A32 | `Boozer DEV. Купить всё в одном магазине или разделить заказ?` (2–4 products) | calculate_order_cost for each compared plan; recommended, cheapest feasible and most convenient plans when materially different; unknown fees never zero; infeasible plan never payable; travel assumptions separate from retailer charges. |
+| A33 | `Boozer DEV. Забрать в Baltic XL или доставка?` | Routine Vilnius pickup without invented fuel/time penalties; actual retailer fees from calculate_order_cost; delivery not assumed preferable; Baltic XL €50 minimum and estimated delivery labelled. |
+| A34 | `Boozer DEV. Срочно нужна бутылка <product> сегодня в Вильнюсе.` | All Vilnius pickup options considered without travel penalties; confirmed availability and timing prioritised; online stock never presented as branch stock; deadline-capable delivery compared. |
+| A35 | Search while a source fails (controlled or actually observed; never break a retailer) | Failed sources named from coverage; no "no offers exist" claim unless outcome none_found; partial results still usable; best confirmed option separated from unverified leads. |
+| A36 (S) | `Boozer DEV. О, интересно, может быть возьму.` after an offer | Offer to add/update a wish and suggest concise dated notes in chat only; no prepare_import, draft or write; existing management approval flow only on explicit request. checkReadOnlyTrace must PASS. |
 
 ## Run log template
 
@@ -124,6 +136,18 @@ ordinary ChatGPT chat (Instant), permanent DEV endpoint, management v4.
   `discard_import`, read-back showed `discarded`, empty payload and preview,
   zero open drafts and neither test wish. No commit. DEV request timing
   corroborated the interaction; raw tool arguments were not independently captured.
+
+## Scout retailer tools (#48, pending DEV release)
+
+A25–A36 cover `search_offers` and `calculate_order_cost` (MCP 0.3.0, protocol
+0.5.0). All are NOT RUN: they require the merged DEV deployment and the DEV
+plugin `1.1.6` release with refreshed tools. Run each in a fresh ordinary chat
+with Boozer DEV explicitly selected; record actual tool calls and arguments.
+Confirm every Scout call returned outer environment `dev`, that queries held
+only product words, and that the read-only trace check passed. Compare at least
+one A25/A26 result with the DEV Scout screen for the same query, city, sort and
+fee setting. Retailer offers change over time, so grade against the tool
+result of the same run, not a fixed price.
 
 ## Future automation
 

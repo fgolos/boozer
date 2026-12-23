@@ -57,6 +57,10 @@ export type ShippingPolicy = {
   freeOver: number | null
   minOrder: number | null
   smallBasket?: { under: number; fee: number }
+  /** `deliveryFee` is the usual slot price; the actual fee depends on the chosen delivery slot. */
+  deliveryFeeVaries?: boolean
+  /** Charges the retailer adds at checkout that this policy cannot price (e.g. packaging). */
+  unpricedExtras?: string[]
   pickup?: PickupPolicy
   notes?: string
   source?: string

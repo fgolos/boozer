@@ -7,15 +7,29 @@ export const ESTIMATED_DELIVERY_FEE = 4.99
 /** How goods are obtained: courier delivery, click & collect, or a walk-in shelf purchase. */
 export type Fulfilment = 'delivery' | 'pickup' | 'store'
 
-const round2 = (n: number) => Math.round(n * 100) / 100
+const cents = (n: number) => Math.round(n * 100)
+
+export type CourierFeeParts = {
+  /** True when `amount` reaches the free-delivery threshold. */
+  free: boolean
+  /** Base courier fee in cents; null when the retailer's fee is unknown. */
+  deliveryCents: number | null
+  /** Small-order surcharge in cents (0 when none applies). */
+  smallOrderCents: number
+}
+
+/** Courier fee components for `amount` worth of goods, compared in whole cents (`amount` ≥ threshold is free). */
+export function courierFeeParts(storeId: string, amount: number): CourierFeeParts {
+  const { deliveryFee, freeOver, smallBasket } = getStore(storeId).shipping
+  if (freeOver != null && cents(amount) >= cents(freeOver)) return { free: true, deliveryCents: 0, smallOrderCents: 0 }
+  const smallOrderCents = smallBasket && cents(amount) < cents(smallBasket.under) ? cents(smallBasket.fee) : 0
+  return { free: false, deliveryCents: deliveryFee == null ? null : cents(deliveryFee), smallOrderCents }
+}
 
 /** Known courier fee for `amount` worth of goods (free-delivery threshold, small-order surcharge); null when unknown. */
 function courierFee(storeId: string, amount: number): number | null {
-  const { deliveryFee, freeOver, smallBasket } = getStore(storeId).shipping
-  if (freeOver != null && amount >= freeOver) return 0
-  if (deliveryFee == null) return null
-  const small = smallBasket && amount < smallBasket.under ? smallBasket.fee : 0
-  return round2(deliveryFee + small)
+  const { deliveryCents, smallOrderCents } = courierFeeParts(storeId, amount)
+  return deliveryCents == null ? null : (deliveryCents + smallOrderCents) / 100
 }
 
 /** Courier fee for buying this single offer; shelf (offline) prices never carry one. Ignores minimum orders. */
