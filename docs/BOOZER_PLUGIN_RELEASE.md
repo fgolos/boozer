@@ -1,6 +1,9 @@
 # Boozer plugin release channels
 
-## Search strategy protocol 0.5.1 (#65, DEV 1.1.7 prepared, not published)
+## Search strategy protocol 0.5.1 (#65, DEV release 1.1.7, 2026-12-23)
+
+**Boozer DEV is on plugin 1.1.7, protocol 0.5.1, MCP server 0.3.0. Production
+stays on plugin 1.1.5, protocol 0.4.9.**
 
 The first conversational UAT of DEV `1.1.6` (GPT-6.2 Sol Instant) failed A26
 and A27 and passed A37 with observations
@@ -14,25 +17,47 @@ guidance (Search strategy, Discovery, Adaptive refinement, Cache, Presentation,
 Value) without product-specific rules. MCP server `0.3.0`, tool schemas,
 Scout and the database are unchanged.
 
-DEV `1.1.7` is built with `--channel dev` from the installed `1.1.6` fresh
-export (release `splugrel_6b2bfd3b719081919b69582fea91e114`); two builds were
-identical. Against the base only both manifests' `version` changed
-(`1.1.6` → `1.1.7`); `.app.json` (App `asdk_app_6b193ba603c08191a8c7bc03f431ef81`)
-and `agents/openai.yaml` are byte-identical, and the skill equals the DEV
-rendering of the source (`v0.5.1`, UTF-8 without BOM).
+DEV `1.1.7` was built with `--channel dev` from the installed `1.1.6` fresh
+export; two builds were identical. Against the base only both manifests'
+`version` changed (`1.1.6` → `1.1.7`); `.app.json` (App
+`asdk_app_6b193ba603c08191a8c7bc03f431ef81`) and `agents/openai.yaml` are
+byte-identical, and the skill equals the DEV rendering of the source
+(`v0.5.1`, UTF-8 without BOM).
+
+PRs #64 and #66 were merged into `dev` as `0a23f24`; DEV served that commit
+(READY, `fra1`, branch `dev`) with MCP `0.3.0`, an unauthenticated MCP request
+returned 401 pointing to the DEV protected-resource metadata and DEV Neon Auth
+issuer, and the plugin source, builder and MCP code were unchanged from the
+reviewed commit. Before upload the installed plugin was still `1.1.6`
+(release `splugrel_6b2bfd9a87c88191a6b19191d576519a`; its skill, App binding and
+supporting files matched the base). With owner approval the reviewed ZIP was
+uploaded through **More actions → Upload new version**, which published release
+`splugrel_6b2c0b52a85c8191bb5a31587cbf183a` (version `1.1.7`, private, same
+plugin, App and DEV MCP URL). Its fresh export passed ZIP integrity and all five
+entries were byte-identical to the upload. Settings showed version `1.1.7` and
+the `boozer-dev-protocol` skill enabled. **Refresh tools** then created release
+`splugrel_6b2c0b95f11c8191b6fe08ec2bb18347` (still `1.1.7`); its export differs
+from the upload only by omitting the empty `keywords` array in
+`.codex-plugin/plugin.json`. The App still lists the same eleven tools (write
+`commit_import`, `discard_import`, `prepare_import`; the other eight read-only),
+and every tool definition and the App connection, apart from `updated_at`, are
+identical to before publication.
 
 | ZIP | Bytes | SHA-256 |
 | --- | --- | --- |
 | Base export (`1.1.6`) | 17,007 | `693f13dbef28ec19a5872d14383dac721c0e42ca79b157a9a7e6d38f67852f4c` |
-| Candidate (`1.1.7`) | 45,753 | `aba18712590aa35519736ebf4d4d331d88210139eadeff5d584480351f1a7f8f` |
+| Upload (`1.1.7`) | 45,753 | `aba18712590aa35519736ebf4d4d331d88210139eadeff5d584480351f1a7f8f` |
+| Fresh export after upload | 17,779 | `c98fe80d30d1ab8df3bdaca952a0e081a251845a49b02c900eedc0df3b84abcc` |
+| Fresh export after Refresh tools | 17,775 | `655cc17bd8b0579c550fe88f2ccb7f71b6f91f8ff4bf7e20636acb166d4dc0ad` |
 
-Publication and **Refresh tools** need the owner's separate approval; then
-repeat A26, A27 and A37 in fresh chats with the same model before the
-remaining cases. Production stays on `1.1.5`/`0.4.9`.
+Next: the owner repeats A26, A27 and A37 in fresh chats with the same model,
+then the remaining cases. #45, #48, #62 and #65 stay open until acceptance.
 
 ## Scout retailer tools DEV release (#48, 2026-12-23)
 
-**Boozer DEV is on plugin 1.1.6, protocol 0.5.0, MCP server 0.3.0. Production
+Superseded on DEV by 1.1.7 (above); kept as the 1.1.6 release record.
+
+**Boozer DEV was on plugin 1.1.6, protocol 0.5.0, MCP server 0.3.0. Production
 stays on plugin 1.1.5, protocol 0.4.9, until DEV acceptance passes and the
 owner separately approves a Production release (then `1.1.6` per step 1 below).**
 MCP `0.3.0` adds the read-only `search_offers` and `calculate_order_cost` tools
@@ -256,6 +281,11 @@ Each channel uses its own App ID, plugin ID, OAuth client, MCP resource, bound o
    editor or Plugin Creator, without repointing the existing App. Verify the
    saved version, complete inventory, App binding and rendered skill; compare
    a fresh export where available. No CI job publishes or deploys.
+   **Upload new version** in the ChatGPT plugin editor publishes immediately.
+   **Refresh tools** creates a new release ID without changing the version, and
+   fresh exports re-serialize `.codex-plugin/plugin.json` (key order, an empty
+   `keywords` array may appear or disappear), so compare that manifest
+   semantically and identify a release by version and content, not ID alone.
 6. In a new normal Chat, verify discovery **and reading** of the exact skill,
    then verify the correct connection with a read-only MCP call. Test explicit
    DEV routing, unqualified Boozer defaulting to Production, and synthetic DEV

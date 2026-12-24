@@ -11,9 +11,8 @@
 > **Scout tools (#48, DEV release 2026-12-23):** MCP `0.3.0` adds the read-only
 > `search_offers` and `calculate_order_cost` tools behind the same OAuth and
 > `check_access` gate; they never call the gateway or write data. DEV runs
-> plugin `1.1.6` with protocol `0.5.0` and refreshed tools; protocol `0.5.1`
-> (DEV `1.1.7`, #65) revises the conversational search strategy after the first
-> UAT round and awaits publication. ChatGPT acceptance
+> plugin `1.1.7` with protocol `0.5.1` (#65, conversational search strategy
+> revised after the first UAT round) and refreshed tools. ChatGPT acceptance
 > is pending and Production remains on `1.1.5`/`0.4.9`. See
 > [Scout MCP tools](SCOUT.md#mcp-tools) and
 > [plugin release channels](BOOZER_PLUGIN_RELEASE.md).
