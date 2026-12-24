@@ -165,8 +165,13 @@ export async function searchScout(
   rankOptions: Partial<RankOptions> = {},
   deps: ScoutSearchDeps = {},
 ): Promise<ScoutSearchResult> {
+  const { sources: adapters, results } = startSearch(request, deps)
   const sources: SourceResult[] = []
-  for await (const result of startSearch(request, deps).results) sources.push(result)
+  for await (const result of results) sources.push(result)
+  // Completion order differs between live and cached reads. Rank in registry order so duplicate selection,
+  // shelf estimates and tied offers (and therefore MCP page snapshots) depend only on the data.
+  const position = new Map(adapters.map((source, index) => [source.id, index]))
+  sources.sort((a, b) => position.get(a.sourceId)! - position.get(b.sourceId)!)
   const offers = sources.flatMap((source) => source.offers)
   return { query: request.query, sources, ranked: rankForQuery(request.query, offers, rankOptions) }
 }

@@ -2,8 +2,8 @@
 
 ## Search strategy protocol 0.5.1 (#65, DEV release 1.1.7, 2026-12-23)
 
-**Boozer DEV is on plugin 1.1.7, protocol 0.5.1, MCP server 0.3.0. Production
-stays on plugin 1.1.5, protocol 0.4.9.**
+**Boozer DEV is on plugin 1.1.7, protocol 0.5.1, MCP server 0.3.1 (snapshot
+fix #68; plugin unchanged). Production stays on plugin 1.1.5, protocol 0.4.9.**
 
 The first conversational UAT of DEV `1.1.6` (GPT-6.2 Sol Instant) failed A26
 and A27 and passed A37 with observations
