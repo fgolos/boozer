@@ -1,5 +1,5 @@
 import { courierFeeParts, ESTIMATED_DELIVERY_FEE, locationIn, pickupIn } from './fulfilment'
-import { getStore, STORES } from './stores'
+import { canonicalRetailerId, getStore, STORES } from './stores'
 
 /** How a retailer's part of a plan is obtained: courier, click & collect, or a walk-in shelf purchase. */
 export type OrderChannel = 'delivery' | 'pickup' | 'store'
@@ -29,6 +29,7 @@ export type RetailerCost = {
   fees: FeeComponent[]
   cost_status: CostStatus
   minimum_order_eur: number | null
+  /** True when no known minimum order is violated: also true when there is no minimum or it is unknown (minimum_order_eur null). */
   minimum_met: boolean
   shortfall_eur?: number
   free_delivery_from_eur?: number
@@ -254,15 +255,20 @@ function retailerCost(line: OrderLine, city: string): RetailerCost {
 export function calculateOrderCost(lines: OrderLine[], city: string): OrderCost {
   if (lines.length === 0 || lines.length > MAX_ORDER_LINES) throw new OrderCostError(`Provide 1–${MAX_ORDER_LINES} retailer orders`)
   const seen = new Set<string>()
-  for (const line of lines) {
-    const key = `${line.retailer_id}:${line.channel}`
-    if (seen.has(key)) throw new OrderCostError(`Duplicate ${line.channel} order for ${line.retailer_id}; combine its subtotals`)
-    seen.add(key)
+  const resolved = lines.map((line) => {
     if (!RETAILER_ID_PATTERN.test(line.retailer_id) || line.retailer_id.length > RETAILER_ID_MAX_LENGTH) {
       throw new OrderCostError(`Invalid retailer ID: ${String(line.retailer_id).slice(0, RETAILER_ID_MAX_LENGTH)}`)
     }
-  }
-  const retailers = lines.map((line) => retailerCost(line, city))
+    const retailerId = canonicalRetailerId(line.retailer_id)
+    const key = `${retailerId}:${line.channel}`
+    if (seen.has(key)) throw new OrderCostError(`Duplicate ${line.channel} order for ${retailerId}; combine its subtotals`)
+    seen.add(key)
+    return { line: { ...line, retailer_id: retailerId }, alias: retailerId === line.retailer_id ? null : line.retailer_id }
+  })
+  const retailers = resolved.map(({ line, alias }) => {
+    const cost = retailerCost(line, city)
+    return alias ? { ...cost, warnings: [`retailer_id "${alias}" was resolved to "${line.retailer_id}".`, ...cost.warnings] } : cost
+  })
   const cents = (field: 'merchandise_eur' | 'total_eur' | 'estimated_total_eur') =>
     retailers.reduce((sum, retailer) => sum + toCents(retailer[field] ?? retailer.total_eur ?? 0), 0)
   const merchandise = cents('merchandise_eur')

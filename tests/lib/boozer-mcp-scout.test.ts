@@ -538,6 +538,12 @@ describe('calculate_order_cost', () => {
     const { result } = await rpcCall('tools/call', { name: 'calculate_order_cost', arguments: { orders: [{ retailer_id: 'vynoteka.lt', subtotal_eur: 1, channel: 'delivery' }] } })
     expect(result.isError).toBe(true)
   })
+
+  it('resolves the A41 promo alias through MCP to the maintained epromo policy (UAT-29)', async () => {
+    const { isError, body } = await tool('calculate_order_cost', { orders: [{ retailer_id: 'promo', subtotal_eur: 19.99, channel: 'store' }] })
+    expect(isError).toBe(false)
+    expect(body.result).toMatchObject({ status: 'payable', total_eur: 19.99, retailers: [{ retailer_id: 'epromo', policy: 'maintained', feasible: true }] })
+  })
 })
 
 describe('search_offers snapshot stability (#68)', () => {

@@ -141,6 +141,36 @@ describe('calculateOrderCost retailers without a maintained policy', () => {
   it('never makes an empty order payable', () => {
     expect(calculateOrderCost([line('gerimas', 0)], 'Vilnius').status).toBe('infeasible')
   })
+
+  it('reports an unknown minimum as minimum_met with a null minimum, not as a confirmed minimum (UAT-28)', () => {
+    expect(one(line('aibe', 8.99, 'pickup'))).toMatchObject({ minimum_order_eur: null, minimum_met: true, feasible: null })
+  })
+})
+
+describe('calculateOrderCost retailer ID aliases (UAT-29)', () => {
+  it('resolves promo to the maintained walk-in-only epromo policy', () => {
+    const [store, pickup, delivery] = (['store', 'pickup', 'delivery'] as const).map((channel) => one(line('promo', 19.99, channel)))
+    expect(store).toMatchObject({ retailer_id: 'epromo', retailer: 'Promo Cash&Carry', policy: 'maintained', feasible: true, total_eur: 19.99 })
+    expect(store.warnings[0]).toBe('retailer_id "promo" was resolved to "epromo".')
+    for (const cost of [pickup, delivery]) expect(cost).toMatchObject({ retailer_id: 'epromo', policy: 'maintained', feasible: false, total_eur: null })
+  })
+
+  it('resolves exact display-name slugs and leaves canonical IDs without an alias warning', () => {
+    expect(one(line('promo-cash-carry', 10, 'store')).retailer_id).toBe('epromo')
+    expect(one(line('barbora', 60, 'delivery'))).toMatchObject({ retailer_id: 'maxima', policy: 'maintained' })
+    expect(one(line('baltic-xl', 30, 'pickup'))).toMatchObject({ retailer_id: 'balticxl', total_eur: 30 })
+    expect(one(line('epromo', 10, 'store')).warnings).not.toContainEqual(expect.stringContaining('resolved'))
+  })
+
+  it.each(['aibe', 'prom', 'promos', 'e-promo'])('never fuzzily matches %s to a maintained retailer', (id) => {
+    expect(one(line(id, 10, 'delivery'))).toMatchObject({ retailer_id: id, policy: 'unknown', feasible: null })
+  })
+
+  it('rejects an alias and its canonical ID on the same channel as a duplicate', () => {
+    expect(() => calculateOrderCost([line('promo', 10, 'store'), line('epromo', 5, 'store')], 'Vilnius'))
+      .toThrow('Duplicate store order for epromo')
+    expect(calculateOrderCost([line('promo', 10, 'store'), line('epromo', 5, 'delivery')], 'Vilnius').retailers).toHaveLength(2)
+  })
 })
 
 describe('calculateOrderCost totals', () => {

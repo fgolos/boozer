@@ -43,7 +43,7 @@ export const calculateOrderCostInput = z.object({
   city: city.optional().describe(`City for pickup and walk-in (default ${DEFAULT_CITY}).`),
   orders: z.array(z.object({
     retailer_id: z.string().regex(RETAILER_ID_PATTERN).max(RETAILER_ID_MAX_LENGTH)
-      .describe('retailer_id from search_offers, including aggregator chains such as aibe (costed with policy "unknown").'),
+      .describe('retailer_id from search_offers, including aggregator chains such as aibe (costed with policy "unknown"). Exact aliases of maintained retailers (e.g. promo for epromo) resolve to the canonical ID.'),
     subtotal_eur: z.number().min(0).max(MAX_SUBTOTAL_EUR).describe('Merchandise subtotal for this retailer, at most 2 decimals.'),
     channel: z.enum(['delivery', 'pickup', 'store']).describe('delivery (courier), pickup (click & collect) or store (walk-in shelf purchase).'),
   }).strict()).min(1).max(MAX_ORDER_LINES),
@@ -282,7 +282,8 @@ export function registerScoutTools(server: McpServer, environment: string, secur
       '(delivery, pickup or walk-in store). Returns fees (known, estimated or unknown), minimum orders, free-delivery thresholds and remaining amounts, ' +
       'pickup eligibility, feasibility and per-retailer and overall totals. Unknown fees are never zero; infeasible plans have no payable total. ' +
       'Retailers without a maintained policy (e.g. Pricelio chains such as aibe) are costed at walk-in price only; their delivery or pickup ' +
-      'makes the plan unverified, with no total. No travel costs. Read-only; never writes to Boozer.',
+      'makes the plan unverified, with no total. minimum_met true means no known minimum is violated; with minimum_order_eur null ' +
+      'the minimum is absent or unknown. No travel costs. Read-only; never writes to Boozer.',
     inputSchema: calculateOrderCostInput,
     annotations: { ...annotations, openWorldHint: false },
     _meta: { securitySchemes: security },
