@@ -507,7 +507,7 @@ make a check pass.
 
 ## MCP tools
 
-The authenticated Boozer MCP server (`app/api/mcp/route.ts`, MCP 0.3.0)
+The authenticated Boozer MCP server (`app/api/mcp/route.ts`, MCP 0.3.1)
 registers two read-only tools from `lib/mcp/scout-tools.ts`. The route verifies
 the OAuth token and runs the owner/client/environment `check_access` gateway
 call before the handler exists, so a denied request never reaches a retailer.
@@ -545,7 +545,10 @@ e.g. `Jameson` and `Jameson 1 l`) are fetched once. Each result is ranked with
 (`offers`; `none_found` only when coverage is complete; otherwise
 `inconclusive`), `total_matches`, `returned`, `next_offset`, `truncated`, a
 16-hex `snapshot` of the ranked list (with `snapshot_changed` when a
-continuation no longer matches), `other_sizes_ml` when a size filter hides
+continuation no longer matches; source results are ranked in registry order,
+not completion order, so a fresh page and its cached continuation of the same
+data keep the same snapshot and tied offers keep their positions, #68),
+`other_sizes_ml` when a size filter hides
 other sizes, and `coverage` (`complete`: no `failed` and no `partial`
 sources; `sources`, `ok`, `cached`, `failed` `[{source, kind, error}]`,
 `partial` `[{source, detail}]` for sources flagged `incomplete`,

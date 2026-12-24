@@ -6,7 +6,7 @@ import { vi } from 'vitest'
 import { makeHandler, type GatewayClient } from '@/lib/mcp/handler'
 import { stockStatus } from '@/lib/mcp/scout-tools'
 import { DEV_ISSUER, resolveTarget } from '@/lib/mcp/security'
-import { FileCache } from '@/lib/scout/cache'
+import { FileCache, type Cache } from '@/lib/scout/cache'
 import { parseQuery } from '@/lib/scout/match'
 import { calculateOrderCost } from '@/lib/scout/order-cost'
 import { purchaseOptionCards } from '@/lib/scout/scoring'
@@ -77,10 +77,10 @@ beforeEach(() => {
 })
 afterEach(() => cache.clear())
 
-async function rpcCall(method: string, params: unknown, options: { sources?: SourceAdapter[]; environment?: 'dev' | 'prod'; rpc?: GatewayClient['rpc'] } = {}) {
+async function rpcCall(method: string, params: unknown, options: { sources?: SourceAdapter[]; environment?: 'dev' | 'prod'; rpc?: GatewayClient['rpc']; cache?: Cache } = {}) {
   const target = env(options.environment ?? 'dev')
   const rpc = options.rpc ?? vi.fn()
-  const response = await makeHandler({ rpc }, target, { sources: options.sources ?? fixtureSources(calls), cache, ttlMs: 60_000 })
+  const response = await makeHandler({ rpc }, target, { sources: options.sources ?? fixtureSources(calls), cache: options.cache ?? cache, ttlMs: 60_000 })
     .fetch(new Request(target.resource, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
@@ -537,5 +537,59 @@ describe('calculate_order_cost', () => {
       .toContain('Invalid EUR amount')
     const { result } = await rpcCall('tools/call', { name: 'calculate_order_cost', arguments: { orders: [{ retailer_id: 'vynoteka.lt', subtotal_eur: 1, channel: 'delivery' }] } })
     expect(result.isError).toBe(true)
+  })
+})
+
+describe('search_offers snapshot stability (#68)', () => {
+  const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+  const ids = ['gerimas', 'drinkas', 'anereta', 'bottlery']
+  let prices: Record<string, number>
+  beforeEach(() => { prices = Object.fromEntries(ids.map((id) => [id, 17.99])) })
+
+  // Every bottle ties on price per litre, stock and channel. Live retailers answer in reverse registry order.
+  const racingSources = (): SourceAdapter[] => ids.map((id, index) => ({
+    id,
+    name: id,
+    search: async () => {
+      calls[id] = (calls[id] ?? 0) + 1
+      await sleep((ids.length - index) * 15)
+      const offers = [offer(id, `Triple Sec ${id} 0.7 l`, prices[id], 0.7)]
+      return id === 'drinkas' ? { offers, warning: 'Only 1 of 2 matching products could be read', incomplete: true } : offers
+    },
+  }))
+  // Cached reads finish in registry order, unlike the live race.
+  const orderedCache = (): Cache => ({
+    get: async <T,>(key: string, maxAgeMs: number) => {
+      await sleep(ids.findIndex((id) => key.includes(`:${id}:`)) * 15)
+      return cache.get<T>(key, maxAgeMs)
+    },
+    set: (key, value) => cache.set(key, value),
+    clear: () => cache.clear(),
+  })
+  const page = async (args: object, options: Parameters<typeof rpcCall>[2]) =>
+    (await search({ queries: [{ query: 'Triple Sec', ...args }], limit: 2 }, options)).results[0]
+
+  it('keeps the snapshot when a fresh first page continues from cache, without gaps or duplicates', async () => {
+    const options = { sources: racingSources(), cache: orderedCache() }
+    const first = await page({}, options)
+    expect(first).toMatchObject({ total_matches: 4, next_offset: 2, coverage: { cached: 0, complete: false, partial: [{ source: 'drinkas' }] } })
+
+    const second = await page({ offset: first.next_offset, snapshot: first.snapshot }, options)
+    expect(second).toMatchObject({ snapshot: first.snapshot, next_offset: null, coverage: { cached: 4, complete: false, partial: [{ source: 'drinkas' }] } })
+    expect(second.snapshot_changed).toBeUndefined()
+    expect(calls.gerimas).toBe(1)
+
+    const offers = [...first.offers, ...second.offers]
+    expect(offers.map((item: { rank: number }) => item.rank)).toEqual([1, 2, 3, 4])
+    expect(offers.map((item: { retailer_id: string }) => item.retailer_id)).toEqual(ids)
+  })
+
+  it('still flags a genuinely changed dataset', async () => {
+    const options = { sources: racingSources(), cache: orderedCache() }
+    const first = await page({}, options)
+    prices.bottlery = 16.49
+    const changed = (await search({ queries: [{ query: 'Triple Sec', offset: 2, snapshot: first.snapshot }], limit: 2, refresh: true }, options)).results[0]
+    expect(changed).toMatchObject({ snapshot_changed: true, coverage: { cached: 0, partial: [{ source: 'drinkas' }] } })
+    expect(changed.snapshot).not.toBe(first.snapshot)
   })
 })

@@ -144,7 +144,7 @@ ordinary ChatGPT chat (Instant), permanent DEV endpoint, management v4.
 
 ## Scout retailer tools (#48, #65)
 
-A25–A41 cover `search_offers` and `calculate_order_cost` (MCP 0.3.0). Run each
+A25–A41 cover `search_offers` and `calculate_order_cost` (added in MCP 0.3.0). Run each
 in a fresh ordinary chat with Boozer DEV explicitly selected; record the model,
 plugin and protocol versions and the actual tool calls and arguments. Confirm
 every Scout call returned outer environment `dev`, that queries held only
@@ -191,9 +191,27 @@ not expectations.
 | A37 | PASS (observations) | Query `Aperol`, `refresh: true`: 21 offers, 12/12 sources; identity filtering, price comparison and fulfilment correct. Observations: unnecessary cache bypass; current vs historical value not distinguished; about 17 s end to end vs about 8 s for the earlier web workflow (no evidence for Scout performance changes). |
 | A25, A28–A36, A38–A41 | NOT RUN | |
 
-Next round: DEV plugin 1.1.7, protocol 0.5.1 (published and tools refreshed on
-2026-12-23, see [the release record](BOOZER_PLUGIN_RELEASE.md)), same model;
-repeat A26, A27 and A37 in fresh chats, then the remaining cases. NOT RUN yet.
+### UAT round 2 (2026-12-24): DEV plugin 1.1.7, protocol 0.5.1
+
+Model GPT-6.2 Sol Instant, MCP server 0.3.0 (plugin published and tools
+refreshed 2026-12-23, see [the release record](BOOZER_PLUGIN_RELEASE.md)).
+Times are end to end.
+
+| ID | Result | Evidence |
+| --- | --- | --- |
+| A26 | PASS (17 s) | Owner-graded. |
+| A27 | FAIL (27 s) | Category discovery fixed (category query `triple sec`). Snapshot handling failed: the fresh first page and the fully cached continuation returned different snapshots with `snapshot_changed: true` for an unchanged dataset (#68). Also observed: decorative product images and insufficient personalization. |
+| A37 | PASS (13 s) | Correct cache policy (no `refresh`) and search strategy. |
+| A25, A28–A36, A38–A41 | NOT RUN | |
+
+The A27 snapshot fault was in the server, not the assistant: source results
+were ranked in completion order, which differs between live and cached reads,
+so tied offers swapped places and the page snapshot changed. MCP `0.3.1` ranks
+them in registry order (#68). Retest A27 after it is deployed to DEV; a
+`snapshot_changed` on an unchanged search is then a regression.
+
+Next round: same plugin, protocol and model on MCP `0.3.1`; repeat A27 in a
+fresh chat, then the remaining cases.
 
 ## Future automation
 
