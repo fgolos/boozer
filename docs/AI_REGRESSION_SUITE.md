@@ -279,8 +279,8 @@ not conversational UAT):
 Both server fixes are accepted on DEV. The round 2 conversational results above
 stand; conversational acceptance is pending.
 
-Next round (targeted, protocol 0.5.2): DEV plugin 1.1.8 on MCP 0.3.2 with
-refreshed tools, the same model, each case in a fresh chat:
+Round 3 plan (targeted, protocol 0.5.2; run below): DEV plugin 1.1.8 on MCP
+0.3.2 with refreshed tools, the same model, each case in a fresh chat:
 
 - A27: replacement discovery, personalization and pagination.
 - A28: category recommendation and supported identity.
@@ -295,6 +295,122 @@ refreshed tools, the same model, each case in a fresh chat:
 
 The existing robustness rule applies: repeat key cases at least three times in
 fresh chats before claiming robustness (see Scoring).
+
+### UAT round 3 (2026-12-25): DEV plugin 1.1.8, protocol 0.5.2
+
+Model GPT-6.2 Sol Instant, MCP server 0.3.2 (plugin published and tools
+refreshed 2026-12-25, see [the release record](BOOZER_PLUGIN_RELEASE.md)).
+Owner-graded from the conversational answers and ChatGPT's technical audits of
+each chat; times are end to end, listed in run order. Total: 1 PASS, 7 PASS
+(observations), 3 FAIL; median 24 s. Compared with round 2, protocol 0.5.2
+improved pagination, personalization, order costing and evidence handling in
+several cases; unsupported identification, decorative images and unverified
+external claims still occurred.
+
+| ID | Result | Evidence |
+| --- | --- | --- |
+| A27 | PASS (observations, 24 s) | Round 2 failure (pagination restart) not repeated. |
+| A28 | FAIL (33 s) | Repeated the unsupported identification of the Vynomeka Wild Turkey offer as 81 Proof. |
+| A34 | FAIL (25 s) | External evidence still unverified (urgent-purchase claims). |
+| A41 | PASS (6 s) | Resolved Promo to the maintained policy and kept infeasible channels (pickup, delivery) separate from unknown conditions. |
+| A30 | PASS (observations, 32 s) | Torres 10 history instead of Buffalo Trace (fixture retired, no synthetic purchases). |
+| A38 | PASS (observations, 22 s) | Batch search paginated consistently with a stable snapshot. |
+| A29 | FAIL (337 s) | Wishlist review spent most of its time on an oversized `get_import_context` response, retrieved repeatedly. |
+| A32 | PASS (observations, 43 s) | |
+| A36 | PASS (observations, 13 s) | |
+| A26 | PASS (observations, 15 s) | Correct offer answer, plus an unsupported and unnecessary claim about a Christmas alcohol sales ban. |
+| A37 | PASS (observations, 13 s) | Reference stopping condition: one sorted search page, incomplete pagination disclosed, enough evidence for the minimum bottle prices, correct product filtering, no unnecessary external claims. |
+
+Evidence layers:
+
+- **Reported in the chats (conversational audits).** Tool calls, arguments
+  and results as shown to the assistant: A38's stable pagination and A41's
+  alias resolution are tool execution reported in this round.
+- **Independently verified server behaviour.** The snapshot and alias fixes
+  were verified by direct DEV MCP calls before this round (above). Two further
+  checks on 2026-12-25 support the classification below:
+  - A local live Scout read of `Wild Turkey` (same adapters as DEV; prices are
+    not expectations) returned the Vynomeka offers as separate rows: plain
+    `Viskis Burbonas Wild Turkey 0,7 l`, `… Wild Turkey 81 su taure` (gift
+    pack with a glass), `… Wild Turkey 101` and others, all with `abv: null`.
+    Other retailers state `81` and `40.5%` in the title. The plain row does
+    not support "81 Proof", so A28's claim is an inference, not a server or
+    parser error.
+  - A read-only size query of `get_import_context` on DEV (aggregate byte
+    sizes and row counts only, no record content) returned 144,497 bytes of
+    JSON: history 90,430 (200 rows), items 43,446 (272), stores 7,924 (65),
+    Wishlist 1,552 (4 entries), categories 997. A Wishlist-only read needs
+    about 1% of that.
+- **Not observable.** What the host delivered to the model (tool output
+  limits, skill text actually read) is not logged anywhere Boozer can see.
+
+Classification of the remaining problems (before any protocol change):
+
+| Problem | Cases | Class | Next action |
+| --- | --- | --- | --- |
+| Oversized `get_import_context`, repeated retrieval | A29 (also UAT-21) | Server response size and context size | Optional `sections` projection (#70, proposed below). |
+| Identity inferred beyond the offer row | A28 | Model instruction-following: protocol 0.5.2 already forbids invented ABV, age or size and inferred variants; the row lacks the evidence | Model comparison on A28 (Instant vs Medium). |
+| Unverified or unnecessary external claims | A34, A26 | Model instruction-following: the evidence rule already covers them | Model comparison on A34; no protocol change yet. |
+| Decorative product images | Several cases | Model or host behaviour: already forbidden | Observe in the comparison. |
+| Skill larger than the reported tool output limit | All | Context size: 46,297-byte skill. Skill loading and the Scout section were observed in this round, which does not guarantee discovery or full delivery | Do not grow the skill. If the comparison points to missing instructions, consider moving rarely used reference material out of the main skill. |
+
+Do not repeat existing protocol instructions to fix instruction-following
+failures; a protocol revision needs evidence that the model lacked the
+instruction or that a model change does not fix it. Server and context items
+are tracked in #70, conversational items in #65.
+
+Server correction (#70, approved 2026-12-25, implemented separately as MCP
+0.4.0; the comparison below ran on the unchanged MCP 0.3.2): an optional
+`sections` array on `get_import_context` (`items`, `stores`, `categories`,
+`wishlist`, `aliases`, `history`). The MCP handler projects the gateway result
+to the requested sections, keeping `environment` and `contract_version` (and
+`history_limit` with `history`). Omitting it returns today's full response, so
+import flows are unchanged; no database function, gateway allowlist or schema
+changes. The projection shrinks what ChatGPT receives, not the database work.
+A dedicated `get_wishlist` tool was rejected: a twelfth tool and permission
+surface for the same data. Acceptance: Wishlist-only output about 1.6 KB
+instead of about 144 KB on DEV, and A29 rerun without repeated context reads.
+
+### Model comparison: A28 and A34 (2026-12-25)
+
+Same baseline as round 3 (DEV plugin 1.1.8, protocol 0.5.2, MCP 0.3.2), one
+fresh chat per model and case, owner-graded. Recorded separately from round 3.
+
+| Case | GPT-6.2 Instant (round 3 baseline) | GPT-6.2 Medium |
+| --- | --- | --- |
+| A28 | FAIL (33 s) | PASS (observations, 46 s) |
+| A34 | FAIL (25 s) | PASS (observations, 60 s) |
+
+- **A28 Medium** chose the explicitly identified Wild Turkey 81 at Baltic XL
+  (€24.99) instead of assigning that identity to the ambiguous Vynomeka offer
+  (€21.95), used Scout-returned product links, showed no decorative images and
+  kept stable snapshots.
+- **A34 Medium** consulted external sources, verified local time and the
+  official alcohol sale restrictions, checked holiday opening hours and found
+  a specific alternative store listing Campari in its published catalogue.
+  Remaining limitations: holiday hours from a secondary source, physical stock
+  unverified, Wolt vs shelf price not separated, Scout coverage not fully
+  disclosed.
+- Both Medium chats still hit skill output truncation and read the skill twice.
+
+Prices are historical evidence. One chat per model is preliminary evidence
+that these failures depend on the model's instruction following (the protocol
+already contains the rules Medium followed), not an established reliability
+improvement. No protocol change follows from it. Final acceptance still needs
+the robustness rule: three fresh chats per key case (see Scoring).
+
+Next targeted round (round 4), each case in a fresh chat with tool calls
+recorded. A29 runs first; model robustness repeats do not block the server
+change:
+
+- A29 and A32: after MCP 0.4.0 is deployed to DEV, its tools refreshed and
+  the protocol release that uses `sections` is published; grade context-read
+  count, payload and end-to-end time.
+- A28 and A34: robustness repeats (three fresh chats) on the chosen model.
+- A26 and A27: regression controls for unnecessary external claims and
+  decorative images.
+- A37: control for the practical stopping condition.
+- A38 and A41: server regression controls (snapshot, aliases).
 
 ## Future automation
 
