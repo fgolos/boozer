@@ -1,4 +1,45 @@
 # Boozer plugin release channels
+## Targeted import context protocol 0.5.3 (#70, DEV release 1.1.9, prepared)
+
+**Prepared, not published.** Boozer DEV remains on plugin 1.1.8, protocol
+0.5.2, MCP 0.3.2 until review, merge, DEV deployment and explicit publication
+approval. Production stays on plugin 1.1.5, protocol 0.4.9.
+
+UAT round 3 A29 took 337 seconds partly because Wishlist review read the full
+`get_import_context` (about 144 KB on DEV: history 90 KB, items 43 KB) and
+repeated it after truncation. MCP `0.4.0` adds an optional `sections` argument
+(see [BOOZER_MCP.md](BOOZER_MCP.md)); it reduces the payload delivered to
+ChatGPT, not database work. Protocol `0.5.3` changes only three lines: the
+`get_import_context` contract lists `sections`, Whole-Wishlist review reads
+`get_import_context({sections:["wishlist"]})`, and outside imports the
+assistant requests only the sections it needs. Imports still read the full
+context. No other conversational rules changed. The skill grew from 46,297 to
+46,586 bytes.
+
+DEV `1.1.9` was built with `--channel dev` from the 1.1.8 fresh export after
+Refresh tools (`d94db58c…`, table below); two builds were identical. Against the base
+only both manifests' `version` (`1.1.8` → `1.1.9`) and the skill (DEV rendering
+of `v0.5.3`, four changed lines) differ; `.app.json` and `agents/openai.yaml`
+are byte-identical.
+
+| ZIP | Bytes | SHA-256 |
+| --- | --- | --- |
+| Base export (`1.1.8`, after Refresh tools) | 18,813 | `d94db58c6cf4a2c80d6b20bb9954c4ee2a66a047c3e2fedbee5e3d580cb3097e` |
+| Upload candidate (`1.1.9`) | 48,839 | `f001e13b220c8eaed27c5c5cdb3047f6492b9aee51f5762aa7d0740a07e6842e` |
+
+Publication plan, after approval:
+
+1. Verify the DEV deployment of the merged commit (Ready, `fra1`, MCP `0.4.0`,
+   DEV OAuth metadata).
+2. Confirm the installed release is still the 1.1.8 post-refresh release
+   `splugrel_6b2e6142f1b481919d18d5453d5e802a` with the base export above.
+3. Upload the candidate as a new version of the same private plugin; verify
+   the fresh export (version, skill `v0.5.3`, App binding, DEV endpoint).
+4. Run **Refresh tools** once. Expect the same eleven tools, permission flags
+   and three confirmation-gated write tools. The only expected definition
+   changes are the `get_import_context` description and its new optional
+   `sections` input property; all other schemas are unchanged.
+5. Retest A29 first, then the needed regression controls.
 
 ## Consolidated protocol 0.5.2 (#65, DEV release 1.1.8, 2026-12-25)
 

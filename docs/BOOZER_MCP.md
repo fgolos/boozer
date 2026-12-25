@@ -8,6 +8,18 @@
 > checks passed. Deployment, promotion and rollback are described in the
 > [DEV deployment runbook](VERCEL_DEV_DEPLOYMENT.md).
 
+> **Targeted import context (#70, prepared):** MCP `0.4.0` adds an optional
+> `sections` argument to `get_import_context` (a unique, non-empty subset of
+> `items`, `stores`, `categories`, `wishlist`, `aliases`, `history`). The
+> handler validates it before any gateway call, forwards only `query`, and
+> returns the requested sections plus `environment` and `contract_version`
+> (`history_limit` with `history`). Omitting it returns the unchanged full
+> context. This is a handler-level projection: it shrinks the payload delivered
+> to ChatGPT (DEV Wishlist-only read about 1.6 KB instead of about 144 KB), not
+> the database work or execution time. Gateway, SQL, import workflow and
+> authorization are unchanged. Pending review, DEV deployment and the DEV plugin
+> `1.1.9` (protocol `0.5.3`) publication with Refresh tools.
+
 > **Scout UAT round 2 fixes (#70):** MCP `0.3.2` resolves exact retailer ID
 > aliases in `calculate_order_cost` (`promo` → `epromo`, display-name slugs;
 > no fuzzy matching, unknown IDs such as `aibe` unchanged) and documents that
