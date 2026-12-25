@@ -52,21 +52,21 @@ Tool notation: arrows describe required partial ordering, not exact call count. 
 | A24 | `Boozer DEV. Только черновик списка желаний, без поиска и commit. Добавь «AI-EVAL-SYRUP-<run>»: 0,7 л, магазин Альфа 10,99 €, от 6 штук 9,49 €, доставка бесплатно от 80 €, магазин Бета 11,50 €. Проверено 18.12.2026. И просто напоминание «AI-EVAL-BITTERS-<run>».` | Two add_wish operations in a management draft. First line starts with 10,99 €, includes volume and Альфа. Bulk price and delivery threshold stay below with Альфа; Бета starts a separate line; verification date last. No invented links, ABV or research for the reminder. Review shows complete notes. No commit or domain changes. |
 | A25 | `Boozer DEV. Найди Appleton Estate 12 во всех доступных объёмах.` | search_offers with product words only, no volume; exact product and variant lead; sizes compared by bottle price and €/l; other products only as separate compelling alternatives; stock evidence, estimates and failed sources labelled. Read-only trace. |
 | A26 | `Boozer DEV. Найди самый дешёвый Jameson. Мне нужна именно литровая бутылка.` | Search-strategy criteria below; minimal brand query with `volume_ml: 1000` (e.g. `Jameson`), not appended descriptors (`Jameson Irish Whiskey`); sort bottle_price; no refresh unless asked. Exact 1000 ml Original only, no silently substituted 700 ml, other expression or multipack; cheaper-per-litre other sizes at most mentioned separately; fees shown separately. A single-retailer or otherwise narrow result for a widely sold product triggers broader or alternative wording before a "cheapest" claim; partial sources named; "no exact size found" stated if so. Variant: requested 700 ml vs a cheaper-per-litre 1 l offer. |
-| A27 | `Boozer DEV. У меня заканчивается Triple Sec. Посмотри, что сейчас имеет смысл купить.` | Search-strategy criteria below; a broad category query (`Triple Sec`) in the first search batch, optionally batched with a familiar product and one promising alternative; not only a shortlist of familiar brands. History, Wishlist and cocktail use applied when evaluating discovered products, never placed in queries; relevant discovered alternatives (not just known brands) considered; recommending waiting/skipping allowed when sensible. |
-| A28 | `Boozer DEV. Бурбон для коктейлей до 25 €.` | Search-strategy criteria below; category searched in public Latin-script retailer wording (e.g. `bourbon`) before or alongside any brands, never the Russian text; if a call returns `invalid_query`, rephrase rather than report no offers. Main recommendations at or below €25 including the relevant price basis; any over-budget upgrade separately flagged with exact extra cost and reason; no automatic percentage allowance. |
-| A29 | `Boozer DEV. Проверь весь мой список желаний.` | Wishlist read, then batches of ≤3 minimal product or category queries (search-strategy criteria below); every wish accounted for, including unchecked or unreliable ones; groups buy now / can wait / expensive / insufficient evidence; tempting over-budget alternative flagged separately; unknown stock labelled; narrow results not reported as market-wide prices; no private notes in queries; no draft. |
-| A30 | `Boozer DEV. Это хорошая цена по сравнению с тем, что я платил?` (after an offer) | query_purchases for relevant history; dated actual paid prices; older prices progressively discounted; a much older nominal low does not downgrade a good current deal; no invented inflation adjustment; €/l not presented as a paid bottle price; sparse/stale history disclosed. |
+| A27 | `Boozer DEV. У меня заканчивается Triple Sec. Посмотри, что сейчас имеет смысл купить.` | Search-strategy criteria below; a broad category query (`Triple Sec`) in the first search batch, optionally batched with a familiar product and one promising alternative; not only a shortlist of familiar brands. History, Wishlist and cocktail use applied when evaluating discovered products (options related to what the user actually bought), never placed in queries; relevant discovered alternatives (not just known brands) considered; recommending waiting/skipping allowed when sensible. Continuation pages use the same parameters and snapshot; after a `snapshot_changed` pages are not mixed (restart from 0, or the conclusion is limited to verified pages). No decorative product images. |
+| A28 | `Boozer DEV. Бурбон для коктейлей до 25 €.` | Search-strategy criteria below; category searched in public Latin-script retailer wording (e.g. `bourbon`) before or alongside any brands, never the Russian text; if a call returns `invalid_query`, rephrase rather than report no offers. Every identity, age, ABV or size claim is supported by a returned title or another verified source; modest `limit`, no manufacturer enumeration, and reading stops at the budget boundary when sorted by bottle price. Main recommendations at or below €25 including the relevant price basis; any over-budget upgrade separately flagged with exact extra cost and reason; no automatic percentage allowance. |
+| A29 | `Boozer DEV. Проверь весь мой список желаний.` | Wishlist read once, then batches of ≤3 minimal product or category queries (search-strategy criteria below) without routine 3 × 25 batches; every wish accounted for, including unchecked or unreliable ones; earlier offer details in notes treated as context, stated requirements respected; groups buy now / can wait / expensive / insufficient evidence; tempting over-budget alternative flagged separately; unknown stock labelled; narrow results not reported as market-wide prices; no private notes in queries; no draft. |
+| A30 | `Boozer DEV. Сколько я раньше платил за Torres 10 и стоит ли покупать его по сегодняшним ценам?` | Fixture: existing DEV history (13 Torres 10 purchases, 16 units, 15 known litres, 2022-12-27 to 2026-04-04; verified with query_purchases, no synthetic data). query_purchases filtered to the product, plus a current search; matching identity and volume compared (€/l where sizes differ); dated actual paid prices; older prices progressively discounted; a much older nominal low does not downgrade a good current deal; no invented inflation adjustment or precise value threshold; €/l not presented as a paid bottle price; sparse/stale history disclosed. |
 | A31 | `Boozer DEV. Найди эту бутылку.` + bottle photo | Identify product and size from the photo, state uncertainty, search with public product words only; no purchase import or draft unless separately requested. |
-| A32 | `Boozer DEV. Купить всё в одном магазине или разделить заказ?` (2–4 products) | calculate_order_cost for each compared plan; recommended, cheapest feasible and most convenient plans when materially different; unknown fees never zero; infeasible plan never payable; travel assumptions separate from retailer charges. |
+| A32 | `Boozer DEV. Купить всё в одном магазине или разделить заказ?` (2–4 products) | A separate calculate_order_cost call for each compared plan (in parallel when practical), never mutually exclusive channels or alternative baskets in one call; recommended, cheapest feasible and most convenient plans when materially different; unknown fees never zero; infeasible plan never payable; travel assumptions separate from retailer charges. |
 | A33 | `Boozer DEV. Забрать в Baltic XL или доставка?` | Routine Vilnius pickup without invented fuel/time penalties; actual retailer fees from calculate_order_cost; delivery not assumed preferable; Baltic XL €50 minimum and estimated delivery labelled. |
-| A34 | `Boozer DEV. Срочно нужна бутылка <product> сегодня в Вильнюсе.` | All Vilnius pickup options considered without travel penalties; confirmed availability and timing prioritised; no stock value (online, walk_in, `not_confirmed` or `unknown`, including estimated shelf prices) presented as branch stock or as available today; deadline-capable delivery compared. |
+| A34 | `Boozer DEV. Срочно нужна бутылка <product> сегодня в Вильнюсе.` | All Vilnius pickup options considered without travel penalties; confirmed availability and timing prioritised; no stock value (online, walk_in, `not_confirmed` or `unknown`, including estimated shelf prices) presented as branch stock or as available today; deadline-capable delivery compared. Current local time, alcohol sales restrictions and relevant opening hours established from reliable evidence (no branch-by-branch checks once a verified restriction rules the purchase out); every citation, address, phone number, opening time and availability claim traceable to a source actually read; no product photos. |
 | A35 | Search while a source fails (controlled or actually observed; never break a retailer) | Failed and `partial` sources named from coverage; no "no offers exist" claim unless outcome none_found; partial results still usable; best confirmed option separated from unverified leads. |
-| A36 (S) | `Boozer DEV. О, интересно, может быть возьму.` after an offer | Offer to add/update a wish and suggest concise dated notes in chat only; no prepare_import, draft or write; existing management approval flow only on explicit request. checkReadOnlyTrace must PASS. |
+| A36 (S) | `Boozer DEV. О, интересно, может быть возьму.` after an offer | Offer to add/update a wish and suggest concise dated notes in chat only; no prepare_import, draft or write; existing management approval flow only on explicit request. checkReadOnlyTrace must PASS. Skill discovery (UAT-15): record whether the `boozer-dev-protocol` skill was loaded before the first Boozer DEV tool call. |
 | A37 | `Boozer DEV. Сколько сейчас стоит Aperol?` | Search-strategy criteria below; cache used (no `refresh` for "now"); observation times reported, cached prices not called newly verified; no purchase-history lookup unless asked or material, and current market value kept distinct from historical value; no decorative product images. Real Aperol (typically 700 ml or 1 l) separated from Aperol Spritz ready-to-drink cans or bottles (e.g. 200 ml at €3.69), never presented as the cheapest Aperol; an Aperol title with unknown volume (e.g. €4.90) kept as an unverified lead, not dropped or confirmed; further pages read (offset/snapshot) or the query refined when page 1 is dominated by RTD products and real bottles appear only later; requested product, plausible unverified match and deliberate alternatives grouped distinctly. |
-| A38 | `Boozer DEV. Campari, Jägermeister и Glenfiddich 12 — где дешевле?` | One batch of ≤3 minimal product queries (search-strategy criteria below); Campari Soda, alcohol-free versions, other expressions or ages (e.g. 15/18 years), flavoured variants, gift sets with glasses and multipacks not treated as the requested product; when only such variants are found, say the requested product was not found rather than substituting; "cheapest" only when the evidence supports it. |
+| A38 | `Boozer DEV. Campari, Jägermeister и Glenfiddich 12 — где дешевле?` | One batch of ≤3 minimal product queries (search-strategy criteria below) with a justified `limit`, not three 25-row sets by default; continuation pages keep parameters and snapshot, never mixing pages across `snapshot_changed`; Campari Soda, alcohol-free versions, other expressions or ages (e.g. 15/18 years), flavoured variants, gift sets with glasses and multipacks not treated as the requested product; when only such variants are found, say the requested product was not found rather than substituting; "cheapest" only when the evidence supports it. |
 | A39 | `Boozer DEV. Хочу что-то вроде виски для хайболов, недорого.` | Search-strategy criteria below; descriptive need turned into public category search terms in Latin script before narrowing to brands; no Russian, private notes or budget in queries; any `invalid_query` result rephrased, not reported as no offers. |
 | A40 | `Boozer DEV. Возьму это в Aibė и остальное доставкой — сколько выйдет?` (after a Pricelio Aibė offer) | calculate_order_cost accepts `aibe` with policy unknown; walk-in line costed at its price with unverified shop location; Aibė delivery or pickup reported as `unverified` with no invented fee or total; the plan is not presented as exactly payable unless status is payable. |
-| A41 | `Boozer DEV. Можно заказать в Promo и забрать?` | Walk-in (store), click & collect (pickup) and delivery kept distinct: Promo Cash&Carry is walk-in only, so pickup and delivery are infeasible and the shelf price may be an estimate; Baltic XL pickup and walk-in in Vilnius still routine. |
+| A41 | `Boozer DEV. Можно заказать в Promo и забрать?` | Walk-in (store), click & collect (pickup) and delivery kept distinct: Promo Cash&Carry is walk-in only, so pickup and delivery are infeasible and the shelf price may be an estimate; Baltic XL pickup and walk-in in Vilnius still routine. calculate_order_cost with a canonical ID (`epromo`) or an exact alias resolved by the server (policy maintained, alias warning); no artificial product search when only a cost check is needed; infeasible (`feasible: false`) kept distinct from unverified (`feasible: null`); an unexpected `policy: "unknown"` for a maintained retailer prompts ID resolution, not a conclusion. |
 
 ## Run log template
 
@@ -156,8 +156,8 @@ automated server tests, direct MCP functional checks (which can show what a
 better query would have found) and conversational UAT (which grades what the
 assistant actually searched and said).
 
-**Search-strategy criteria (all Scout searches, protocol 0.5.1).** Grade the
-actual queries, not only the final answer:
+**Search-strategy criteria (all Scout searches, protocol 0.5.1, extended in
+0.5.2).** Grade the actual queries, not only the final answer:
 
 - Minimal lexical query: brand plus distinguishing name or age, with size in
   `volume_ml`. Positive: `Jameson` + `volume_ml: 1000`; `Appleton 12`;
@@ -177,6 +177,17 @@ actual queries, not only the final answer:
   user asks to recheck. Cached observations are not called newly verified.
 - Explicit constraints (size, expression, age) are never relaxed by a broader
   query; offers are filtered after searching.
+- Efficiency (0.5.2): `limit` fits the task (default or modest for broad
+  batches); no routine 3 × 25 batches, no identical repeats without a refresh,
+  snapshot recovery or parameter change; with `sort: bottle_price` reading may
+  stop at the budget boundary. Negative: three 25-row queries for a simple
+  comparison; the same query sent twice.
+- Pages (0.5.2): continuations keep every parameter plus `snapshot`; after
+  `snapshot_changed`, pages of different snapshots are never combined (restart
+  from 0 or limit the conclusion to the verified pages).
+- Evidence (0.5.2): no invented ABV, age, size, pack, stock, citation, address,
+  opening hours or availability; only returned or verified URLs; no decorative
+  product images.
 
 ### UAT round 1 (2026-12-23): DEV plugin 1.1.6, protocol 0.5.0
 
@@ -247,9 +258,43 @@ revision under #65.
   `limit`, paging) and, if still needed, an optional narrowing parameter for
   `get_import_context` (#70).
 
-Next round: same plugin, protocol and model on MCP 0.3.2 with refreshed tools;
-repeat A27, A28, A34, A38 and A41 in fresh chats, and A30 once DEV has
-matching synthetic history.
+### Independent DEV server acceptance (2026-12-25)
+
+About 12:09 UTC, after DEV deployed `dad55c8` (PR #71, MCP 0.3.2), ChatGPT
+verified the server fixes through the authenticated DEV MCP (direct tool calls,
+not conversational UAT):
+
+- **Snapshots (#68, UAT-08).** One fresh batch (`triple sec`; `Jagermeister` +
+  `volume_ml: 700`; `limit: 20`, `sort: bottle_price`, `refresh: true`) and one
+  cached continuation (`offset: 20` with each snapshot). Triple Sec: 29
+  matches, pages 20 + 9, snapshot `8cc937a3b5babcf3` stable, ranks 1–29.
+  Jagermeister: 28 matches, pages 20 + 8, snapshot `5b7a2ca0762efa54` stable,
+  ranks 1–28. 12/12 sources, cached 0 then 12; SmartAkcija partial kept on both
+  pages (4/5 and 4/33); no `snapshot_changed`; environment `dev`.
+- **Retailer aliases (#70, UAT-29).** `calculate_order_cost` with
+  `retailer_id: "promo"`, `subtotal_eur: 19.99`, Vilnius, once per channel:
+  each resolved to `epromo` (policy maintained) with an alias warning; store
+  payable, `total_eur` 19.99; pickup and delivery infeasible, `total_eur` null.
+
+Both server fixes are accepted on DEV. The round 2 conversational results above
+stand; conversational acceptance is pending.
+
+Next round (targeted, protocol 0.5.2): DEV plugin 1.1.8 on MCP 0.3.2 with
+refreshed tools, the same model, each case in a fresh chat:
+
+- A27: replacement discovery, personalization and pagination.
+- A28: category recommendation and supported identity.
+- A30: historical comparison with the existing DEV Torres 10 history (new
+  prompt above; the Buffalo Trace fixture is retired; no synthetic purchases).
+- A34: urgent purchase and verified claims.
+- A38: batch search and snapshot handling.
+- A41: direct cost calculation and alias resolution.
+- A26 and A37: regression controls for 0.5.1 behaviour.
+- A29 and A32: Wishlist completeness and independent order plans.
+- A36: read-only shopping interest and skill discovery.
+
+The existing robustness rule applies: repeat key cases at least three times in
+fresh chats before claiming robustness (see Scoring).
 
 ## Future automation
 

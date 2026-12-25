@@ -12,8 +12,10 @@
 > aliases in `calculate_order_cost` (`promo` → `epromo`, display-name slugs;
 > no fuzzy matching, unknown IDs such as `aibe` unchanged) and documents that
 > `minimum_met` means "no known minimum violated". Tool descriptions changed;
-> input schemas, plugin and protocol are unchanged. Refresh the DEV App's tools
-> after deployment.
+> input schemas, plugin and protocol are unchanged. Deployed to DEV (`dad55c8`)
+> and accepted by direct DEV MCP checks on 2026-12-25; the DEV App's tool
+> refresh is combined with the DEV plugin `1.1.8` (protocol `0.5.2`)
+> publication.
 
 > **Scout snapshot fix (#68):** MCP `0.3.1` ranks Scout source results in
 > registry order, so `search_offers` page snapshots no longer change between a

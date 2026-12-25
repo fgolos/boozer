@@ -1,10 +1,68 @@
 # Boozer plugin release channels
 
+## Consolidated protocol 0.5.2 (#65, DEV release 1.1.8, prepared 2026-12-25)
+
+**Boozer DEV is on plugin 1.1.7, protocol 0.5.1, MCP server 0.3.2 (deployed
+from `dad55c8`, PR #71; App tools not yet refreshed). DEV 1.1.8 with protocol
+0.5.2 is prepared, not published. Production stays on plugin 1.1.5, protocol
+0.4.9.**
+
+Protocol `0.5.2` folds the conversational findings of
+[UAT round 2](AI_REGRESSION_SUITE.md#uat-round-2-2026-12-24-dev-plugin-117-protocol-051)
+into the Retailer offers section, keeping the 0.5.1 search strategy. It
+replaces the Adaptive refinement bullet with Efficiency (adaptive `limit`, no
+routine 3 × 25 batches, no identical repeats, a bottle-price budget boundary)
+and Pages and coverage (no mixing pages across a `snapshot_changed`, restart at
+offset 0 or limit the conclusion; coverage, partial extraction, pagination and
+discovery kept apart). It also adds:
+
+- identity evidence: no invented ABV, age, size, pack or stock, and visible vs
+  inferred photo attributes (A28);
+- citations: only returned or verified URLs and sources read, with no decorative
+  product photos (A27, A34);
+- urgent purchases: verified local time, sales restrictions and hours (A34);
+- personalization and value: replacements related to actual purchases,
+  product-filtered `query_purchases`, matching identity and volume, no invented
+  thresholds, and one reused `get_import_context` (A27, A30, UAT-21);
+- order costing: one call per plan, canonical IDs and exact aliases, the
+  `minimum_met` and `feasible: null` meanings, and no artificial product search
+  for a direct calculation (A41, UAT-28/29).
+
+The skill grew from 43,482 to 46,297 bytes (+6.5%). MCP `0.3.2`, tool schemas, Scout and
+the database are unchanged.
+
+Skill discovery (UAT-15): the DEV skill description, `agents/openai.yaml` and
+the App binding are correct and specific, so they are unchanged. The MCP server
+`instructions` do not mention the protocol skill; any pointer there would be a
+server change, so it is tracked with host truncation under #70. Skill loading
+by the host is not guaranteed.
+
+DEV `1.1.8` was built with `--channel dev` from a fresh export of the installed
+release `splugrel_6b2c0b95f11c8191b6fe08ec2bb18347` (`1.1.7`, byte-identical to
+the post-refresh export below); two builds were identical. Against the base
+only both manifests' `version` changed (`1.1.7` → `1.1.8`); `.app.json` (App
+`asdk_app_6b193ba603c08191a8c7bc03f431ef81`) and `agents/openai.yaml` are
+byte-identical, and the skill equals the DEV rendering of the source (`v0.5.2`,
+UTF-8 without BOM).
+
+| ZIP | Bytes | SHA-256 |
+| --- | --- | --- |
+| Base export (`1.1.7`, 2026-12-25) | 17,775 | `655cc17bd8b0579c550fe88f2ccb7f71b6f91f8ff4bf7e20636acb166d4dc0ad` |
+| Upload candidate (`1.1.8`) | 48,550 | `b849364df12529a4e33ff7157169bf4f5622439ac157ea0a30650aa428e94a79` |
+
+Publication plan, after owner approval and the merge into `dev`:
+
+1. Confirm that DEV serves the merged commit with MCP `0.3.2`.
+2. Confirm that the installed release is still the base.
+3. Upload the ZIP through **More actions → Upload new version** on the same plugin.
+4. Verify a fresh export: version `1.1.8`, skill `v0.5.2`, the same App binding and private visibility.
+5. Run **Refresh tools** once. Check that the same eleven tools remain, with the same three write tools. The only expected definition change is the `calculate_order_cost` `retailer_id` description, which now mentions exact aliases (MCP `0.3.2`).
+6. The owner runs the next targeted UAT.
+
 ## Search strategy protocol 0.5.1 (#65, DEV release 1.1.7, 2026-12-23)
 
-**Boozer DEV is on plugin 1.1.7, protocol 0.5.1, MCP server 0.3.1 (snapshot
-fix #68; 0.3.2 with retailer ID aliases #70 pending merge; plugin unchanged).
-Production stays on plugin 1.1.5, protocol 0.4.9.**
+Superseded on DEV by 1.1.8 once published (above); kept as the 1.1.7 release
+record.
 
 The first conversational UAT of DEV `1.1.6` (GPT-6.2 Sol Instant) failed A26
 and A27 and passed A37 with observations
