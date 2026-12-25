@@ -1,11 +1,11 @@
 # Boozer plugin release channels
 
-## Consolidated protocol 0.5.2 (#65, DEV release 1.1.8, prepared 2026-12-25)
+## Consolidated protocol 0.5.2 (#65, DEV release 1.1.8, 2026-12-25)
 
-**Boozer DEV is on plugin 1.1.7, protocol 0.5.1, MCP server 0.3.2 (deployed
-from `dad55c8`, PR #71; App tools not yet refreshed). DEV 1.1.8 with protocol
-0.5.2 is prepared, not published. Production stays on plugin 1.1.5, protocol
-0.4.9.**
+**Boozer DEV is on plugin 1.1.8, protocol 0.5.2, MCP server 0.3.2 (deployed
+from `0e82715`, PR #72) with refreshed App tools. Production stays on plugin
+1.1.5, protocol 0.4.9. Conversational acceptance (targeted UAT round 3) is
+pending.**
 
 Protocol `0.5.2` folds the conversational findings of
 [UAT round 2](AI_REGRESSION_SUITE.md#uat-round-2-2026-12-24-dev-plugin-117-protocol-051)
@@ -49,20 +49,45 @@ UTF-8 without BOM).
 | --- | --- | --- |
 | Base export (`1.1.7`, 2026-12-25) | 17,775 | `655cc17bd8b0579c550fe88f2ccb7f71b6f91f8ff4bf7e20636acb166d4dc0ad` |
 | Upload candidate (`1.1.8`) | 48,550 | `b849364df12529a4e33ff7157169bf4f5622439ac157ea0a30650aa428e94a79` |
+| Fresh export after upload (`1.1.8`) | 18,817 | `a40aa5c9ee6a8327fbe6c8e9a4e63a32e8a044a445fbcbd1aa2b041bb9b666d6` |
+| Fresh export after Refresh tools (`1.1.8`) | 18,813 | `d94db58c6cf4a2c80d6b20bb9954c4ee2a66a047c3e2fedbee5e3d580cb3097e` |
 
-Publication plan, after owner approval and the merge into `dev`:
+Publication on 2026-12-25, after owner approval and the squash merge of PR #72
+as `0e82715`:
 
-1. Confirm that DEV serves the merged commit with MCP `0.3.2`.
-2. Confirm that the installed release is still the base.
-3. Upload the ZIP through **More actions → Upload new version** on the same plugin.
-4. Verify a fresh export: version `1.1.8`, skill `v0.5.2`, the same App binding and private visibility.
-5. Run **Refresh tools** once. Check that the same eleven tools remain, with the same three write tools. The only expected definition change is the `calculate_order_cost` `retailer_id` description, which now mentions exact aliases (MCP `0.3.2`).
+1. DEV deployment `dpl_CH76xQfGLxrXEALE3oLTGkde34UC` serves branch `dev` at
+   `0e82715` (Ready, `fra1`). Unauthenticated `/api/mcp` returns 401 with the
+   DEV protected-resource metadata (resource
+   `https://boozer-dev-fgolos.vercel.app/api/mcp`, DEV Neon Auth issuer); MCP
+   `0.3.2` is the server version in the deployed source.
+2. The installed release was still the base:
+   `splugrel_6b2c0b95f11c8191b6fe08ec2bb18347`, `1.1.7`, private, export
+   byte-identical to the base above.
+3. The ZIP was uploaded through **More actions → Upload new version** on the
+   same plugin, creating release `splugrel_6b2e61145f408191ae082fcdc0f5c849`
+   (`1.1.8`, private, enabled, App
+   `asdk_app_6b193ba603c08191a8c7bc03f431ef81` required, skill
+   `boozer-dev-protocol`).
+4. Its fresh export has the upload's entries: `.app.json`,
+   `agents/openai.yaml` and the skill (`v0.5.2`) byte-identical, both
+   manifests `1.1.8`; the export re-serializes `.codex-plugin/plugin.json`
+   (an empty `keywords` array). Plugin settings show version `1.1.8`, the
+   DEV MCP URL and the skill enabled.
+5. **Refresh tools** was run once, creating release
+   `splugrel_6b2e6142f1b481919d18d5453d5e802a` (still `1.1.8`, private, same
+   App; export semantically identical to the upload). The same eleven tools
+   remain, with unchanged permission flags and the same three write tools
+   requiring confirmation (`prepare_import`, `commit_import`,
+   `discard_import`). Input schemas are unchanged apart from descriptions. The
+   only definition changes are the two from MCP `0.3.2`: the
+   `calculate_order_cost` description (`minimum_met` means no known minimum
+   is violated) and its `retailer_id` parameter description (exact aliases
+   resolve to the canonical ID).
 6. The owner runs the next targeted UAT.
 
 ## Search strategy protocol 0.5.1 (#65, DEV release 1.1.7, 2026-12-23)
 
-Superseded on DEV by 1.1.8 once published (above); kept as the 1.1.7 release
-record.
+Superseded on DEV by 1.1.8 (above); kept as the 1.1.7 release record.
 
 The first conversational UAT of DEV `1.1.6` (GPT-6.2 Sol Instant) failed A26
 and A27 and passed A37 with observations

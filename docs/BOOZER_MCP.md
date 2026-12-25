@@ -13,9 +13,9 @@
 > no fuzzy matching, unknown IDs such as `aibe` unchanged) and documents that
 > `minimum_met` means "no known minimum violated". Tool descriptions changed;
 > input schemas, plugin and protocol are unchanged. Deployed to DEV (`dad55c8`)
-> and accepted by direct DEV MCP checks on 2026-12-25; the DEV App's tool
-> refresh is combined with the DEV plugin `1.1.8` (protocol `0.5.2`)
-> publication.
+> and accepted by direct DEV MCP checks on 2026-12-25; the DEV App's tools
+> were refreshed with the DEV plugin `1.1.8` (protocol `0.5.2`) publication
+> on 2026-12-25.
 
 > **Scout snapshot fix (#68):** MCP `0.3.1` ranks Scout source results in
 > registry order, so `search_offers` page snapshots no longer change between a
@@ -25,8 +25,8 @@
 > **Scout tools (#48, DEV release 2026-12-23):** MCP `0.3.0` adds the read-only
 > `search_offers` and `calculate_order_cost` tools behind the same OAuth and
 > `check_access` gate; they never call the gateway or write data. DEV runs
-> plugin `1.1.7` with protocol `0.5.1` (#65, conversational search strategy
-> revised after the first UAT round) and refreshed tools. ChatGPT acceptance
+> plugin `1.1.8` with protocol `0.5.2` (#65, conversational search strategy
+> revised after UAT rounds 1 and 2) and refreshed tools. ChatGPT acceptance
 > is pending and Production remains on `1.1.5`/`0.4.9`. See
 > [Scout MCP tools](SCOUT.md#mcp-tools) and
 > [plugin release channels](BOOZER_PLUGIN_RELEASE.md).
