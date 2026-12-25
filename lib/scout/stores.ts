@@ -314,6 +314,23 @@ export function storeIdFromName(name: string): string {
     .replace(/^-|-$/g, '')
 }
 
+/**
+ * Exact alternative IDs for maintained retailers: common short names and slugs of their display names
+ * (e.g. promo-cash-carry). Exact matches only; anything else keeps its own ID.
+ */
+const RETAILER_ID_ALIASES: Readonly<Record<string, string>> = Object.freeze({
+  promo: 'epromo',
+  barbora: 'maxima',
+  ...Object.fromEntries(Object.values(STORES)
+    .map((store) => [storeIdFromName(store.name), store.id])
+    .filter(([slug, id]) => slug !== id && !STORES[slug])),
+})
+
+/** The maintained retailer ID for an exact alias, otherwise the ID unchanged. */
+export function canonicalRetailerId(id: string): string {
+  return Object.hasOwn(RETAILER_ID_ALIASES, id) ? RETAILER_ID_ALIASES[id] : id
+}
+
 export function getStore(id: string, fallbackName?: string, channel: Channel = 'offline'): StoreInfo {
   return (
     STORES[id] ?? {

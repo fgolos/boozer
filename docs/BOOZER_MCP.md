@@ -8,10 +8,17 @@
 > checks passed. Deployment, promotion and rollback are described in the
 > [DEV deployment runbook](VERCEL_DEV_DEPLOYMENT.md).
 
+> **Scout UAT round 2 fixes (#70):** MCP `0.3.2` resolves exact retailer ID
+> aliases in `calculate_order_cost` (`promo` → `epromo`, display-name slugs;
+> no fuzzy matching, unknown IDs such as `aibe` unchanged) and documents that
+> `minimum_met` means "no known minimum violated". Tool descriptions changed;
+> input schemas, plugin and protocol are unchanged. Refresh the DEV App's tools
+> after deployment.
+
 > **Scout snapshot fix (#68):** MCP `0.3.1` ranks Scout source results in
 > registry order, so `search_offers` page snapshots no longer change between a
 > fresh first page and its cached continuation. Tool schemas, plugin and
-> protocol are unchanged. Takes effect on DEV once merged into `dev`.
+> protocol are unchanged. Deployed to DEV (`097cd4f`) on 2026-12-24.
 
 > **Scout tools (#48, DEV release 2026-12-23):** MCP `0.3.0` adds the read-only
 > `search_offers` and `calculate_order_cost` tools behind the same OAuth and

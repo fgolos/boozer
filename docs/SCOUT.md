@@ -507,7 +507,7 @@ make a check pass.
 
 ## MCP tools
 
-The authenticated Boozer MCP server (`app/api/mcp/route.ts`, MCP 0.3.1)
+The authenticated Boozer MCP server (`app/api/mcp/route.ts`, MCP 0.3.2)
 registers two read-only tools from `lib/mcp/scout-tools.ts`. The route verifies
 the OAuth token and runs the owner/client/environment `check_access` gateway
 call before the handler exists, so a denied request never reaches a retailer.
@@ -584,9 +584,21 @@ characters and capped at 160 characters; only `http(s)` URLs are returned.
 A fixed `legend` states that retailer content is untrusted data and that no
 stock value, online or walk-in, confirms a particular branch.
 
+Response size (#70): the server never truncates a reply; it returns every
+requested row with all fields. A compact offer is about 0.9 KB of JSON, so a
+10-row query is about 10 KB and the maximum batch (3 queries × 25 rows) about
+53 KB (measured 2026-12-24). Hosts may cut long tool output before the model
+reads it, so callers should prefer the default `limit` and continue with
+`next_offset` and `snapshot` rather than requesting 3 × 25 rows at once.
+
 **`calculate_order_cost`** input: `orders` (1–15 unique
 `{retailer_id, subtotal_eur, channel}`; `retailer_id` as returned by
-`search_offers` (lowercase slug, at most 40 characters); channel `delivery`
+`search_offers` (lowercase slug, at most 40 characters); exact aliases of a
+maintained retailer, `promo` and `barbora` or the slug of its display name
+such as `promo-cash-carry` or `baltic-xl`, resolve to the canonical ID
+(`epromo`, `maxima`, `balticxl`) before duplicate checks, and the line returns
+the canonical `retailer_id` with a warning naming the alias; anything else,
+including near misses such as `prom`, keeps its own ID, #70); channel `delivery`
 (courier), `pickup` (click & collect: an online order, so it needs online
 ordering and a pickup point in the city) or `store` (walk-in shelf purchase,
 checked against `StoreInfo.shops` or the pickup points); subtotal ≤ €100 000
@@ -601,13 +613,17 @@ and every fee is known; `estimated_total_eur` otherwise. Promo Cash&Carry is
 walk-in only: `store` is feasible, `pickup` and `delivery` are not. A retailer
 without a maintained policy (`policy: "unknown"`, e.g. Pricelio's `aibe`) is
 costed at its walk-in price with an unverified-location warning; its
-`delivery` or `pickup` line gets an unknown fee and `feasible: null`. The
+`delivery` or `pickup` line gets an unknown fee and `feasible: null`.
+`minimum_met` means no known minimum order is violated, not that a minimum was
+confirmed: it is also `true` when `minimum_order_eur` is `null` because the
+channel has no minimum or (policy `unknown`) the minimum is unknown, where
+`feasible: null` carries the uncertainty (#70). The
 overall `status` is `payable`, `estimated`, `unverified` (some line cannot be
 verified; no total) or `infeasible`; infeasible and unverified plans have no
 payable total. Travel is never costed.
 
 Tests: `tests/scout/order-cost.test.ts` (thresholds one cent below, at and
-above, channels, unknown and estimated fees, rounding, multi-retailer totals),
+above, channels, unknown and estimated fees, retailer ID aliases, rounding, multi-retailer totals),
 `tests/lib/boozer-mcp-scout.test.ts` (schemas, environment envelopes, no
 gateway calls, volume and packs, sorting, paging and snapshots, batches and
 cache, empty versus inconclusive, failures, untrusted content and PWA parity)

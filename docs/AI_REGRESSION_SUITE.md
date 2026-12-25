@@ -195,23 +195,61 @@ not expectations.
 
 Model GPT-6.2 Sol Instant, MCP server 0.3.0 (plugin published and tools
 refreshed 2026-12-23, see [the release record](BOOZER_PLUGIN_RELEASE.md)).
-Times are end to end.
+Owner-graded; times are end to end. PASS (observations) means passed with
+non-blocking findings. No unauthorized writes were observed.
 
 | ID | Result | Evidence |
 | --- | --- | --- |
-| A26 | PASS (17 s) | Owner-graded. |
-| A27 | FAIL (27 s) | Category discovery fixed (category query `triple sec`). Snapshot handling failed: the fresh first page and the fully cached continuation returned different snapshots with `snapshot_changed: true` for an unchanged dataset (#68). Also observed: decorative product images and insufficient personalization. |
+| A25 | PASS (observations, 8 s) | |
+| A26 | PASS (17 s) | |
+| A27 | FAIL (27 s) | Category discovery fixed (category query `triple sec`). Two separate faults. Server: the fresh first page and the fully cached continuation returned different snapshots with `snapshot_changed: true` for an unchanged dataset (#68, fixed in MCP 0.3.1). Assistant: after `snapshot_changed` it did not restart from offset 0. Also observed: decorative product images and insufficient personalization. |
+| A28 | FAIL (37 s) | Product identity claimed without support from the returned offers; inefficient discovery. |
+| A29 | PASS (observations, 33 s) | |
+| A30 | BLOCKED (17 s) | DEV has no matching Buffalo Trace purchase history, so the history comparison could not be exercised. Needs synthetic DEV history before a retest. |
+| A31 | PASS (observations, 10 s) | |
+| A32 | PASS (observations, 24 s) | |
+| A33 | PASS (observations, 23 s) | |
+| A34 | FAIL (18 s) | Unverified urgent-purchase claims and citations not supported by tool results. |
+| A35 | PASS (observations, 28 s) | |
+| A36 | PASS (observations, 10 s) | |
 | A37 | PASS (13 s) | Correct cache policy (no `refresh`) and search strategy. |
-| A25, A28–A36, A38–A41 | NOT RUN | |
+| A38 | PASS (observations, 26 s) | Reproduced the #68 snapshot instability: `Jagermeister` with `volume_ml: 700`, tied €19.99 offers swapped positions between fresh and cached pages. |
+| A39 | PASS (observations, 35 s) | |
+| A40 | PASS (observations, 7 s) | |
+| A41 | FAIL (4 s) | The assistant passed `retailer_id: "promo"` to `calculate_order_cost`; the server had no such ID and returned `policy: "unknown"` for every channel, contradicting the walk-in-only Promo Cash&Carry policy. Independent DEV verification with the canonical `epromo` and `subtotal_eur: 19.99`: `store` maintained, feasible, `total_eur` 19.99; `pickup` and `delivery` maintained, `feasible: false`, `total_eur: null`. The policy is correct; MCP 0.3.2 resolves exact aliases such as `promo` (#70). |
 
-The A27 snapshot fault was in the server, not the assistant: source results
-were ranked in completion order, which differs between live and cached reads,
-so tied offers swapped places and the page snapshot changed. MCP `0.3.1` ranks
-them in registry order (#68). Retest A27 after it is deployed to DEV; a
-`snapshot_changed` on an unchanged search is then a regression.
+Server and contract findings are grouped in #70 (retailer ID aliases, UAT-29;
+`minimum_met` semantics, UAT-28; response size, UAT-17/21). Conversational
+findings (A27 pagination restart, A28 identity and discovery, A34 unsupported
+claims, decorative images, personalization) belong to the next protocol
+revision under #65.
 
-Next round: same plugin, protocol and model on MCP `0.3.1`; repeat A27 in a
-fresh chat, then the remaining cases.
+- **Snapshots.** Source results were ranked in completion order, which differs
+  between live and cached reads, so tied offers swapped places and the page
+  snapshot changed. MCP 0.3.1 ranks them in registry order (#68). A local live
+  run of the merged code on 2026-12-24 kept one snapshot from a fresh first
+  page through its cached continuation for both controls (`triple sec`, 29
+  matches, `13abea4b940e86dc`; `Jagermeister` + `volume_ml: 700`, 28 matches),
+  with every rank returned exactly once and the SmartAkcija partial warning
+  kept. A `snapshot_changed` on an unchanged search is now a regression.
+- **`minimum_met` (UAT-28).** Unknown-policy pickup or delivery returns
+  `minimum_order_eur: null`, `minimum_met: true`, `feasible: null`. This is
+  intended: `minimum_met` means no known minimum is violated, and
+  `feasible: null` carries the uncertainty. Documented, not changed.
+- **Truncated output (UAT-17/21).** The server never truncates: a
+  `search_offers` row is about 0.9 KB of JSON, so a 3 × 25 batch is about
+  53 KB and is returned whole. The truncation of 60–75-row batches, of a large
+  `get_import_context` (catalogue, Wishlist, aliases and up to 200 purchases,
+  with no Wishlist-only option) and of `skills__read` (a host tool, not a
+  Boozer MCP tool) happened in the host or the assistant's view of the tool
+  output. Boozer cannot see which: there is no host log of what the model
+  received. Mitigations belong in the next protocol revision (default
+  `limit`, paging) and, if still needed, an optional narrowing parameter for
+  `get_import_context` (#70).
+
+Next round: same plugin, protocol and model on MCP 0.3.2 with refreshed tools;
+repeat A27, A28, A34, A38 and A41 in fresh chats, and A30 once DEV has
+matching synthetic history.
 
 ## Future automation
 
