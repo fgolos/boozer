@@ -403,9 +403,10 @@ Next targeted round (round 4), each case in a fresh chat with tool calls
 recorded. A29 runs first; model robustness repeats do not block the server
 change:
 
-- A29 and A32: after MCP 0.4.0 is deployed to DEV, its tools refreshed and
-  the protocol release that uses `sections` is published; grade context-read
-  count, payload and end-to-end time.
+- A29 and A32: on DEV plugin 1.1.9, protocol 0.5.3, MCP 0.4.0 with refreshed
+  tools (published 2026-12-25, see
+  [release channels](BOOZER_PLUGIN_RELEASE.md)); grade context-read count,
+  payload and end-to-end time.
 - A28 and A34: robustness repeats (three fresh chats) on the chosen model.
 - A26 and A27: regression controls for unnecessary external claims and
   decorative images.

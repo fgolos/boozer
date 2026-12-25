@@ -1,9 +1,11 @@
 # Boozer plugin release channels
-## Targeted import context protocol 0.5.3 (#70, DEV release 1.1.9, prepared)
 
-**Prepared, not published.** Boozer DEV remains on plugin 1.1.8, protocol
-0.5.2, MCP 0.3.2 until review, merge, DEV deployment and explicit publication
-approval. Production stays on plugin 1.1.5, protocol 0.4.9.
+## Targeted import context protocol 0.5.3 (#70, DEV release 1.1.9, 2026-12-25)
+
+**Boozer DEV is on plugin 1.1.9, protocol 0.5.3, MCP server 0.4.0 (deployed
+from `24671be`, PR #75) with refreshed App tools. Production stays on plugin
+1.1.5, protocol 0.4.9. Conversational acceptance (targeted UAT round 4, A29
+first) is pending.**
 
 UAT round 3 A29 took 337 seconds partly because Wishlist review read the full
 `get_import_context` (about 144 KB on DEV: history 90 KB, items 43 KB) and
@@ -26,27 +28,65 @@ are byte-identical.
 | --- | --- | --- |
 | Base export (`1.1.8`, after Refresh tools) | 18,813 | `d94db58c6cf4a2c80d6b20bb9954c4ee2a66a047c3e2fedbee5e3d580cb3097e` |
 | Upload candidate (`1.1.9`) | 48,839 | `f001e13b220c8eaed27c5c5cdb3047f6492b9aee51f5762aa7d0740a07e6842e` |
+| Fresh export after upload (`1.1.9`) | 18,909 | `ce90bab2a3414a397b2d7f067aa06a3cbb742d0feadd00354015d77ccce3684f` |
+| Fresh export after Refresh tools (`1.1.9`) | 18,905 | `9c36b50c34d882dee4b8158283ff99b4a2f1086e01b4226258f950074cc15441` |
 
-Publication plan, after approval:
+Publication on 2026-12-25, after owner approval and the squash merges of
+PRs #73, #74 and #75 (`dev` at `24671be`):
 
-1. Verify the DEV deployment of the merged commit (Ready, `fra1`, MCP `0.4.0`,
-   DEV OAuth metadata).
-2. Confirm the installed release is still the 1.1.8 post-refresh release
-   `splugrel_6b2e6142f1b481919d18d5453d5e802a` with the base export above.
-3. Upload the candidate as a new version of the same private plugin; verify
-   the fresh export (version, skill `v0.5.3`, App binding, DEV endpoint).
-4. Run **Refresh tools** once. Expect the same eleven tools, permission flags
-   and three confirmation-gated write tools. The only expected definition
-   changes are the `get_import_context` description and its new optional
-   `sections` input property; all other schemas are unchanged.
-5. Retest A29 first, then the needed regression controls.
+1. DEV deployment `dpl_APRwsHSdMri841a6xEKzjsHPjguw` serves branch `dev` at
+   `24671be` (Ready, `fra1`). Unauthenticated `/api/mcp` returns 401 with the
+   DEV protected-resource metadata (resource
+   `https://boozer-dev-fgolos.vercel.app/api/mcp`, DEV Neon Auth issuer;
+   Production still advertises its own resource and issuer); MCP `0.4.0` is
+   the server version in the deployed source.
+2. A rebuild from merged `dev` with the same base was byte-identical to the
+   candidate. The installed release was still the 1.1.8 post-refresh release
+   `splugrel_6b2e6142f1b481919d18d5453d5e802a`, export byte-identical to the
+   base above.
+3. The ZIP was uploaded through **More actions → Upload new version** on the
+   same plugin, creating release `splugrel_6b2e7792ca188191bcdfec75b4e3dea6`
+   (`1.1.9`, private, enabled, App
+   `asdk_app_6b193ba603c08191a8c7bc03f431ef81` required, skill
+   `boozer-dev-protocol`).
+4. Its fresh export has the upload's entries: `.app.json`, `plugin.json`,
+   `agents/openai.yaml` and the skill (`v0.5.3`, with `sections`)
+   byte-identical; `.codex-plugin/plugin.json` is semantically identical
+   (re-serialized with an empty `keywords` array). Plugin settings show
+   version `1.1.9`, the DEV MCP URL and the skill enabled.
+5. **Refresh tools** was run once, creating release
+   `splugrel_6b2e77cb28b48191ba033c3497f19119` (still `1.1.9`, private, same
+   App; every export entry byte- or semantically identical to the upload).
+   The same eleven tools remain, with unchanged permission flags and the same
+   three write tools requiring confirmation (`prepare_import`,
+   `commit_import`, `discard_import`). The only definition changes are the
+   `get_import_context` description and its new optional `sections` property
+   (array of `items`, `stores`, `categories`, `wishlist`, `aliases`,
+   `history`; 1–6 entries, duplicates rejected); its other input properties and all other tools
+   are unchanged.
+6. Direct authenticated DEV MCP calls were not made: they need an owner OAuth
+   session. Instead the DEV context was read with
+   `boozer_import.get_import_context('dev', NULL | 'gin')` in a read-only
+   session and fed, as the gateway result, to both the pre-change handler
+   (`0e82715`, MCP `0.3.2`) and the merged handler (`24671be`, MCP `0.4.0`)
+   through the MCP `tools/call` endpoint; only sizes, hashes and key names
+   were kept. Backward compatibility: without `sections` (no arguments,
+   `query: null`, `query: "gin"`) the tool result text was byte-identical
+   between the two handlers (135,607 bytes and 68,636 bytes, same SHA-256),
+   with identical gateway arguments. `sections:["wishlist"]` returned 1,437
+   bytes (`environment`, `contract_version`, `wishlist`, identical to the
+   default's Wishlist) and forwarded no `sections` to the gateway. Other
+   single sections: `history` 85,202, `items` 40,756, `stores` 7,475,
+   `categories` 1,016, `aliases` 86. (The earlier 144 KB figure measured
+   PostgreSQL's spaced `jsonb` text.) End-to-end confirmation through ChatGPT
+   is left to A29.
+7. The owner runs targeted UAT round 4, A29 first.
 
 ## Consolidated protocol 0.5.2 (#65, DEV release 1.1.8, 2026-12-25)
 
-**Boozer DEV is on plugin 1.1.8, protocol 0.5.2, MCP server 0.3.2 (deployed
-from `0e82715`, PR #72) with refreshed App tools. Production stays on plugin
-1.1.5, protocol 0.4.9. Conversational acceptance (targeted UAT round 3) is
-pending.**
+**Superseded by 1.1.9 above. Boozer DEV was on plugin 1.1.8, protocol 0.5.2,
+MCP server 0.3.2 (deployed from `0e82715`, PR #72) with refreshed App tools;
+targeted UAT round 3 ran on it.**
 
 Protocol `0.5.2` folds the conversational findings of
 [UAT round 2](AI_REGRESSION_SUITE.md#uat-round-2-2026-12-24-dev-plugin-117-protocol-051)

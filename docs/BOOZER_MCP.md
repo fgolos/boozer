@@ -8,17 +8,19 @@
 > checks passed. Deployment, promotion and rollback are described in the
 > [DEV deployment runbook](VERCEL_DEV_DEPLOYMENT.md).
 
-> **Targeted import context (#70, prepared):** MCP `0.4.0` adds an optional
+> **Targeted import context (#70, DEV release 2026-12-25):** MCP `0.4.0` adds an optional
 > `sections` argument to `get_import_context` (a unique, non-empty subset of
 > `items`, `stores`, `categories`, `wishlist`, `aliases`, `history`). The
 > handler validates it before any gateway call, forwards only `query`, and
 > returns the requested sections plus `environment` and `contract_version`
 > (`history_limit` with `history`). Omitting it returns the unchanged full
-> context. This is a handler-level projection: it shrinks the payload delivered
-> to ChatGPT (DEV Wishlist-only read about 1.6 KB instead of about 144 KB), not
-> the database work or execution time. Gateway, SQL, import workflow and
-> authorization are unchanged. Pending review, DEV deployment and the DEV plugin
-> `1.1.9` (protocol `0.5.3`) publication with Refresh tools.
+> context, byte-identical to MCP `0.3.2` on DEV data. This is a handler-level
+> projection: it shrinks the payload delivered to ChatGPT (DEV Wishlist-only
+> response 1,437 bytes instead of 135,607), not the database work or execution
+> time. Gateway, SQL, import workflow and
+> authorization are unchanged. Deployed to DEV (`24671be`); the DEV App's tools
+> were refreshed with the DEV plugin `1.1.9` (protocol `0.5.3`) publication.
+> ChatGPT acceptance (A29) is pending.
 
 > **Scout UAT round 2 fixes (#70):** MCP `0.3.2` resolves exact retailer ID
 > aliases in `calculate_order_cost` (`promo` → `epromo`, display-name slugs;
@@ -37,8 +39,9 @@
 > **Scout tools (#48, DEV release 2026-12-23):** MCP `0.3.0` adds the read-only
 > `search_offers` and `calculate_order_cost` tools behind the same OAuth and
 > `check_access` gate; they never call the gateway or write data. DEV runs
-> plugin `1.1.8` with protocol `0.5.2` (#65, conversational search strategy
-> revised after UAT rounds 1 and 2) and refreshed tools. ChatGPT acceptance
+> plugin `1.1.9` with protocol `0.5.3` (#65 search strategy revised after UAT
+> rounds 1 and 2; #70 targeted `get_import_context` sections) and refreshed
+> tools. ChatGPT acceptance
 > is pending and Production remains on `1.1.5`/`0.4.9`. See
 > [Scout MCP tools](SCOUT.md#mcp-tools) and
 > [plugin release channels](BOOZER_PLUGIN_RELEASE.md).
