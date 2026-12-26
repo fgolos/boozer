@@ -150,7 +150,7 @@ Route metadata currently implemented:
 - Keep the system font, light surfaces and indigo identity. Tailwind `@theme` aliases in `app/globals.css` define brand, text, surfaces, borders and status roles. Use `ink`, `ink-muted` and `ink-subtle` for text; placeholders also use `ink-subtle`. Price tier aliases and their standalone palette are defined for the later price display migration; current cards, chart and widget are unchanged.
 - On migrated surfaces, use Tailwind's 18/28 page, 16/24 section, 16/22 row, 14/20 secondary and 12/16 caption roles. Keep captions at 12 px or larger. Section counts use an inline `Badge`. Use 4, 8, 12, 16 and 24 px spacing; keep mobile gutters at 16 px.
 - Use the shared `components/ui` buttons and labelled fields. Inputs are 16 px and at least 44 px high. Primary actions, list links and preset chips have 44 px targets; secondary inline links target 24 px rather than the size of a button. Use `ui-focus` for visible keyboard focus and leave pinch zoom enabled.
-- Items, Stores and Nearby Stores use `ListGroup` / `ListRow`: each row is at least 58 px high, with wrapping names and a whole-row detail link. A Maps or Directions link, where available, is a sibling target, never nested. Stores show immediately and re-sort by distance when location resolves.
+- Items, Stores and Nearby Stores use `ListGroup` / `ListRow`: each row is at least 58 px high, with wrapping names, a whole-row detail link and a trailing chevron. Map, distance and Directions links are independent secondary-line targets, never nested. Stores show immediately and re-sort by distance when location resolves.
 - This foundation applies to the Items and Stores lists, Nearby Stores, purchase/item/store/Wishlist forms, authentication screens and app-level fallback states. Navigation, read-first detail redesign, purchase cards and the Scout results UI keep their current behavior and styling until their own migrations.
 
 ### 6.2 Purchase card
@@ -214,7 +214,9 @@ Behavior:
 - If no existing item is selected, submit auto-creates item using entered name.
 - New item auto-creation uses `new_item_name` (+ default volume, optional category in action contract).
 - Wishlist-origin purchases offer a checked-by-default `Remove from wishlist` option before saving.
-- When the authenticated owner's Wishlist entry contains one distinct product URL, prefill Product URL. Identical repeated URLs count once; different URLs or a retailer homepage alone are not used. A price at the start of the saved note is a hint, never the value of Price.
+- Use the authenticated owner's saved Wishlist name. Select a single exact catalogue match (ignoring case and repeated whitespace); require a choice for multiple matches. With no match, keep the new item and category flow. Recheck inline creation for duplicates before writing.
+- When the authenticated owner's Wishlist entry contains one distinct product URL, prefill Product URL. Identical repeated URLs count once; different URLs or a retailer homepage alone are not used. The first line-leading euro price is a hint above the price field, never the value of Price.
+- Keep the native date picker. Stack Price and Date on narrow phones and reserve at least 12rem for Date when sharing a row.
 
 ### 7.2 Edit purchase (`/purchases/[id]/edit`)
 

@@ -6,7 +6,9 @@ import { Suspense } from 'react'
 import PurchaseForm from '@/app/purchases/_components/PurchaseForm'
 import { ROUTES } from '@/lib/routes'
 import { wishlistPurchasePrefill } from '@/lib/wishlist-prefill'
+import { matchingPurchaseItems } from '@/lib/purchase-item'
 import { Notice } from '@/components/ui/States'
+import { ButtonLink } from '@/components/ui/Button'
 
 export const metadata: Metadata = {
   title: 'Add Purchase',
@@ -31,7 +33,13 @@ export default async function NewPurchasePage({
       : { data: null, error: null },
   ])
   if (wishlistError) console.error('Could not load Wishlist purchase prefill', wishlistError)
-  const wishlist = entry ? { id: entry.id, ...wishlistPurchasePrefill(entry.text, entry.notes) } : undefined
+  const matches = entry ? await matchingPurchaseItems(db, user.id, entry.text) : []
+  const wishlist = entry ? {
+    id: entry.id,
+    name: entry.text,
+    matches: matches ?? [],
+    ...wishlistPurchasePrefill(entry.text, entry.notes),
+  } : undefined
 
   return (
     <div className="min-h-screen pb-bottom-nav">
@@ -42,9 +50,16 @@ export default async function NewPurchasePage({
           <Notice tone="warning">Could not load the Wishlist entry. You can still record the purchase manually.</Notice>
         </div>
       )}
-      <Suspense>
-        <PurchaseForm mode="create" lastStoreId={latestPurchase?.store_id ?? null} returnTo={from_wishlist ? ROUTES.home : returnTo} cancelHref={cancelHref} wishlist={wishlist} />
-      </Suspense>
+      {matches === null ? (
+        <div className="mx-auto max-w-lg px-4 pt-4">
+          <Notice tone="danger" role="alert">Could not check existing items. Reload to try again.</Notice>
+          <ButtonLink variant="secondary" href={ROUTES.home}>Back to Home</ButtonLink>
+        </div>
+      ) : (
+        <Suspense>
+          <PurchaseForm key={wishlist?.id} mode="create" lastStoreId={latestPurchase?.store_id ?? null} returnTo={from_wishlist ? ROUTES.home : returnTo} cancelHref={cancelHref} wishlist={wishlist} />
+        </Suspense>
+      )}
     </div>
   )
 }

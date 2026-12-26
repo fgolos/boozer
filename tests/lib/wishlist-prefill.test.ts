@@ -16,4 +16,6 @@ it.each([
 it('takes the displayed price from the start of the saved note, without inferring one from other numbers', () => {
   expect(wishlistPurchasePrefill('Rum', `33,99 € · Appleton Estate 700 mL\n${product}`).priceHint).toBe('33,99 €')
   expect(wishlistPurchasePrefill('Rum', 'Appleton Estate 700 mL · might cost 33,99 €').priceHint).toBeNull()
+  expect(wishlistPurchasePrefill('Rum', 'My notes\r\n  27,95 € · Retailer\n30 € · Another').priceHint).toBe('27,95 €')
+  expect(wishlistPurchasePrefill('Rum', null).priceHint).toBeNull()
 })

@@ -13,6 +13,6 @@ export function wishlistPurchasePrefill(text: string, notes: string | null) {
   const productUrl = candidate && ['http:', 'https:'].includes(candidate.protocol) &&
     !candidate.username && !candidate.password && candidate.pathname !== '/'
     ? candidate.href : null
-  const priceHint = getLeadingWishlistPrice(notes?.split(/\r\n?|\n/, 1)[0] ?? '') ?? null
+  const priceHint = notes?.split(/\r\n?|\n/).map(line => getLeadingWishlistPrice(line.trimStart())).find(Boolean) ?? null
   return { productUrl, priceHint }
 }

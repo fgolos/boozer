@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import type { ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import { Badge } from './Badge'
 
 const surface = 'rounded-xl border border-line bg-surface'
@@ -12,19 +12,31 @@ export function ListGroup({ children }: { children: ReactNode }) {
   return <ul className={`${surface} divide-y divide-line`}>{children}</ul>
 }
 
-export function ListRow({ href, title, subtitle, aside }: { href: string; title: string; subtitle: ReactNode; aside?: ReactNode }) {
+export function ListRow({ href, title, subtitle, action }: {
+  href: string
+  title: string
+  subtitle: ReactNode
+  action?: { href: string; label: string; text: string }
+}) {
+  const id = useId()
   return (
-    <li className="flex min-h-[58px] items-stretch">
-      <Link href={href} className="ui-focus flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg px-4 py-2 hover:bg-canvas">
-        <div className="min-w-0 wrap-anywhere">
-          <p className="text-base leading-snug font-medium text-ink">{title}</p>
-          <p className="text-sm text-ink-muted">{subtitle}</p>
+    <li className="relative flex min-h-[58px] items-center justify-between gap-2 rounded-lg px-4 py-2 hover:bg-canvas">
+      <Link href={href} aria-labelledby={`${id}-title ${id}-subtitle`} className="ui-focus absolute inset-0 rounded-lg" />
+      <div className="min-w-0 wrap-anywhere">
+        <p id={`${id}-title`} className="text-base leading-snug font-medium text-ink">{title}</p>
+        <div className="flex flex-wrap items-center gap-x-2 text-sm text-ink-muted">
+          <span id={`${id}-subtitle`}>{subtitle}</span>
+          {action && (
+            <a href={action.href} aria-label={action.label} target="_blank" rel="noopener noreferrer"
+              className="ui-focus relative -my-0.5 inline-flex min-h-6 min-w-11 items-center justify-center text-brand-strong tabular-nums underline underline-offset-2">
+              {action.text}
+            </a>
+          )}
         </div>
-        <svg aria-hidden="true" className="size-4 shrink-0 text-ink-subtle" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <path d="m9 6 6 6-6 6" />
-        </svg>
-      </Link>
-      {aside}
+      </div>
+      <svg aria-hidden="true" className="size-4 shrink-0 text-ink-subtle" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="m9 6 6 6-6 6" />
+      </svg>
     </li>
   )
 }
