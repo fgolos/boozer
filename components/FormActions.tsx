@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react'
 import CancelLink from '@/components/CancelLink'
 import { Button } from '@/components/ui/Button'
 import { InlineError } from '@/components/ui/States'
@@ -29,9 +30,28 @@ export default function FormActions({
   actionError,
   sticky = false,
 }: Props) {
+  const errorRegion = useRef<HTMLDivElement>(null)
+  const errorSpace = useRef<HTMLDivElement>(null)
+
+  useLayoutEffect(() => {
+    const region = errorRegion.current
+    const space = errorSpace.current
+    if (!region || !space) return
+
+    const reserveSpace = () => {
+      space.style.height = `${region.getBoundingClientRect().height}px`
+    }
+    reserveSpace()
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(reserveSpace)
+    observer?.observe(region)
+    return () => observer?.disconnect()
+  }, [actionError, sticky])
+
   const content = (
-    <div className="space-y-2">
-      {actionError && <InlineError message={actionError} />}
+    <div>
+      {actionError && (
+        <div ref={errorRegion} className="pb-2"><InlineError message={actionError} /></div>
+      )}
       <div className="flex gap-2 sm:gap-3">
         <Button
           type="submit"
@@ -59,8 +79,11 @@ export default function FormActions({
   }
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 bg-surface border-t border-line z-50 pb-[env(safe-area-inset-bottom)]">
-      <div className="max-w-lg mx-auto px-4 py-2">{content}</div>
-    </div>
+    <>
+      {actionError && <div ref={errorSpace} aria-hidden="true" />}
+      <div className="fixed bottom-0 left-0 right-0 bg-surface border-t border-line z-50 pb-[env(safe-area-inset-bottom)]">
+        <div className="max-w-lg mx-auto px-4 py-2">{content}</div>
+      </div>
+    </>
   )
 }
