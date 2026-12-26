@@ -16,7 +16,7 @@ export default async function ItemsPage() {
   const user = await getUser()
   if (!user) redirect(ROUTES.login)
 
-  const [{ data: items }, { data: purchases }] = await Promise.all([
+  const [{ data: items, error: itemError }, { data: purchases, error: purchaseError }] = await Promise.all([
     db
       .from('items')
       .select('*')
@@ -25,6 +25,7 @@ export default async function ItemsPage() {
       .from('purchases')
       .select('item_id, purchased_at, quantity, unit_price_eur'),
   ])
+  if (itemError || purchaseError) throw new Error('Could not load items', { cause: itemError ?? purchaseError })
 
   const purchaseCountByItemId = new Map<string, number>()
   for (const purchase of purchases ?? []) {

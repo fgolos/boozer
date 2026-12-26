@@ -1,10 +1,11 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import Link from 'next/link'
+import { useEffect, useId, useState } from 'react'
 import InlineField, { inlineFieldTrailingClass } from '@/components/InlineField'
 import { parseGoogleMapsUrl } from '@/lib/actions/stores'
-import ErrorAlert from '@/components/ErrorAlert'
+import { Button } from '@/components/ui/Button'
+import { Field, Input, Label } from '@/components/ui/Field'
+import { InlineError } from '@/components/ui/States'
 import FormActions, { type SecondaryAction } from '@/components/FormActions'
 import type { ActionResult, Store } from '@/lib/types'
 import { ROUTES } from '@/lib/routes'
@@ -28,6 +29,7 @@ type Props = {
   onSuccess?: (store: Store) => void
   cancelHref?: string
   secondaryAction?: SecondaryAction
+  actionError?: string | null
   sticky?: boolean
 }
 
@@ -39,8 +41,10 @@ export default function StoreForm({
   onSuccess,
   cancelHref = ROUTES.stores,
   secondaryAction,
+  actionError,
   sticky,
 }: Props) {
+  const id = useId()
   const [name, setName] = useState(initialValues?.name ?? '')
   const [coordInput, setCoordInput] = useState(
     initialValues?.geo_lat != null && initialValues?.geo_lng != null
@@ -180,35 +184,35 @@ export default function StoreForm({
       onSubmit={handleSubmit}
       data-unsaved-edit={dirty}
       noValidate
-      className="max-w-lg mx-auto px-4 pt-4 pb-3 space-y-3"
+      className="ui-form"
     >
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">Store name *</label>
-        <input
+      <Field id={`${id}-name`} label="Store name *">
+        <Input
+          id={`${id}-name`}
           type="text"
+          required
           value={name}
           onChange={(e) => {
             setName(e.target.value)
             setDirty(true)
           }}
           placeholder="e.g. O'Brien's"
-          className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
         />
-      </div>
+      </Field>
 
       <div>
-        <div className="mb-1 flex items-center justify-between gap-2">
-          <label className="block text-sm font-medium text-gray-700">Coordinates <span className="font-normal">(optional)</span></label>
-          <button
-            type="button"
+        <div className="flex flex-wrap items-center justify-between gap-x-2">
+          <Label htmlFor={`${id}-coords`}>Coordinates <span className="font-normal">(optional)</span></Label>
+          <Button
+            variant="ghost"
             onClick={handleUseCurrentLocation}
             disabled={resolvingCurrentLocation}
-            className="shrink-0 text-xs text-indigo-600 hover:text-indigo-700 disabled:opacity-50"
           >
             {resolvingCurrentLocation ? 'Detecting…' : 'Use current location'}
-          </button>
+          </Button>
         </div>
         <InlineField
+          id={`${id}-coords`}
           type="text"
           value={coordInput}
           onChange={(e) => {
@@ -222,42 +226,40 @@ export default function StoreForm({
           trailing={(() => {
             const parsed = parseCoordinates(coordInput)
             return parsed ? (
-              <Link href={`https://www.google.com/maps?q=${parsed.geo_lat},${parsed.geo_lng}`}
+              <a href={`https://www.google.com/maps?q=${parsed.geo_lat},${parsed.geo_lng}`}
                 target="_blank" rel="noopener noreferrer"
-                className={`${inlineFieldTrailingClass} text-indigo-600 hover:underline`}>Map</Link>
+                className={`ui-focus ${inlineFieldTrailingClass} text-brand-strong underline`}>Map</a>
             ) : null
           })()}
         />
-        {currentLocationError ? (
-          <p className="text-xs text-amber-700 mt-1">{currentLocationError}</p>
-        ) : null}
+        {currentLocationError && <InlineError message={currentLocationError} className="mt-2" />}
       </div>
 
-      <div className="rounded-lg border border-gray-200 bg-gray-50 p-3">
-        <label className="block text-xs font-medium text-gray-500 mb-2">Extract coordinates from Google Maps</label>
+      <div className="space-y-2 rounded-xl border border-line bg-canvas p-3">
+        <Label htmlFor={`${id}-maps`}>Extract coordinates from Google Maps</Label>
         <div className="flex gap-2">
-          <input
+          <Input
+            id={`${id}-maps`}
             type="text"
             value={mapsUrl}
             onChange={(e) => {
               setMapsUrl(e.target.value)
             }}
             placeholder="Paste maps link"
-            className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="flex-1"
           />
-          <button
-            type="button"
+          <Button
+            variant="secondary"
             onClick={handleExtractFromUrl}
             disabled={extracting || !mapsUrl.trim()}
-            className="px-3 py-2 bg-gray-200 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-300 disabled:opacity-50 shrink-0"
           >
             {extracting ? 'Extracting…' : 'Extract'}
-          </button>
+          </Button>
         </div>
       </div>
 
-      {locationError ? <ErrorAlert message={locationError} compact={true} /> : null}
-      {error ? <ErrorAlert message={error} /> : null}
+      {locationError && <InlineError message={locationError} />}
+      {error && <InlineError message={error} />}
 
       <FormActions
         submitLabel={submitLabel}
@@ -265,6 +267,7 @@ export default function StoreForm({
         saving={saving}
         cancelHref={cancelHref}
         secondaryAction={secondaryAction}
+        actionError={actionError}
         sticky={sticky}
       />
     </form>

@@ -4,27 +4,6 @@ type Props = {
   linkText?: (url: string) => string
 }
 
-export function splitLinkifiedText(text: string) {
-  const urlRegex = /https?:\/\/[^\s]+/g
-  const parts: { text: string; isUrl: boolean }[] = []
-  let lastIndex = 0
-  let match
-
-  while ((match = urlRegex.exec(text)) !== null) {
-    if (match.index > lastIndex) {
-      parts.push({ text: text.slice(lastIndex, match.index), isUrl: false })
-    }
-    parts.push({ text: match[0], isUrl: true })
-    lastIndex = match.index + match[0].length
-  }
-
-  if (lastIndex < text.length) {
-    parts.push({ text: text.slice(lastIndex), isUrl: false })
-  }
-
-  return parts
-}
-
 export default function LinkifiedText({ text, linkClassName, linkText }: Props) {
   return (
     <>
@@ -48,3 +27,4 @@ export default function LinkifiedText({ text, linkClassName, linkText }: Props) 
     </>
   )
 }
+import { splitLinkifiedText } from '@/lib/linkified-text'

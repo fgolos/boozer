@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { authClient } from '@/lib/neon/client'
+import { Button } from '@/components/ui/Button'
+import { InlineError, Notice } from '@/components/ui/States'
 
 export default function McpLogin() {
   const { data: session, isPending } = authClient.useSession()
@@ -34,13 +36,12 @@ export default function McpLogin() {
 
   return <main className="flex min-h-screen items-center justify-center px-4">
     <div className="w-full max-w-sm space-y-4">
-      <h1 className="text-2xl font-bold">Sign in to connect Boozer</h1>
-      {session?.user ? <p>Continuing authorization…</p> :
-        <button type="button" disabled={isPending || loading} onClick={signIn}
-          className="w-full rounded-xl border border-gray-300 px-4 py-3 font-semibold disabled:opacity-50">
+      <h1 className="text-lg font-bold">Sign in to connect Boozer</h1>
+      {session?.user ? (!message && <Notice role="status">Continuing authorization…</Notice>) :
+        <Button variant="secondary" disabled={isPending || loading} onClick={signIn} className="w-full">
           {loading ? 'Connecting…' : 'Continue with Google'}
-        </button>}
-      {message && <p role="alert">{message}</p>}
+        </Button>}
+      {message && <InlineError message={message} />}
     </div>
   </main>
 }

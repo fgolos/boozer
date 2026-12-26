@@ -28,7 +28,6 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
   viewportFit: 'cover',
   themeColor: '#4f46e5',
 }
@@ -48,7 +47,7 @@ export default async function RootLayout({
   return (
     <html lang="en">
       <head><style>{PURCHASE_CARD_CSS}</style></head>
-      <body className="bg-gray-50 text-gray-900 min-h-screen antialiased">
+      <body className="bg-canvas text-ink min-h-screen antialiased">
         <GeoProvider>
           {user ? <DataRevisionRefresh initialRevision={initialRevision} /> : null}
           {children}

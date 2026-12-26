@@ -3,7 +3,6 @@
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { deleteItem, updateItem } from '@/lib/actions/items'
-import ErrorAlert from '@/components/ErrorAlert'
 import ItemForm from '@/components/ItemForm'
 import type { Item } from '@/lib/types'
 import { ROUTES } from '@/lib/routes'
@@ -69,10 +68,9 @@ export default function ItemDetailHeader({ item: initialItem, returnTo = null }:
           busy: deleting,
           onClick: handleDelete,
         }}
+        actionError={deleteError}
         sticky
       />
-
-      {deleteError ? <ErrorAlert message={deleteError} compact={true} /> : null}
     </div>
   )
 }

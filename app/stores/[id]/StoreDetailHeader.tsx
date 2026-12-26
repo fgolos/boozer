@@ -3,7 +3,6 @@
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { updateStore, deleteStore } from '@/lib/actions/stores'
-import ErrorAlert from '@/components/ErrorAlert'
 import StoreForm from '@/components/StoreForm'
 import type { Store } from '@/lib/types'
 import { ROUTES } from '@/lib/routes'
@@ -67,10 +66,9 @@ export default function StoreDetailHeader({ store: initialStore, returnTo = null
           busy: deleting,
           onClick: handleDelete,
         }}
+        actionError={deleteError}
         sticky
       />
-
-      {deleteError ? <ErrorAlert message={deleteError} compact={true} /> : null}
     </div>
   )
 }

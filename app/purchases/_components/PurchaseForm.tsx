@@ -1,13 +1,16 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useId, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/neon/client'
 import { createPurchase, updatePurchase, deletePurchase } from '@/lib/actions/purchases'
 import { getItemVolumeHistory } from '@/lib/actions/items'
 import { deleteWishlistEntry } from '@/lib/actions/wishlist'
-import ErrorAlert from '@/components/ErrorAlert'
 import FormActions from '@/components/FormActions'
+import { Button, ButtonLink } from '@/components/ui/Button'
+import { Chip } from '@/components/ui/Chip'
+import { Field, Input, Label, Textarea } from '@/components/ui/Field'
+import { InlineError, Notice } from '@/components/ui/States'
 import StoreTypeaheadInput from '@/components/StoreTypeaheadInput'
 import ItemTypeaheadInput from '@/components/ItemTypeaheadInput'
 import CategoryTypeaheadInput from '@/components/CategoryTypeaheadInput'
@@ -27,6 +30,7 @@ type BaseProps = {
 
 type CreateProps = BaseProps & {
   mode: 'create'
+  wishlist?: { id: string; productUrl: string | null; priceHint: string | null }
 }
 
 type EditProps = BaseProps & {
@@ -42,6 +46,8 @@ export default function PurchaseForm(props: Props) {
   const searchParams = useSearchParams()
   const db = createClient()
   const { nearbyStore, setNearbyStore } = useGeo()
+  const id = useId()
+  const moreDetails = useRef<HTMLDetailsElement>(null)
 
   const isEdit = props.mode === 'edit'
   const purchase = isEdit ? props.purchase : null
@@ -51,7 +57,7 @@ export default function PurchaseForm(props: Props) {
   const preStoreId = !isEdit ? searchParams.get('store_id') : null
   const preItemId = !isEdit ? searchParams.get('item_id') : null
   const preName = !isEdit ? (searchParams.get('name') ?? '') : ''
-  const fromWishlist = !isEdit ? searchParams.get('from_wishlist') : null
+  const wishlist = props.mode === 'create' ? props.wishlist : undefined
 
   const [store, setStore] = useState<Store | null>(purchase?.store ?? null)
   const [useNearbyStorePrefill, setUseNearbyStorePrefill] = useState(true)
@@ -74,7 +80,7 @@ export default function PurchaseForm(props: Props) {
   const [replaceCustomQuantityOnNextInput, setReplaceCustomQuantityOnNextInput] = useState(false)
   const [date, setDate] = useState(purchase?.purchased_at ?? new Date().toISOString().slice(0, 10))
   const [notes, setNotes] = useState(purchase?.notes ?? '')
-  const [productUrl, setProductUrl] = useState(purchase?.product_url ?? '')
+  const [productUrl, setProductUrl] = useState(purchase?.product_url ?? wishlist?.productUrl ?? '')
   const [legacyName, setLegacyName] = useState(purchase?.legacy_name ?? '')
   const [fxCurrency, setFxCurrency] = useState(purchase?.fx_currency ?? '')
   const [fxPrice, setFxPrice] = useState(purchase?.fx_unit_price != null ? String(purchase.fx_unit_price) : '')
@@ -84,6 +90,7 @@ export default function PurchaseForm(props: Props) {
   const [baseVersion] = useState(purchase?.updated_at)
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [wishlistRemovalError, setWishlistRemovalError] = useState<string | null>(null)
   const [removeFromWishlist, setRemoveFromWishlist] = useState(true)
 
   const effectiveNearbyStore =
@@ -188,6 +195,7 @@ export default function PurchaseForm(props: Props) {
     navigator.geolocation.getCurrentPosition(
       (position) => {
         setNewStoreCoords(`${position.coords.latitude.toFixed(6)},${position.coords.longitude.toFixed(6)}`)
+        setDirty(true)
         setStoreResolvingLocation(false)
       },
       () => {
@@ -199,6 +207,7 @@ export default function PurchaseForm(props: Props) {
   }
 
   const handleItemSelect = (item: Item) => {
+    setDirty(true)
     setSelectedItem(item)
     setItemName(item.name)
     setNewItemCategory(item.category)
@@ -275,6 +284,7 @@ export default function PurchaseForm(props: Props) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (saving || deleting || wishlistRemovalError) return
     const locale = typeof navigator !== 'undefined' ? navigator.language : undefined
     const parsedPrice = parseLocalizedDecimal(price, locale)
     const parsedFxPrice = fxPrice.trim() ? parseLocalizedDecimal(fxPrice, locale) : null
@@ -287,7 +297,11 @@ export default function PurchaseForm(props: Props) {
     if (!price.trim()) { setError('Price is required.'); return }
     if (!parsedPrice || parsedPrice.value <= 0) { setError('Price must be a valid number greater than 0.'); return }
     if (volume.trim() && (!/^\d+$/.test(volume.trim()) || parseInt(volume.trim(), 10) <= 0)) { setError('Volume must be a positive whole number.'); return }
-    if (fxPrice.trim() && (!parsedFxPrice || parsedFxPrice.value < 0)) { setError('FX Price must be a valid non-negative decimal number.'); return }
+    if (fxPrice.trim() && (!parsedFxPrice || parsedFxPrice.value < 0)) {
+      if (moreDetails.current) moreDetails.current.open = true
+      setError('FX Price must be a valid non-negative decimal number.')
+      return
+    }
     if (!selectedItem && !newItemCategory.trim()) {
       setError('Category is required for new items.')
       return
@@ -328,18 +342,25 @@ export default function PurchaseForm(props: Props) {
           : {}),
       })
 
-      setSaving(false)
-
       if (!result.success) {
+        setSaving(false)
         setError(result.error)
         return
       }
 
-      if (fromWishlist && removeFromWishlist) {
-        await deleteWishlistEntry(fromWishlist)
+      if (wishlist && removeFromWishlist) {
+        const removal = await deleteWishlistEntry(wishlist.id).catch((error: unknown) => {
+          console.error('Could not confirm Wishlist removal', error)
+          return { success: false as const, error: 'Check the Wishlist on Home before trying again.' }
+        })
+        if (!removal.success) {
+          setDirty(false)
+          setWishlistRemovalError(`Purchase saved, but the Wishlist entry could not be removed: ${removal.error}`)
+          return
+        }
       }
 
-      router.push(fromWishlist ? ROUTES.home : (returnTo ?? ROUTES.purchases))
+      router.push(wishlist ? ROUTES.home : (returnTo ?? ROUTES.purchases))
       return
     }
 
@@ -378,21 +399,40 @@ export default function PurchaseForm(props: Props) {
   }
 
   const handleDelete = async () => {
-    if (!isEdit || !purchase) return
+    if (!isEdit || !purchase || saving || deleting) return
     if (!confirm('Delete this purchase?')) return
+    setError(null)
     setDeleting(true)
-    await deletePurchase(purchase.id)
+    const result = await deletePurchase(purchase.id).catch((error: unknown) => {
+      console.error('Could not confirm purchase deletion', error)
+      return { success: false as const, error: 'Could not confirm deletion. Check Purchases before trying again.' }
+    })
+    if (!result.success) {
+      setError(result.error)
+      setDeleting(false)
+      return
+    }
     router.push(returnTo ?? ROUTES.purchases)
   }
 
+  if (wishlistRemovalError) {
+    return (
+      <div className="ui-form">
+        <InlineError message={wishlistRemovalError} />
+        <ButtonLink href={ROUTES.home}>Back to Home</ButtonLink>
+      </div>
+    )
+  }
+
   return (
-    <form onSubmit={handleSubmit} onChangeCapture={() => setDirty(true)} onClickCapture={() => setDirty(true)} data-unsaved-edit={dirty} noValidate className="max-w-lg mx-auto px-4 pt-4 pb-3 space-y-3">
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">Store *</label>
+    <form onSubmit={handleSubmit} onChangeCapture={() => setDirty(true)} data-unsaved-edit={dirty} noValidate className="ui-form">
+      <Field id={`${id}-store`} label="Store *">
         <StoreTypeaheadInput
+          id={`${id}-store`}
           value={selectedStore}
           prioritizedStoreId={lastStoreId}
           onChange={(s) => {
+            setDirty(true)
             setStore(s)
             if (!isEdit) {
               setUseNearbyStorePrefill(false)
@@ -405,22 +445,22 @@ export default function PurchaseForm(props: Props) {
             if (!name) setNewStoreCoords('')
           }}
         />
-      </div>
+      </Field>
 
       {!selectedStore && pendingStoreName ? (
         <div>
-          <div className="mb-1 flex items-center justify-between gap-2">
-            <label className="block text-sm font-medium text-gray-700">Coordinates <span className="font-normal">(optional)</span></label>
-            <button
-              type="button"
+          <div className="flex flex-wrap items-center justify-between gap-x-2">
+            <Label htmlFor={`${id}-coords`}>Coordinates <span className="font-normal">(optional)</span></Label>
+            <Button
+              variant="ghost"
               onClick={handleStoreUseCurrentLocation}
               disabled={storeResolvingLocation}
-              className="shrink-0 text-xs text-indigo-600 hover:underline disabled:opacity-50"
             >
               {storeResolvingLocation ? 'Locating…' : 'Use current location'}
-            </button>
+            </Button>
           </div>
           <InlineField
+            id={`${id}-coords`}
             type="text"
             value={newStoreCoords}
             onChange={(e) => {
@@ -433,19 +473,17 @@ export default function PurchaseForm(props: Props) {
               return parsed ? (
                 <a href={`https://www.google.com/maps?q=${parsed.geo_lat},${parsed.geo_lng}`}
                   target="_blank" rel="noopener noreferrer"
-                  className={`${inlineFieldTrailingClass} text-indigo-600 hover:underline`}>Map</a>
+                  className={`ui-focus ${inlineFieldTrailingClass} text-brand-strong underline`}>Map</a>
               ) : null
             })()}
           />
-          {storeLocationError ? (
-            <p className="mt-1 text-xs text-red-600">{storeLocationError}</p>
-          ) : null}
+          {storeLocationError && <InlineError message={storeLocationError} className="mt-2" />}
         </div>
       ) : null}
 
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">Item *</label>
+      <Field id={`${id}-item`} label="Item *">
         <ItemTypeaheadInput
+          id={`${id}-item`}
           value={itemName}
           onChange={handleItemNameChange}
           onItemSelect={handleItemSelect}
@@ -454,69 +492,73 @@ export default function PurchaseForm(props: Props) {
           statusTone={itemStatusTone}
           statusLink={selectedItem ? route.itemDetail(selectedItem.id) : null}
         />
-      </div>
+      </Field>
 
       {!selectedItem && itemName.trim() ? (
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Category *</label>
+        <Field id={`${id}-category`} label="Category *">
           <CategoryTypeaheadInput
+            id={`${id}-category`}
             value={newItemCategory}
-            onChange={setNewItemCategory}
+            onChange={(value) => {
+              setNewItemCategory(value)
+              setDirty(true)
+            }}
             placeholder="e.g. Whiskey, Wine, Beer"
           />
-        </div>
+        </Field>
       ) : null}
 
       <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Price (€) *</label>
-          <input
+        <Field id={`${id}-price`} label="Price (€) *">
+          <Input
+            id={`${id}-price`}
             type="text"
             inputMode="decimal"
+            required
+            aria-describedby={wishlist?.priceHint ? `${id}-price-hint` : undefined}
             value={price}
             onChange={(e) => {
               setPrice(e.target.value)
             }}
             placeholder="0.00"
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Date *</label>
-          <input
+        </Field>
+        <Field id={`${id}-date`} label="Date *">
+          <Input
+            id={`${id}-date`}
             type="date"
+            required
             value={date}
             onChange={(e) => {
               setDate(e.target.value)
             }}
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Quantity *</label>
-          <div
-            className="grid items-stretch gap-1"
-            style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr)) minmax(4rem, 1.5fr)' }}
-          >
+        </Field>
+        {wishlist?.priceHint && (
+          <Notice id={`${id}-price-hint`} className="col-span-2">Previous Wishlist price: {wishlist.priceHint}. Enter the price you paid.</Notice>
+        )}
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field id={`${id}-quantity`} label="Quantity *">
+          <div className="flex flex-wrap gap-1">
             {QUANTITY_PRESETS.map((num) => (
-              <button
+              <Chip
                 key={num}
-                type="button"
+                selected={!customQuantity.trim() && quantity === String(num)}
+                aria-label={`Quantity ${num}`}
                 onClick={() => {
+                  setDirty(true)
                   setQuantity(String(num))
                   setCustomQuantity('')
                 }}
-                className={`w-full min-w-0 h-full px-0 py-2 text-xs font-semibold rounded-lg border transition-colors flex items-center justify-center ${
-                  !customQuantity.trim() && quantity === String(num)
-                    ? 'bg-indigo-600 text-white border-indigo-600'
-                    : 'border-gray-300 text-gray-700 hover:bg-gray-50 active:bg-gray-100'
-                }`}
               >
                 {num}
-              </button>
+              </Chip>
             ))}
-            <div className="relative min-w-0">
-              <input
+            <div className="w-16">
+              <Input
+                id={`${id}-quantity`}
                 type="text"
                 inputMode="numeric"
                 value={customQuantity}
@@ -553,154 +595,115 @@ export default function PurchaseForm(props: Props) {
                   setQuantity(nextValue)
                 }}
                 placeholder="#"
-                className={`w-full px-2 py-2 text-sm text-center rounded-lg border transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500 placeholder:text-gray-400 ${
-                  customQuantity.trim()
-                    ? 'bg-indigo-600 text-white border-indigo-600'
-                    : 'border-gray-300 text-gray-700'
-                }`}
+                className="text-center"
               />
             </div>
           </div>
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Volume (mL) <span className="font-normal">(optional)</span></label>
-          {selectedItem && volumeChips.length > 0 ? (
-            <div className="grid items-stretch gap-1" style={{ gridTemplateColumns: `repeat(${volumeChips.length}, minmax(0, 1fr)) minmax(4rem, 1.5fr)` }}>
-              {volumeChips.map((chip) => {
-                const isChipSelected = volume === String(chip)
-                return (
-                  <button
-                    key={chip}
-                    type="button"
-                    onClick={() => setVolume(isChipSelected ? '' : String(chip))}
-                    className={`w-full min-w-0 h-full px-0 py-2 text-xs font-semibold rounded-lg border transition-colors flex items-center justify-center ${
-                      isChipSelected
-                        ? 'bg-indigo-600 text-white border-indigo-600'
-                        : 'border-gray-300 text-gray-700 hover:bg-gray-50 active:bg-gray-100'
-                    }`}
-                  >
-                    {formatVolumeDisplay(chip)}
-                  </button>
-                )
-              })}
-              <div className="relative min-w-0">
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  value={volume === String(volumeChips.find((chip) => volume === String(chip))) ? '' : volume}
-                  onChange={(e) => setVolume(e.target.value)}
-                  placeholder="mL"
-                  className={`w-full px-2 py-2 text-sm text-center rounded-lg border transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500 placeholder:text-gray-400 ${
-                    volume.trim() && !volumeChips.includes(parseInt(volume, 10))
-                      ? 'bg-indigo-600 text-white border-indigo-600'
-                      : 'border-gray-300 text-gray-700'
-                  }`}
-                />
-                {volumeChipsLoading ? (
-                  <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin" />
-                ) : null}
-              </div>
-            </div>
-          ) : (
-            <div className="relative">
-              <input
+        </Field>
+        <Field id={`${id}-volume`} label={<>Volume (mL) <span className="font-normal">(optional)</span></>}>
+          <div className="flex flex-wrap gap-1">
+            {volumeChips.map((chip) => {
+              const selected = volume === String(chip)
+              return (
+                <Chip
+                  key={chip}
+                  selected={selected}
+                  aria-label={`Volume ${chip} mL`}
+                  onClick={() => {
+                    setDirty(true)
+                    setVolume(selected ? '' : String(chip))
+                  }}
+                >
+                  {formatVolumeDisplay(chip)}
+                </Chip>
+              )
+            })}
+            <div className={volumeChips.length ? 'w-20' : 'w-full'}>
+              <Input
+                id={`${id}-volume`}
                 type="text"
                 inputMode="numeric"
-                value={volume}
+                value={volumeChips.some((chip) => volume === String(chip)) ? '' : volume}
                 onChange={(e) => setVolume(e.target.value)}
                 placeholder="mL"
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 pr-8 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 placeholder:text-gray-400"
               />
-              {volumeChipsLoading ? (
-                <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin" />
-              ) : null}
             </div>
-          )}
-        </div>
+          </div>
+          {volumeChipsLoading && <p role="status" className="text-xs text-ink-subtle">Loading previous volumes…</p>}
+        </Field>
       </div>
 
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">Product URL <span className="font-normal">(optional)</span></label>
-        <InlineUrlField value={productUrl} onChange={setProductUrl} />
-      </div>
+      <Field id={`${id}-url`} label={<>Product URL <span className="font-normal">(optional)</span></>}>
+        <InlineUrlField id={`${id}-url`} value={productUrl} onChange={setProductUrl} />
+      </Field>
 
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">Notes <span className="font-normal">(optional)</span></label>
-        <textarea
+      <Field id={`${id}-notes`} label={<>Notes <span className="font-normal">(optional)</span></>}>
+        <Textarea
+          id={`${id}-notes`}
           value={notes}
           onChange={(e) => {
             setNotes(e.target.value)
           }}
           rows={2}
           placeholder="Add notes"
-          className="block w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
         />
-      </div>
+      </Field>
 
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">FX Currency <span className="font-normal">(optional)</span></label>
-          <input
-            type="text"
-            value={fxCurrency}
-            onChange={(e) => {
-              setFxCurrency(e.target.value.toUpperCase())
-            }}
-            placeholder="e.g. USD"
-            maxLength={10}
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-          />
+      <details ref={moreDetails} open={!!(purchase?.legacy_name || purchase?.fx_currency || purchase?.fx_unit_price != null)}
+        className="rounded-xl border border-line bg-surface">
+        <summary className="ui-focus cursor-pointer rounded-xl px-3 py-3 text-sm font-semibold text-ink">More details</summary>
+        <div className="space-y-3 px-3 pb-3">
+          <div className="grid grid-cols-2 gap-3">
+            <Field id={`${id}-fx-currency`} label="FX Currency">
+              <Input
+                id={`${id}-fx-currency`}
+                value={fxCurrency}
+                onChange={(e) => setFxCurrency(e.target.value.toUpperCase())}
+                placeholder="e.g. USD"
+                maxLength={10}
+              />
+            </Field>
+            <Field id={`${id}-fx-price`} label="FX Price">
+              <Input
+                id={`${id}-fx-price`}
+                inputMode="decimal"
+                value={fxPrice}
+                onChange={(e) => setFxPrice(e.target.value)}
+                placeholder="0.00"
+              />
+            </Field>
+          </div>
+          {isEdit && (
+            <Field id={`${id}-legacy-name`} label="Legacy name">
+              <Input
+                id={`${id}-legacy-name`}
+                value={legacyName}
+                onChange={(e) => setLegacyName(e.target.value)}
+                placeholder="Legacy display name"
+              />
+            </Field>
+          )}
         </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">FX Price <span className="font-normal">(optional)</span></label>
-          <input
-            type="text"
-            inputMode="decimal"
-            value={fxPrice}
-            onChange={(e) => {
-              setFxPrice(e.target.value)
-            }}
-            placeholder="0.00"
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-          />
-        </div>
-      </div>
+      </details>
 
-      {isEdit ? (
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Legacy name <span className="font-normal text-gray-500">(optional)</span></label>
+      {wishlist && (
+        <label htmlFor={`${id}-remove-wish`} className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-ink-muted">
           <input
-            type="text"
-            value={legacyName}
-            onChange={(e) => {
-              setLegacyName(e.target.value)
-            }}
-            placeholder="Legacy display name"
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-          />
-        </div>
-      ) : null}
-
-      {error && (
-        <ErrorAlert message={error} />
-      )}
-
-      {!isEdit && fromWishlist ? (
-        <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
-          <input
+            id={`${id}-remove-wish`}
             type="checkbox"
             checked={removeFromWishlist}
             onChange={(e) => setRemoveFromWishlist(e.target.checked)}
-            className="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+            className="ui-focus size-4 accent-brand"
           />
           Remove from wishlist
         </label>
-      ) : null}
+      )}
 
       <FormActions
         submitLabel={isEdit ? 'Save changes' : 'Save purchase'}
         submittingLabel="Saving…"
         saving={saving}
+        actionError={error}
         cancelHref={props.cancelHref}
         secondaryAction={
           isEdit

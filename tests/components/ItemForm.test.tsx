@@ -27,13 +27,6 @@ vi.mock('@/components/CategoryTypeaheadInput', () => ({
   },
 }))
 
-// Mock ErrorAlert component
-vi.mock('@/components/ErrorAlert', () => ({
-  default: function MockErrorAlert({ message }: { message: string }) {
-    return <div data-testid="error-alert">{message}</div>
-  },
-}))
-
 // Mock FormActions component
 vi.mock('@/components/FormActions', () => ({
   default: function MockFormActions({
@@ -105,7 +98,7 @@ describe('ItemForm', () => {
       await user.click(submitButton)
 
       // Should show validation error
-      const errorAlert = screen.getByTestId('error-alert')
+      const errorAlert = screen.getByRole('alert')
       expect(errorAlert.textContent).toContain('Item name is required.')
 
       // Should not call onSubmit
@@ -132,7 +125,7 @@ describe('ItemForm', () => {
       await user.click(submitButton)
 
       // Should show validation error
-      const errorAlert = screen.getByTestId('error-alert')
+      const errorAlert = screen.getByRole('alert')
       expect(errorAlert.textContent).toContain('Category is required.')
 
       // Should not call onSubmit
@@ -161,7 +154,7 @@ describe('ItemForm', () => {
       await user.click(submitButton)
 
       // Should show validation error
-      const errorAlert = screen.getByTestId('error-alert')
+      const errorAlert = screen.getByRole('alert')
       expect(errorAlert.textContent).toContain('Item name is required.')
 
       // Should not call onSubmit
@@ -190,7 +183,7 @@ describe('ItemForm', () => {
       await user.click(submitButton)
 
       // Should show validation error
-      const errorAlert = screen.getByTestId('error-alert')
+      const errorAlert = screen.getByRole('alert')
       expect(errorAlert.textContent).toContain('Category is required.')
 
       // Should not call onSubmit
@@ -306,7 +299,7 @@ describe('ItemForm', () => {
 
       // Should display server error
       await waitFor(() => {
-        const errorAlert = screen.getByTestId('error-alert')
+        const errorAlert = screen.getByRole('alert')
         expect(errorAlert.textContent).toContain(serverError)
       })
 

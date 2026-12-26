@@ -1,7 +1,8 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import ErrorAlert from '@/components/ErrorAlert'
+import { useEffect, useId, useState } from 'react'
+import { Field, Input } from '@/components/ui/Field'
+import { InlineError } from '@/components/ui/States'
 import CategoryTypeaheadInput from '@/components/CategoryTypeaheadInput'
 import FormActions, { type SecondaryAction } from '@/components/FormActions'
 import type { ActionResult, Item } from '@/lib/types'
@@ -28,6 +29,7 @@ type Props = {
   onSuccess?: (item: Item) => void
   cancelHref?: string
   secondaryAction?: SecondaryAction
+  actionError?: string | null
   sticky?: boolean
 }
 
@@ -39,8 +41,10 @@ export default function ItemForm({
   onSuccess,
   cancelHref = ROUTES.items,
   secondaryAction,
+  actionError,
   sticky,
 }: Props) {
+  const id = useId()
   const [name, setName] = useState(initialValues?.name ?? '')
   const [category, setCategory] = useState(initialValues?.category ?? '')
   const [manufacturerUrl, setManufacturerUrl] = useState(initialValues?.manufacturer_url ?? '')
@@ -104,25 +108,25 @@ export default function ItemForm({
       onSubmit={handleSubmit}
       data-unsaved-edit={dirty}
       noValidate
-      className="max-w-lg mx-auto px-4 pt-4 pb-3 space-y-3"
+      className="ui-form"
     >
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">Item name *</label>
-        <input
+      <Field id={`${id}-name`} label="Item name *">
+        <Input
+          id={`${id}-name`}
           type="text"
+          required
           value={name}
           onChange={(e) => {
             setName(e.target.value)
             setDirty(true)
           }}
           placeholder="e.g. Jameson"
-          className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
         />
-      </div>
+      </Field>
 
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">Category *</label>
+      <Field id={`${id}-category`} label="Category *">
         <CategoryTypeaheadInput
+          id={`${id}-category`}
           value={category}
           onChange={(value) => {
             setCategory(value)
@@ -130,24 +134,23 @@ export default function ItemForm({
           }}
           placeholder="e.g. Whiskey, Wine, Beer"
         />
-      </div>
+      </Field>
 
       {([
         { key: 'manufacturer-url', label: 'Manufacturer URL', value: manufacturerUrl, setValue: setManufacturerUrl },
         { key: 'diffords-url', label: "Difford's Guide URL", value: diffordsUrl, setValue: setDiffordsUrl },
       ]).map(({ key, label, value, setValue }) => {
         return (
-          <div key={key}>
-            <label htmlFor={key} className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
-            <InlineUrlField id={key} value={value} onChange={(nextValue) => {
+          <Field key={key} id={`${id}-${key}`} label={label}>
+            <InlineUrlField id={`${id}-${key}`} value={value} onChange={(nextValue) => {
               setValue(nextValue)
               setDirty(true)
             }} />
-          </div>
+          </Field>
         )
       })}
 
-      {error ? <ErrorAlert message={error} /> : null}
+      {error && <InlineError message={error} />}
 
       <FormActions
         submitLabel={submitLabel}
@@ -155,6 +158,7 @@ export default function ItemForm({
         saving={saving}
         cancelHref={cancelHref}
         secondaryAction={secondaryAction}
+        actionError={actionError}
         sticky={sticky}
       />
     </form>

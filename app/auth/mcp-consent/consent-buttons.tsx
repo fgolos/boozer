@@ -2,6 +2,8 @@
 
 import { useState } from 'react'
 import { authClient } from '@/lib/neon/client'
+import { Button } from '@/components/ui/Button'
+import { InlineError } from '@/components/ui/States'
 
 export function ConsentButtons() {
   const [loading, setLoading] = useState(false)
@@ -22,9 +24,9 @@ export function ConsentButtons() {
     }
   }
 
-  return <div className="mt-6 flex flex-col gap-2">
-    <button type="button" disabled={loading} onClick={() => decide(true)} className="min-h-12 rounded-xl bg-indigo-600 px-4 py-3 font-semibold text-white disabled:opacity-50">Allow access</button>
-    <button type="button" disabled={loading} onClick={() => decide(false)} className="min-h-12 rounded-xl border border-slate-200 px-4 py-3 font-medium disabled:opacity-50">Deny</button>
-    {error && <p role="alert">{error}</p>}
+  return <div className="flex flex-col gap-2">
+    <Button disabled={loading} onClick={() => decide(true)}>Allow access</Button>
+    <Button variant="secondary" disabled={loading} onClick={() => decide(false)}>Deny</Button>
+    {error && <InlineError message={error} />}
   </div>
 }
