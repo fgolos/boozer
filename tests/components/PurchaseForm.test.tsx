@@ -247,29 +247,62 @@ describe('PurchaseForm', () => {
     }
   })
 
+  const item = { id: 'canonical', name: 'Campari Bitter', category: 'Aperitif' }
+  const wish = { id: 'w-1', name: 'campari bitter', matches: [item], productUrl: null, priceHint: null }
+
+  it('saves a unique Wishlist match by ID without proposing another item', async () => {
+    const user = userEvent.setup()
+    render(<PurchaseForm mode="create" cancelHref="/" wishlist={wish} />)
+    expect(screen.getByDisplayValue(item.name)).toBeTruthy()
+    expect(screen.queryByTestId('category-input')).toBeNull()
+    expect(screen.queryByText(/Previous Wishlist price/)).toBeNull()
+    await user.type(screen.getByTestId('store-input'), 'My Store')
+    await user.type(screen.getByLabelText('Price (€) *'), '18')
+    await user.click(screen.getByLabelText('Remove from wishlist'))
+    await user.click(screen.getByRole('button', { name: 'Save purchase' }))
+    expect(mocks.createPurchase).toHaveBeenCalledWith(expect.objectContaining({ item_id: item.id }))
+    expect(mocks.createPurchase.mock.calls[0][0]).not.toHaveProperty('new_item_name')
+  })
+
+  it('requires an explicit choice between matching Wishlist items', async () => {
+    const user = userEvent.setup()
+    const other = { ...item, id: 'second', category: 'Bitters' }
+    render(<PurchaseForm mode="create" cancelHref="/" wishlist={{ ...wish, matches: [item, other] }} />)
+    expect(screen.queryByTestId('category-input')).toBeNull()
+    await user.type(screen.getByTestId('store-input'), 'My Store')
+    await user.type(screen.getByLabelText('Price (€) *'), '18')
+    await user.click(screen.getByLabelText('Remove from wishlist'))
+    await user.click(screen.getByRole('button', { name: 'Save purchase' }))
+    expect(mocks.createPurchase).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: /Campari Bitter · Bitters/ }))
+    await user.click(screen.getByRole('button', { name: 'Save purchase' }))
+    expect(mocks.createPurchase).toHaveBeenCalledWith(expect.objectContaining({ item_id: other.id }))
+  })
+
   it('shows a prior Wishlist price as a hint without filling the purchase price', () => {
     const productUrl = 'https://example.com/products/rum'
-    render(<PurchaseForm mode="create" cancelHref="/" wishlist={{ id: 'w-1', productUrl, priceHint: '33,99 €' }} />)
+    render(<PurchaseForm mode="create" cancelHref="/" wishlist={{ ...wish, productUrl, priceHint: '33,99 €' }} />)
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Product URL (optional)' }).value).toBe(productUrl)
     const price = screen.getByRole<HTMLInputElement>('textbox', { name: 'Price (€) *' })
     expect(price.value).toBe('')
-    const hint = screen.getByText(/Previous Wishlist price: 33,99 €/)
+    const hint = screen.getByText(/Previous Wishlist price:/)
+    expect(hint.textContent).toContain('33,99 €')
     expect(price.getAttribute('aria-describedby')).toBe(hint.id)
   })
 
   it('does not offer to save again when the purchase succeeds but Wishlist removal fails', async () => {
     const user = userEvent.setup()
     mocks.deleteWishlistEntry.mockResolvedValueOnce({ success: false, error: 'Removal denied' })
-    render(<PurchaseForm mode="create" cancelHref="/" wishlist={{ id: 'w-1', productUrl: null, priceHint: '33,99 €' }} />)
+    render(<PurchaseForm mode="create" cancelHref="/" wishlist={{ ...wish, name: 'Appleton Estate', matches: [] }} />)
     await user.type(screen.getByTestId('store-input'), 'My Store')
-    await user.type(screen.getByTestId('item-input'), 'Appleton Estate')
+    expect(screen.getByDisplayValue('Appleton Estate')).toBeTruthy()
     await user.type(screen.getByTestId('category-input'), 'Rum')
     await user.type(screen.getByLabelText('Price (€) *'), '31.50')
     await user.click(screen.getByRole('button', { name: 'Save purchase' }))
 
     expect((await screen.findByRole('alert')).textContent).toContain('Purchase saved')
     expect(mocks.createPurchase).toHaveBeenCalledOnce()
-    expect(mocks.createPurchase).toHaveBeenCalledWith(expect.objectContaining({ unit_price_eur: 31.5 }))
+    expect(mocks.createPurchase).toHaveBeenCalledWith(expect.objectContaining({ unit_price_eur: 31.5, new_item_name: 'Appleton Estate' }))
     expect(mocks.deleteWishlistEntry).toHaveBeenCalledWith('w-1')
     expect(screen.queryByRole('button', { name: 'Save purchase' })).toBeNull()
     expect(screen.getByRole('link', { name: 'Back to Home' }).getAttribute('href')).toBe('/')

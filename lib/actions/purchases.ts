@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { createClient, getUser } from '@/lib/neon/server'
 import type { ActionResult, Purchase } from '@/lib/types'
 import { ROUTES, route } from '@/lib/routes'
+import { matchingPurchaseItems } from '@/lib/purchase-item'
 
 type CreatePurchaseInput = {
   store_id?: string | null
@@ -32,6 +33,12 @@ export async function createPurchase(
   const db = await createClient()
   const user = await getUser()
   if (!user) return { success: false, error: 'Not authenticated' }
+
+  if (input.new_item_name && !input.item_id) {
+    const matches = await matchingPurchaseItems(db, user.id, input.new_item_name)
+    if (!matches) return { success: false, error: 'Could not check existing items. Please try again.' }
+    if (matches.length) return { success: false, error: 'This item already exists. Select it from the item suggestions.' }
+  }
 
   let store_id = input.store_id ?? null
 

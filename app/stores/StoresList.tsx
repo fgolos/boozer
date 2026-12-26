@@ -143,17 +143,11 @@ export default function StoresList({ stores: initialStores }: Props) {
                 subtitle={<>{formatPurchaseCount(store.purchase_count)}{distance != null && distance <= GEO_THRESHOLD_METRES && (
                   <Badge tone="success" className="ml-2">Nearby</Badge>
                 )}</>}
-                aside={hasGeo && (
-                  <a
-                    href={`https://www.google.com/maps/search/?api=1&query=${store.geo_lat},${store.geo_lng}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="ui-focus inline-flex shrink-0 items-center px-3 text-sm text-brand-strong tabular-nums hover:underline"
-                    aria-label={`Open ${store.name} in maps${distance == null ? '' : ` (${formatDistance(distance)})`}`}
-                  >
-                    {distance == null ? 'Map' : formatDistance(distance)}
-                  </a>
-                )}
+                action={hasGeo ? {
+                  href: `https://www.google.com/maps/search/?api=1&query=${store.geo_lat},${store.geo_lng}`,
+                  label: `Open ${store.name} in maps${distance == null ? '' : ` (${formatDistance(distance)})`}`,
+                  text: distance == null ? 'Map' : formatDistance(distance),
+                } : undefined}
               />
             ))}
           </ListGroup>

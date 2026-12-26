@@ -283,6 +283,7 @@ function WishlistRow({ entry, canEdit, busy, onEdit, onDelete, error, children }
                 )}
                 <ButtonLink
                   href={route.purchaseNewFromWishlist(entry.text, entry.id, pathname)}
+                  prefetch={false}
                   aria-label={`Record purchase of ${entry.text}`}
                   className="w-full"
                 >

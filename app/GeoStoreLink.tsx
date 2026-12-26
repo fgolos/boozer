@@ -22,17 +22,11 @@ export default function GeoStoreLink() {
             href={route.storeDetail(store.id)}
             title={store.name}
             subtitle={formatDistance(distanceMetres)}
-            aside={store.geo_lat != null && store.geo_lng != null && (
-              <a
-                href={`https://www.google.com/maps/dir/?api=1&destination=${store.geo_lat},${store.geo_lng}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="ui-focus inline-flex shrink-0 items-center px-3 text-sm text-brand-strong hover:underline"
-                aria-label={`Directions to ${store.name}`}
-              >
-                Directions
-              </a>
-            )}
+            action={store.geo_lat != null && store.geo_lng != null ? {
+              href: `https://www.google.com/maps/dir/?api=1&destination=${store.geo_lat},${store.geo_lng}`,
+              label: `Directions to ${store.name}`,
+              text: 'Directions',
+            } : undefined}
           />
         ))}
       </ListGroup>

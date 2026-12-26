@@ -7,8 +7,8 @@ import NewItemPage, { metadata as newItemMetadata } from '@/app/items/new/page'
 import NewStorePage, { metadata as newStoreMetadata } from '@/app/stores/new/page'
 import NewPurchasePage, { metadata as newPurchaseMetadata } from '@/app/purchases/new/page'
 
-const { eq, single, getUser, readWishlist } = vi.hoisted(() => ({
-  eq: vi.fn(), single: vi.fn(), getUser: vi.fn(), readWishlist: vi.fn(),
+const { eq, single, getUser, readWishlist, readItems } = vi.hoisted(() => ({
+  eq: vi.fn(), single: vi.fn(), getUser: vi.fn(), readWishlist: vi.fn(), readItems: vi.fn(),
 }))
 const purchaseId = '12345678-1234-1234-1234-123456789abc'
 
@@ -17,6 +17,7 @@ beforeEach(() => {
   single.mockReset().mockResolvedValue({ data: { id: purchaseId } })
   getUser.mockReset().mockResolvedValue({ id: 'user-id' })
   readWishlist.mockReset().mockResolvedValue({ data: null })
+  readItems.mockReset().mockResolvedValue({ data: [] })
 })
 
 vi.mock('@/lib/neon/server', () => ({
@@ -26,6 +27,7 @@ vi.mock('@/lib/neon/server', () => ({
       const query = {
         select: () => query,
         eq: (field: string, value: string) => { eq(field, value); return query },
+        ilike: readItems,
         order: () => query,
         limit: () => query,
         single,
@@ -43,8 +45,8 @@ vi.mock('@/app/items/[id]/ItemPurchasesSearchList', () => ({ default: () => null
 vi.mock('@/app/stores/[id]/StoreDetailHeader', () => ({ default: ({ returnTo }: { returnTo: string | null }) => <a href={returnTo ?? '/stores'}>Cancel</a> }))
 vi.mock('@/app/stores/[id]/StorePurchasesSearchList', () => ({ default: () => null }))
 vi.mock('@/app/purchases/_components/PurchaseForm', () => ({
-  default: ({ cancelHref, wishlist }: { cancelHref: string; wishlist?: { productUrl: string | null } }) =>
-    <><a href={cancelHref}>Cancel</a>{wishlist && <input aria-label="Product URL" defaultValue={wishlist.productUrl ?? ''} />}</>,
+  default: ({ cancelHref, wishlist }: { cancelHref: string; wishlist?: { productUrl: string | null; matches: { id: string }[] } }) =>
+    <><a href={cancelHref}>Cancel</a>{wishlist && <input aria-label="Product URL" defaultValue={wishlist.productUrl ?? ''} />}{wishlist?.matches.map(item => <span key={item.id}>{item.id}</span>)}</>,
 }))
 vi.mock('@/app/items/new/NewItemForm', () => ({ default: ({ returnTo }: { returnTo: string | null }) => <a href={returnTo ?? '/items'}>Cancel</a> }))
 vi.mock('@/app/stores/new/NewStoreForm', () => ({ default: ({ returnTo }: { returnTo: string | null }) => <a href={returnTo ?? '/stores'}>Cancel</a> }))
@@ -103,11 +105,15 @@ it('prefers an explicit return destination for a wishlist purchase', async () =>
 it("passes prefill from the authenticated owner's Wishlist entry", async () => {
   const productUrl = 'https://example.com/products/rum'
   readWishlist.mockResolvedValueOnce({ data: { id: 'wishlist-id', text: 'Rum', notes: productUrl } })
+  readItems.mockResolvedValueOnce({ data: [{ id: 'matched', name: ' RUM ' }, { id: 'partial', name: 'Spiced Rum' }] })
   render(await NewPurchasePage({ searchParams: Promise.resolve({ from_wishlist: 'wishlist-id' }) }))
 
   expect(eq).toHaveBeenCalledWith('id', 'wishlist-id')
   expect(eq).toHaveBeenCalledWith('user_id', 'user-id')
   expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Product URL' }).value).toBe(productUrl)
+  expect(screen.getByText('matched')).toBeTruthy()
+  expect(screen.queryByText('partial')).toBeNull()
+  expect(eq.mock.calls.filter(([field]) => field === 'user_id')).toHaveLength(2)
 })
 
 describe('Direct purchase route authorization', () => {

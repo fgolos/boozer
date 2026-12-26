@@ -16,11 +16,12 @@ import ItemTypeaheadInput from '@/components/ItemTypeaheadInput'
 import CategoryTypeaheadInput from '@/components/CategoryTypeaheadInput'
 import InlineUrlField from '@/components/InlineUrlField'
 import InlineField, { inlineFieldTrailingClass } from '@/components/InlineField'
-import type { Store, Item, Purchase } from '@/lib/types'
+import type { Store, Purchase } from '@/lib/types'
 import { useGeo } from '@/lib/context/GeoContext'
 import { GEO_THRESHOLD_METRES, haversineDistance } from '@/lib/geo'
 import { ROUTES, route } from '@/lib/routes'
 import { parseLocalizedDecimal } from '@/lib/number-input'
+import { itemNameKey, type PurchaseItem } from '@/lib/purchase-item'
 
 type BaseProps = {
   lastStoreId?: string | null
@@ -30,7 +31,7 @@ type BaseProps = {
 
 type CreateProps = BaseProps & {
   mode: 'create'
-  wishlist?: { id: string; productUrl: string | null; priceHint: string | null }
+  wishlist?: { id: string; name: string; matches: PurchaseItem[]; productUrl: string | null; priceHint: string | null }
 }
 
 type EditProps = BaseProps & {
@@ -55,9 +56,10 @@ export default function PurchaseForm(props: Props) {
   const returnTo = props.returnTo ?? null
 
   const preStoreId = !isEdit ? searchParams.get('store_id') : null
-  const preItemId = !isEdit ? searchParams.get('item_id') : null
-  const preName = !isEdit ? (searchParams.get('name') ?? '') : ''
   const wishlist = props.mode === 'create' ? props.wishlist : undefined
+  const preItemId = !isEdit && !wishlist ? searchParams.get('item_id') : null
+  const preName = wishlist?.name ?? searchParams.get('name') ?? ''
+  const initialItem = purchase?.item ?? (wishlist?.matches.length === 1 ? wishlist.matches[0] : null)
 
   const [store, setStore] = useState<Store | null>(purchase?.store ?? null)
   const [useNearbyStorePrefill, setUseNearbyStorePrefill] = useState(true)
@@ -65,9 +67,9 @@ export default function PurchaseForm(props: Props) {
   const [newStoreCoords, setNewStoreCoords] = useState('')
   const [storeResolvingLocation, setStoreResolvingLocation] = useState(false)
   const [storeLocationError, setStoreLocationError] = useState<string | null>(null)
-  const [itemName, setItemName] = useState(purchase?.item?.name ?? purchase?.legacy_name ?? preName)
-  const [selectedItem, setSelectedItem] = useState<Item | null>(purchase?.item ?? null)
-  const [newItemCategory, setNewItemCategory] = useState(purchase?.item?.category ?? '')
+  const [itemName, setItemName] = useState(initialItem?.name ?? purchase?.legacy_name ?? (isEdit ? '' : preName))
+  const [selectedItem, setSelectedItem] = useState<PurchaseItem | null>(initialItem)
+  const [newItemCategory, setNewItemCategory] = useState(initialItem?.category ?? '')
   const [price, setPrice] = useState(purchase ? String(purchase.unit_price_eur) : '')
   const [volume, setVolume] = useState(isEdit ? String(purchase?.unit_volume_ml ?? '') : '')
   const [volumeChips, setVolumeChips] = useState<number[]>([])
@@ -206,7 +208,7 @@ export default function PurchaseForm(props: Props) {
     )
   }
 
-  const handleItemSelect = (item: Item) => {
+  const handleItemSelect = (item: PurchaseItem) => {
     setDirty(true)
     setSelectedItem(item)
     setItemName(item.name)
@@ -215,7 +217,7 @@ export default function PurchaseForm(props: Props) {
 
   const handleItemNameChange = (value: string) => {
     setItemName(value)
-    if (selectedItem && value.trim().toLowerCase() !== selectedItem.name.toLowerCase()) {
+    if (selectedItem && itemNameKey(value) !== itemNameKey(selectedItem.name)) {
       setSelectedItem(null)
       setNewItemCategory('')
       setVolumeChips([])
@@ -277,7 +279,8 @@ export default function PurchaseForm(props: Props) {
     }
   }, [isEdit, selectedItem?.id])
 
-  const itemStatusText = itemName.trim()
+  const choices = !selectedItem && wishlist && itemNameKey(itemName) === itemNameKey(wishlist.name) ? wishlist.matches : []
+  const itemStatusText = itemName.trim() && !choices.length
     ? (selectedItem ? (selectedItem.category || 'Existing') : 'New')
     : null
   const itemStatusTone = selectedItem ? 'muted' as const : 'new' as const
@@ -291,6 +294,7 @@ export default function PurchaseForm(props: Props) {
 
     if (!selectedStore && !pendingStoreName?.trim()) { setError('Store is required.'); return }
     if (!itemName.trim()) { setError('Item is required.'); return }
+    if (choices.length) { setError('Select an existing item before saving.'); return }
     if (!quantity.trim()) { setError('Quantity is required.'); return }
     if (!/^\d+$/.test(quantity.trim()) || parseInt(quantity.trim(), 10) <= 0) { setError('Quantity must be a positive whole number.'); return }
     if (!date.trim()) { setError('Date is required.'); return }
@@ -494,7 +498,16 @@ export default function PurchaseForm(props: Props) {
         />
       </Field>
 
-      {!selectedItem && itemName.trim() ? (
+      {choices.length > 0 ? (
+        <div className="space-y-1">
+          <Notice tone="warning">Select the matching item before saving.</Notice>
+          {choices.map(item => (
+            <Button key={item.id} variant="secondary" className="w-full" onClick={() => handleItemSelect(item)}>
+              {item.name} · {item.category}
+            </Button>
+          ))}
+        </div>
+      ) : !selectedItem && itemName.trim() ? (
         <Field id={`${id}-category`} label="Category *">
           <CategoryTypeaheadInput
             id={`${id}-category`}
@@ -508,7 +521,10 @@ export default function PurchaseForm(props: Props) {
         </Field>
       ) : null}
 
-      <div className="grid grid-cols-2 gap-3">
+      {wishlist?.priceHint && (
+        <Notice id={`${id}-price-hint`} tone="brand">Previous Wishlist price: <strong>{wishlist.priceHint}</strong>. Enter the price you paid.</Notice>
+      )}
+      <div className="grid gap-3 min-[384px]:grid-cols-[minmax(0,1fr)_minmax(12rem,1fr)]">
         <Field id={`${id}-price`} label="Price (€) *">
           <Input
             id={`${id}-price`}
@@ -527,6 +543,7 @@ export default function PurchaseForm(props: Props) {
           <Input
             id={`${id}-date`}
             type="date"
+            className="max-w-full"
             required
             value={date}
             onChange={(e) => {
@@ -534,9 +551,6 @@ export default function PurchaseForm(props: Props) {
             }}
           />
         </Field>
-        {wishlist?.priceHint && (
-          <Notice id={`${id}-price-hint`} className="col-span-2">Previous Wishlist price: {wishlist.priceHint}. Enter the price you paid.</Notice>
-        )}
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
