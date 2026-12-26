@@ -1,11 +1,103 @@
 # Boozer plugin release channels
 
+## Scout Production promotion checklist (#45, proposed 2026-12-26)
+
+Proposed after UAT round 4; not started. Every step that touches Production
+needs the owner's explicit approval. Evidence:
+[AI_REGRESSION_SUITE.md](AI_REGRESSION_SUITE.md) (round 4); hosting procedure:
+[the DEV deployment runbook](VERCEL_DEV_DEPLOYMENT.md).
+
+| | Production now | After promotion |
+| --- | --- | --- |
+| Hosting | `main` at `7b70887`, MCP `0.2.7`, region `iad1` | tested `dev` SHA, MCP `0.4.0`, region `fra1` |
+| Plugin | `1.1.5`, protocol `0.4.9` | `1.1.9`, protocol `0.5.3` (`--channel prod`) |
+| App tools | 9 | 11: adds `search_offers` and `calculate_order_cost`; `get_import_context` gains optional `sections`; the same three confirmation-gated write tools |
+
+Release gates:
+
+1. **Production proxy credentials (blocker).** `SCOUT_SOCKS_USER` and
+   `SCOUT_SOCKS_PASS` exist only as DEV values scoped to branch `dev`. The
+   owner adds Production values as Sensitive variables scoped to Production
+   only (`SCOUT_SOCKS_HOST` optional; see [SCOUT.md](SCOUT.md)). Without them,
+   Pricelio, Bottlery and SmartAkcija fail with `access` errors on Vercel.
+   Verify names and targets only, never values:
+   `vercel api "/v10/projects/boozer/env?decrypt=false" --scope fgolos`.
+2. **Acceptance decision.** Server changes are accepted on DEV. The owner
+   decides whether the remaining conversational findings (#65) are
+   non-blocking (recommended: they are model-dependent, the protocol already
+   states the rules, the Scout tools are read-only, and no safety case failed).
+   GPT-6.2 Instant is the tested working configuration; Medium did not meet the
+   three-fresh-chats criterion.
+3. **Optional:** one live parity spot check on DEV comparing the Scout screen
+   with `search_offers` for the same query (A25/A26 intent). The automated
+   parity tests already pass.
+4. **No schema change.** `main..dev` contains no database migration. A Neon
+   Production backup is optional but cheap; take it if any doubt remains.
+
+Promotion sequence:
+
+1. Merge the round 4 docs PR. Confirm the `dev` tip is deployed to DEV,
+   Ready, in `fra1`, and running MCP `0.4.0`.
+2. Fast-forward `main` to that tested SHA. Never merge or force-push:
+
+   ```powershell
+   git fetch origin
+   git merge-base --is-ancestor origin/main TESTED_SHA   # must succeed
+   git push origin TESTED_SHA:main
+   ```
+
+3. Verify the Production deployment: Ready, exact SHA, `regions` `fra1`
+   (this is the planned move from `iad1`, decided in #50; Neon is in
+   `eu-central-1`), the `DEV before Production` and regression workflows
+   green, and unauthenticated `/api/mcp` returning 401 with the Production
+   resource and issuer while DEV still advertises its own. The installed
+   1.1.5 plugin keeps working: MCP `0.4.0` changes no existing tool's required
+   input, and the App sees the new tools only after Refresh tools.
+4. Obtain a fresh export of the installed Production plugin. Verify that it
+   is `1.1.5` with the expected App binding, and compare it with the 1.1.5
+   record (`a7e51dbd…`). Build `1.1.9` with `--channel prod` from that export
+   twice; the two builds must be identical. Review the candidate as in
+   [Build and publish](#build-and-publish).
+5. With the owner's approval, upload it as a new version of the same
+   Production plugin. Compare a fresh export, then run **Refresh tools**
+   once. Verify that there are 11 tools, that only the expected definitions
+   changed, and that the three write tools still require confirmation.
+6. In a new chat, run owner-approved read-only checks:
+   - `get_import_context` with `sections:["wishlist"]` reports `prod`;
+   - fresh `search_offers` searches cover Pricelio (Lithuanian catalogue),
+     Bottlery, SmartAkcija and Prike without proxy or access warnings, and the
+     redirect case returns a warning rather than a cached empty result (#62);
+   - one `calculate_order_cost` check;
+   - no drafts or writes.
+7. Record the IDs, hashes and results here. Keep standalone Scout running as
+   the fallback for two or three shopping cycles. Retire it only after the
+   owner confirms (#45).
+
+Rollback:
+
+- **Hosting:** use Vercel Instant Rollback to the previous Production
+  deployment (`iad1`, MCP `0.2.7`). On Hobby, only one step back is possible.
+  Fix forward through `dev`. If the 1.1.9 plugin is already published, roll
+  the plugin back too: its skill and refreshed tools refer to the Scout
+  tools.
+- **Plugin:** versions must increase, so a rollback is a new higher version.
+  Rebuild with `--channel prod` from the source and builder at `7b70887`
+  (protocol `0.4.9`) on the retained fresh 1.1.9 export, then run Refresh
+  tools against the server that is actually deployed.
+
+Final acceptance (#45): the promotion steps above pass, the Production plugin
+read-only checks pass, and the owner confirms Scout works through
+the shopping cycles before retiring standalone Scout.
+
 ## Targeted import context protocol 0.5.3 (#70, DEV release 1.1.9, 2026-12-25)
 
 **Boozer DEV is on plugin 1.1.9, protocol 0.5.3, MCP server 0.4.0 (deployed
 from `24671be`, PR #75) with refreshed App tools. Production stays on plugin
-1.1.5, protocol 0.4.9. Conversational acceptance (targeted UAT round 4, A29
-first) is pending.**
+1.1.5, protocol 0.4.9. The `sections` projection is technically accepted on
+DEV (UAT round 4 A29, 2026-12-26: one Wishlist-only call, 48 s vs 337 s).
+Round 4 is complete (13 runs, see
+[AI_REGRESSION_SUITE.md](AI_REGRESSION_SUITE.md)); Production promotion
+follows the checklist above.**
 
 UAT round 3 A29 took 337 seconds partly because Wishlist review read the full
 `get_import_context` (about 144 KB on DEV: history 90 KB, items 43 KB) and
@@ -79,8 +171,10 @@ PRs #73, #74 and #75 (`dev` at `24671be`):
    single sections: `history` 85,202, `items` 40,756, `stores` 7,475,
    `categories` 1,016, `aliases` 86. (The earlier 144 KB figure measured
    PostgreSQL's spaced `jsonb` text.) End-to-end confirmation through ChatGPT
-   is left to A29.
-7. The owner runs targeted UAT round 4, A29 first.
+   is left to A29 (passed 2026-12-26, see
+   [AI_REGRESSION_SUITE.md](AI_REGRESSION_SUITE.md)).
+7. The owner ran targeted UAT round 4 on 2026-12-25 and 2026-12-26: 13 runs,
+   2 PASS, 6 PASS with observations, 5 FAIL (all Medium non-activation).
 
 ## Consolidated protocol 0.5.2 (#65, DEV release 1.1.8, 2026-12-25)
 

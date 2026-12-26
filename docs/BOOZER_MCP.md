@@ -20,7 +20,12 @@
 > time. Gateway, SQL, import workflow and
 > authorization are unchanged. Deployed to DEV (`24671be`); the DEV App's tools
 > were refreshed with the DEV plugin `1.1.9` (protocol `0.5.3`) publication.
-> ChatGPT acceptance (A29) is pending.
+> Technically accepted on DEV by UAT round 4 A29 (2026-12-26): one
+> Wishlist-only call returning only the required metadata and Wishlist, 48 s vs
+> 337 s; see [AI_REGRESSION_SUITE.md](AI_REGRESSION_SUITE.md). Round 4 also
+> confirmed stable snapshots and retailer aliases end to end. Overall
+> conversational acceptance and Production promotion remain open (#45, #65;
+> [promotion checklist](BOOZER_PLUGIN_RELEASE.md)).
 
 > **Scout UAT round 2 fixes (#70):** MCP `0.3.2` resolves exact retailer ID
 > aliases in `calculate_order_cost` (`promo` → `epromo`, display-name slugs;
