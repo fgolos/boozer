@@ -524,7 +524,7 @@ export default function PurchaseForm(props: Props) {
       {wishlist?.priceHint && (
         <Notice id={`${id}-price-hint`} tone="brand">Previous Wishlist price: <strong>{wishlist.priceHint}</strong>. Enter the price you paid.</Notice>
       )}
-      <div className="grid gap-3 min-[384px]:grid-cols-[minmax(0,1fr)_minmax(12rem,1fr)]">
+      <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
         <Field id={`${id}-price`} label="Price (€) *">
           <Input
             id={`${id}-price`}
@@ -543,7 +543,7 @@ export default function PurchaseForm(props: Props) {
           <Input
             id={`${id}-date`}
             type="date"
-            className="max-w-full"
+            className="block box-border max-w-full [@supports(-webkit-touch-callout:none)]:appearance-none"
             required
             value={date}
             onChange={(e) => {

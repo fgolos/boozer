@@ -216,7 +216,33 @@ Behavior:
 - Wishlist-origin purchases offer a checked-by-default `Remove from wishlist` option before saving.
 - Use the authenticated owner's saved Wishlist name. Select a single exact catalogue match (ignoring case and repeated whitespace); require a choice for multiple matches. With no match, keep the new item and category flow. Recheck inline creation for duplicates before writing.
 - When the authenticated owner's Wishlist entry contains one distinct product URL, prefill Product URL. Identical repeated URLs count once; different URLs or a retailer homepage alone are not used. The first line-leading euro price is a hint above the price field, never the value of Price.
-- Keep the native date picker. Stack Price and Date on narrow phones and reserve at least 12rem for Date when sharing a row.
+- Keep the native date picker. Price and Date each fill a separate row below `sm` (640 CSS px) and share a row from that breakpoint up.
+
+<details>
+<summary>Price and Date regression check (run in the DEV Add Purchase browser console at each test width)</summary>
+
+```js
+(() => {
+  const form = document.querySelector('form.ui-form')
+  const price = form.querySelector('input[id$="-price"]').getBoundingClientRect()
+  const input = form.querySelector('input[type="date"]')
+  const date = input.getBoundingClientRect()
+  const field = input.parentElement.getBoundingClientRect()
+  const bounds = form.getBoundingClientRect()
+  const css = getComputedStyle(form)
+  const left = bounds.left + parseFloat(css.paddingLeft)
+  const right = bounds.right - parseFloat(css.paddingRight)
+  const full = rect => Math.abs(rect.left - left) <= 1 && Math.abs(rect.right - right) <= 1
+  const fits = date.left >= field.left - 1 && date.right <= field.right + 1 && date.right <= right + 1
+  const layout = matchMedia('(min-width: 40rem)').matches
+    ? Math.abs(price.top - date.top) <= 1 && price.right < date.left
+    : full(price) && full(date) && full(field) && price.bottom < date.top
+  if (!fits || !layout || date.height < 44) throw new Error(`Price/Date layout failed at ${innerWidth}px`)
+  return { width: innerWidth, left, right, price, date, field }
+})()
+```
+</details>
+
 
 ### 7.2 Edit purchase (`/purchases/[id]/edit`)
 
@@ -429,6 +455,7 @@ Schema and integrity:
 
 Purchase workflow:
 - [ ] New purchase supports existing item selection.
+- [ ] On Add Purchase at 320, 375, 390, 414 and 430 CSS px, compare both inputs' `getBoundingClientRect()` edges to the form's inner edges (excluding padding, 1 px tolerance). Date must sit below Price and fit its own field wrapper. At 1280 px verify the inputs share one row without overlap. Repeat in WebKit and tap Date on iPhone to confirm the native picker opens.
 - [ ] New purchase auto-creates item when no item selected.
 - [ ] Edit purchase supports relink/create item and legacy name edits.
 
