@@ -238,6 +238,25 @@ describe('PurchaseForm', () => {
     })
   })
 
+  it('recognizes six on edit and switches between custom quantities and presets', async () => {
+    const user = userEvent.setup()
+    render(<PurchaseForm mode="edit" purchase={{ ...purchase, quantity: 6 }} cancelHref="/purchases" />)
+    const custom = screen.getByLabelText<HTMLInputElement>('Quantity *')
+    const selected = () => screen.getByRole('button', { name: /^Quantity /, pressed: true })
+    expect(selected().textContent).toBe('6')
+    expect(custom.value).toBe('')
+    await user.type(custom, '12')
+    await user.tab()
+    expect(custom.value).toBe('12')
+    await user.click(screen.getByRole('button', { name: 'Quantity 4' }))
+    expect(custom.value).toBe('')
+    expect(selected().textContent).toBe('4')
+    await user.type(custom, '5')
+    await user.tab()
+    expect(selected().textContent).toBe('5')
+    expect(custom.value).toBe('')
+  })
+
   it('keeps More details closed without saved FX or legacy data and opens it for any populated field', () => {
     const { rerender } = render(<PurchaseForm key="empty" mode="edit" purchase={purchase} cancelHref="/purchases" />)
     expect(screen.getByText('More details').closest('details')?.open).toBe(false)

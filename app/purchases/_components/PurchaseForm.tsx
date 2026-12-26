@@ -40,7 +40,7 @@ type EditProps = BaseProps & {
 }
 
 type Props = CreateProps | EditProps
-const QUANTITY_PRESETS = [1, 2, 3]
+const QUANTITY_PRESETS = [1, 2, 3, 4, 5, 6]
 
 export default function PurchaseForm(props: Props) {
   const router = useRouter()
@@ -553,7 +553,7 @@ export default function PurchaseForm(props: Props) {
         </Field>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3">
         <Field id={`${id}-quantity`} label="Quantity *">
           <div className="flex flex-wrap gap-1">
             {QUANTITY_PRESETS.map((num) => (
@@ -570,7 +570,7 @@ export default function PurchaseForm(props: Props) {
                 {num}
               </Chip>
             ))}
-            <div className="w-16">
+            <div className="min-w-12 flex-1">
               <Input
                 id={`${id}-quantity`}
                 type="text"
@@ -632,7 +632,7 @@ export default function PurchaseForm(props: Props) {
                 </Chip>
               )
             })}
-            <div className={volumeChips.length ? 'w-20' : 'w-full'}>
+            <div className="min-w-16 flex-1">
               <Input
                 id={`${id}-volume`}
                 type="text"
