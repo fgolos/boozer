@@ -1,9 +1,122 @@
 # Boozer plugin release channels
 
+## Scout Production release 1.1.9 (#45, 2026-12-26)
+
+Executed with owner approval after PR #77. The owner approved DEV technical
+acceptance, accepted #65 as a non-blocking conversational follow-up, and
+configured the Production Scout proxy credentials. The promotion followed the
+checklist below.
+
+Prerequisites:
+
+- `dev` tip `e602ae4` (#77) was deployed to DEV
+  (`dpl_FoWkCWJShUBm3SEwNhHDBsDTg1QA`), Ready, `fra1`, MCP `0.4.0`; the `dev`
+  regression run was green.
+- `main..dev` contains no migration or schema change, so the optional Neon
+  backup was not taken.
+- `SCOUT_SOCKS_USER` and `SCOUT_SOCKS_PASS` exist as Sensitive Production-only
+  variables, and the DEV pair stays scoped to branch `dev`. Checked by name
+  and target only.
+
+Hosting:
+
+- `main` was fast-forwarded from `7b70887` to `e602ae4`. Production deployment
+  `dpl_6nTjqa7bHoh1vyrPTHQfDh1Bec2n` is Ready, target production, ref `main`,
+  `regions` `fra1`, aliased to `boozer-app.vercel.app`. `x-vercel-id` confirms
+  `fra1`.
+- The `Boozer regression`, `DEV before Production` and `Boozer plugin
+  channels` workflows on `main` `e602ae4` succeeded.
+- Unauthenticated `/api/mcp` returns 401 on both hosts. Production advertises
+  resource `https://boozer-app.vercel.app/api/mcp` and its own Neon Auth
+  issuer (`ep-icy-dream-…`); DEV still advertises its own (`ep-plain-credit-…`).
+  Unauthenticated `/api/scout/search` redirects to `/login`, so no retailer
+  call is made.
+- Rollback target: `dpl_6TEMoGeQ3x5wm9ddsCDLzoRnFyhe` (`7b70887`, `iad1`,
+  MCP `0.2.7`).
+
+Production plugin `plugin_asdk_app_6b1a67233ecc8191a60f84298ce74281`
+(display `Boozer`, App `asdk_app_6b1a67233ecc8191a60f84298ce74281`):
+
+| Step | Release | Version | Fresh export SHA-256 | Size |
+| --- | --- | --- | --- | --- |
+| Before (installed base) | `splugrel_6b2a6640253c81918aa3958ce83e155d` | 1.1.5 | `a7e51dbd0d4947c3ab601e3601d03c2e36a612a049cea999d8692456a9fefc88` | 13,255 B |
+| Candidate (`--channel prod`, two identical builds) | — | 1.1.9 | `c866788786c8869c09521ad9343a97526a2360f756837632166c44c6864b008d` | 48,246 B |
+| Publication | `splugrel_6b2f84b74c3c81918ff361c65bbda873` | 1.1.9 | `ca9bf3a9c50dd2fcaebf804c91dca13506a7dc6820a8fdd574149f38143845b2` | 18,532 B |
+| After Refresh tools | `splugrel_6b2f84e989e48191987ddaaf4adf07b1` | 1.1.9 | `9f6764b933924dae1fa5253827442e7bcada61debd5cf9a8f9d25fce1ecca683` | 18,527 B |
+
+- **Candidate:** against the base, only the two manifest versions and
+  SKILL.md changed. The skill is "Boozer Protocol (Production, v0.5.3)" and
+  contains no DEV host.
+- **Publication:** the plugin stayed PRIVATE and ENABLED, with the same
+  required App and the Production MCP URL; the skill is enabled. All four
+  export entries are byte-identical to the candidate.
+- **After refresh:** the export's only difference is the known
+  re-serialization of `.codex-plugin/plugin.json` (empty `keywords` removed).
+- **Refresh tools:** run once. 9 tools became 11.
+  - Added: `search_offers` and `calculate_order_cost`, both read-only.
+  - Changed: only `get_import_context`. It gained the targeted-context
+    description and the optional `sections` array (enum `items`, `stores`,
+    `categories`, `wishlist`, `aliases`, `history`; 1–6 items); `query` is
+    unchanged.
+  - The other eight definitions are unchanged.
+  - `prepare_import`, `commit_import` and `discard_import` remain
+    non-read-only and `is_consequential`.
+
+Plugin permission setting: ChatGPT's per-user setting, not part of the
+release. During publication the Production plugin was found on **Allow
+all**, while DEV used **Allow low-risk**. Under "Allow all", ChatGPT may skip
+its own prompt before consequential tools. The owner was advised to use
+"Allow low-risk", and on 2026-12-26 Production read **Allow low-risk**. The
+protocol's explicit draft-approval gate applies either way.
+
+### Signed-in Production acceptance (2026-12-26)
+
+The owner ran P01–P05 on GPT-6.2 Sol Instant against this baseline. Results
+are in [AI_REGRESSION_SUITE.md](AI_REGRESSION_SUITE.md#production-acceptance-2026-12-26-production-plugin-119-protocol-053).
+All five passed: ten read-only MCP calls, environment `prod` throughout, and
+no drafts or writes reported.
+
+Hosting and runtime evidence was checked separately from the conversational
+reports for the P02 window (10:25:01.586–10:25:10.192 UTC):
+
+- **Verified (CDN request records):** 13 `POST /api/mcp` requests reached
+  deployment `dpl_6nTjqa7bHoh1vyrPTHQfDh1Bec2n` between 10:23:29 and
+  10:27:07 UTC. All returned 200 in `fra1` with user agent `openai-mcp/1.0.0`;
+  one arrived at 10:25:01.314. The records do not show tool names or
+  arguments.
+- **Proxy fallback:** none reported or logged. A failed proxy makes every
+  proxied adapter (Pricelio, Bottlery, SmartAkcija, Prike) return a
+  "Residential proxy failed" warning and log `[proxy] … used a direct fetch
+  instead`. P02 reported no such warning. Production runtime logs for
+  09:35–10:30 UTC, which covers the window, contain no records at all. This
+  is consistent with no fallback, but it cannot tell an empty log from an
+  uncaptured one. Hobby retains runtime logs for about an hour.
+- **Proxy use itself is not directly verified.** Without credentials,
+  proxied fetches go direct and produce no warning. Boozer records per-source
+  routing (`via: proxy|direct`) only in local diagnostic runs, not on Vercel.
+  The indirect evidence is that Bottlery and SmartAkcija, which are expected
+  to fail with `access` errors from Vercel without the proxy, returned offers.
+  The Production variables exist (checked by name and target).
+- **Pricelio Lithuanian catalogue:**
+  - The adapter always requests `country=LT`.
+  - `assertLithuanianMarket` rejects foreign or unverifiable catalogues as
+    an `access` failure before anything is cached.
+  - P02's Maxima/Barbora offer from a successful Pricelio result therefore
+    passed that check.
+  - The upstream request URL itself was not observed.
+- **Prike:** counted among the 12 sources reported OK. No per-source
+  execution record exists in Production, so this rests on the conversational
+  report.
+
+`sections` acceptance: the handler comparison used DEV data (2026-12-25).
+Signed-in end-to-end MCP confirmation came from DEV A29 (round 4) and
+Production P01. Standalone Scout stays running as the fallback until the
+owner confirms retirement after two or three real shopping cycles (#45).
+
 ## Scout Production promotion checklist (#45, proposed 2026-12-26)
 
-Proposed after UAT round 4; not started. Every step that touches Production
-needs the owner's explicit approval. Evidence:
+Executed on 2026-12-26; see the record above. Every step that touches
+Production needs the owner's explicit approval. Evidence:
 [AI_REGRESSION_SUITE.md](AI_REGRESSION_SUITE.md) (round 4); hosting procedure:
 [the DEV deployment runbook](VERCEL_DEV_DEPLOYMENT.md).
 
