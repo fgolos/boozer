@@ -217,6 +217,7 @@ Behavior:
 - Use the authenticated owner's saved Wishlist name. Select a single exact catalogue match (ignoring case and repeated whitespace); require a choice for multiple matches. With no match, keep the new item and category flow. Recheck inline creation for duplicates before writing.
 - When the authenticated owner's Wishlist entry contains one distinct product URL, prefill Product URL. Identical repeated URLs count once; different URLs or a retailer homepage alone are not used. The first line-leading euro price is a hint above the price field, never the value of Price.
 - Keep the native date picker. Price and Date each fill a separate row below `sm` (640 CSS px) and share a row from that breakpoint up.
+- Quantity (1–6) and Volume (previous sizes) each use a full-width row. Custom inputs fill the remaining space; controls wrap rather than shrink below 44 × 44 px.
 
 <details>
 <summary>Price and Date regression check (run in the DEV Add Purchase browser console at each test width)</summary>
