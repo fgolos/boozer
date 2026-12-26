@@ -4,8 +4,9 @@
 
 **Boozer DEV is on plugin 1.1.9, protocol 0.5.3, MCP server 0.4.0 (deployed
 from `24671be`, PR #75) with refreshed App tools. Production stays on plugin
-1.1.5, protocol 0.4.9. Conversational acceptance (targeted UAT round 4, A29
-first) is pending.**
+1.1.5, protocol 0.4.9. The `sections` projection is technically accepted on
+DEV (UAT round 4 A29, 2026-12-26: one Wishlist-only call, 48 s vs 337 s);
+overall conversational acceptance (remaining round 4 cases) is pending.**
 
 UAT round 3 A29 took 337 seconds partly because Wishlist review read the full
 `get_import_context` (about 144 KB on DEV: history 90 KB, items 43 KB) and
@@ -79,8 +80,10 @@ PRs #73, #74 and #75 (`dev` at `24671be`):
    single sections: `history` 85,202, `items` 40,756, `stores` 7,475,
    `categories` 1,016, `aliases` 86. (The earlier 144 KB figure measured
    PostgreSQL's spaced `jsonb` text.) End-to-end confirmation through ChatGPT
-   is left to A29.
-7. The owner runs targeted UAT round 4, A29 first.
+   is left to A29 (passed 2026-12-26, see
+   [AI_REGRESSION_SUITE.md](AI_REGRESSION_SUITE.md)).
+7. The owner runs targeted UAT round 4, A29 first (A29 and A32 recorded
+   2026-12-26; remaining cases pending).
 
 ## Consolidated protocol 0.5.2 (#65, DEV release 1.1.8, 2026-12-25)
 

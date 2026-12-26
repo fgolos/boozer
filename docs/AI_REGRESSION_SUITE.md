@@ -413,6 +413,43 @@ change:
 - A37: control for the practical stopping condition.
 - A38 and A41: server regression controls (snapshot, aliases).
 
+### UAT round 4 (2026-12-26): DEV plugin 1.1.9, protocol 0.5.3
+
+Model GPT-6.2 Sol Instant, MCP server 0.4.0 (plugin published and tools
+refreshed 2026-12-25, see [the release record](BOOZER_PLUGIN_RELEASE.md)).
+Owner-graded from the conversational answers and ChatGPT's technical audits;
+times are end to end. Initial targeted cases so far; the remaining round 4
+cases above are pending.
+
+| ID | Result | Round 3 | Evidence |
+| --- | --- | --- | --- |
+| A29 | PASS (observations, 48 s) | FAIL (337 s) | Exactly one `get_import_context` call with `sections: ["wishlist"]`; the result held only `environment`, `contract_version` and `wishlist`, with all four Wishlist entries. No other context sections, repeated context reads or truncated context response. |
+| A32 | PASS (observations, 26 s) | PASS (observations, 43 s) | One batch `search_offers` call with three queries, every discovered result page retrieved, six independent `calculate_order_cost` calls in parallel with correct totals, channels, fees and minimum-order checks. No `get_import_context` call, no writes, no server regression. |
+
+**Targeted context projection: technically accepted on DEV.** A29 is the first
+authenticated end-to-end confirmation through ChatGPT of the MCP 0.4.0
+`sections` projection (#70), adding to the pre-publication handler comparison
+in the release record: the assistant requested only the Wishlist, received
+only the Wishlist with the required metadata, and the case completed about
+seven times faster than in round 3 (48 s vs 337 s). This accepts the server
+change only. Overall conversational acceptance (#45, #48, #65) still needs
+the remaining round 4 regression controls and the three-fresh-chat robustness
+repeats.
+
+A32 made no `get_import_context` call, so its faster time (26 s vs 43 s) is
+not attributable to the `sections` change; its cause is not established.
+
+Remaining conversational observations (#65; no server defect identified):
+
+- **A29:** incomplete category discovery for bourbon and Appleton; the saved
+  Monin link was not checked; Old Virginia results were omitted; a
+  same-retailer purchase opportunity was missed; search audit metadata
+  (coverage, snapshot, partial warnings) was only partly preserved in the
+  answer.
+- **A32:** unsupported external alcohol-sales information again, with no
+  external search call made (same class as A26 and A34 in round 3); source
+  coverage incompletely disclosed.
+
 ## Future automation
 
 Extend the existing small validators only when repeated evidence reveals a gap. If the platform later offers economical repeatable model evaluation with tool tracing, evaluate the same cases across protocol/model releases. Never treat a mocked backend response or a hand-authored expected trace as a live end-to-end pass. Keep no credentials, private receipts, or personal purchase IDs in Git.
