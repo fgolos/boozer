@@ -8,6 +8,14 @@
 > checks passed. Deployment, promotion and rollback are described in the
 > [DEV deployment runbook](VERCEL_DEV_DEPLOYMENT.md).
 
+> **Scout Production release (#45, 2026-12-26):** Production runs `main`
+> `e602ae4` (MCP `0.4.0`) in `fra1`, with Production plugin `1.1.9`
+> (protocol `0.5.3`) and 11 refreshed tools. IDs, hashes, checks and
+> rollback are in [BOOZER_PLUGIN_RELEASE.md](BOOZER_PLUGIN_RELEASE.md).
+> Signed-in Production read-only acceptance P01–P05 passed the same day; see
+> [AI_REGRESSION_SUITE.md](AI_REGRESSION_SUITE.md). Standalone Scout remains
+> the fallback until the owner confirms retirement (#45).
+
 > **Targeted import context (#70, DEV release 2026-12-25):** MCP `0.4.0` adds an optional
 > `sections` argument to `get_import_context` (a unique, non-empty subset of
 > `items`, `stores`, `categories`, `wishlist`, `aliases`, `history`). The
@@ -23,9 +31,9 @@
 > Technically accepted on DEV by UAT round 4 A29 (2026-12-26): one
 > Wishlist-only call returning only the required metadata and Wishlist, 48 s vs
 > 337 s; see [AI_REGRESSION_SUITE.md](AI_REGRESSION_SUITE.md). Round 4 also
-> confirmed stable snapshots and retailer aliases end to end. Overall
-> conversational acceptance and Production promotion remain open (#45, #65;
-> [promotion checklist](BOOZER_PLUGIN_RELEASE.md)).
+> confirmed stable snapshots and retailer aliases end to end. Promoted to
+> Production on 2026-12-26 (see the release note above). Overall
+> conversational acceptance remains open (#45, #65).
 
 > **Scout UAT round 2 fixes (#70):** MCP `0.3.2` resolves exact retailer ID
 > aliases in `calculate_order_cost` (`promo` → `epromo`, display-name slugs;

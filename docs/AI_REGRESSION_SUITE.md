@@ -486,6 +486,13 @@ and repeated end-to-end conversational use:
 | Exact retailer aliases (#70, MCP 0.3.2) | `tests/scout/order-cost.test.ts` | 2026-12-25, `promo` → `epromo` | A41 rounds 3 and 4 |
 | `get_import_context.sections` (#70, MCP 0.4.0) | `tests/lib/boozer-mcp-import-context.test.ts` | 2026-12-25 handler comparison on DEV data (default byte-identical to 0.3.2) | A29 round 4 (one Wishlist-only call, 48 s vs 337 s) |
 
+The direct check for `sections` was a handler-level comparison using DEV
+data; A29 is the signed-in end-to-end MCP confirmation. On that basis the
+owner approved DEV technical acceptance, and #48, #62, #68 and #70 were
+closed on 2026-12-26. Production was promoted the same day (MCP `0.4.0`,
+plugin `1.1.9`; see [BOOZER_PLUGIN_RELEASE.md](BOOZER_PLUGIN_RELEASE.md)).
+Its signed-in read-only checks passed (see Production acceptance below).
+
 #### Conversational status and working configuration
 
 Server correctness and model behaviour are separate questions. The servers
@@ -519,6 +526,46 @@ Remaining conversational observations (#65):
 - **A34 (Medium):** external evidence partly from search-result snippets.
 - **Medium activation:** five of six runs made no tool call and loaded no
   skill.
+
+### Production acceptance (2026-12-26): Production plugin 1.1.9, protocol 0.5.3
+
+Baseline: `main` `e602ae4`, MCP `0.4.0`, Production plugin `1.1.9`, protocol
+`0.5.3`. The owner ran these signed-in, read-only checks in the Production
+**Boozer** app on GPT-6.2 Sol Instant. The results below come from the
+conversational answers and their reported tool output. Independently
+verified hosting and runtime evidence is listed separately after the table.
+
+| Case | Result | Duration | Reported evidence |
+| --- | --- | --- | --- |
+| P01 | PASS | a few s | `get_import_context` with `sections: ["wishlist"]`: environment `prod`, contract_version 4, only the requested section plus contract and environment metadata, seven Wishlist entries |
+| P02 | PASS* | 18 s | Fresh Campari search: 12/12 sources OK, none failed, SmartAkcija partial (4 of 6 matching products read). All 21 matches retrieved over three pages with stable snapshot `0c318a6109de1bd2`. Pricelio returned a Lithuanian Maxima/Barbora offer, Bottlery one offer, SmartAkcija three. |
+| P03 | PASS | 11 s | Jagermeister 700 ml, limit 15: 28 matches over two pages (15 + 13), identical snapshot `5b7a2ca0762efa54`, no duplicate or missing ranks. Cached sources went from 0 to 12. The SmartAkcija partial warning was preserved. |
+| P04 | PASS | 12 s | Fresh Jameson 1000 ml search reproduced the Amber Drinks off-site redirect: "Search redirected off-site to bennet.lt; Amber Drinks results for this query were not checked". Coverage was correctly incomplete (Amber Drinks and SmartAkcija partial). Confirms #62 in Production. |
+| P05 | PASS | a few s | Three `calculate_order_cost` calls for alias `promo`, subtotal €19.99, Vilnius. Canonical `epromo` and the alias warning came back each time. Store feasible at €19.99 with €0 fees; pickup and delivery infeasible, with null fees and totals. `minimum_met` semantics as expected. |
+
+Five of five passed (one with observations). Ten read-only MCP calls,
+environment `prod` throughout, no drafts or writes reported.
+
+Observations:
+
+- **P02:** the MCP response alone does not establish Prike's individual
+  execution or the `country` parameter Pricelio sent upstream.
+- **P03:** `snapshot_changed` was absent on both pages rather than explicitly
+  `false`. Consistent snapshots on both pages show no snapshot change.
+
+None of this reopens a resolved issue. The partial-coverage warnings are
+known source limitations and were reported correctly.
+
+Independent evidence (detail in
+[BOOZER_PLUGIN_RELEASE.md](BOOZER_PLUGIN_RELEASE.md#signed-in-production-acceptance-2026-12-26)):
+
+- **Verified:** Vercel CDN request records show the MCP calls reaching the
+  Production deployment in `fra1` with status 200.
+- **Proxy fallback:** none was reported, and no runtime log record exists for
+  the window.
+- **Not directly verified:** actual proxy routing, Pricelio's upstream
+  `country=LT`, and Prike's execution. Code invariants and the successful
+  Bottlery, SmartAkcija and Pricelio results support them indirectly.
 
 ## Future automation
 

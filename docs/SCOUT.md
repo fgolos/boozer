@@ -278,8 +278,9 @@ Standalone Scout used the names `NORD_SOCKS_*`, `CACHE_DIR` and
 `dev` for DEV, never project-wide Preview (see
 [the DEV deployment runbook](VERCEL_DEV_DEPLOYMENT.md)). Without them,
 Pricelio, Bottlery and SmartAkcija are expected to fail with `access` errors
-on Vercel, while Prike goes direct. Production needs its own values only when
-Scout is promoted.
+on Vercel, while Prike goes direct. Production has its own values, stored as
+Sensitive variables scoped to Production only (configured for the
+2026-12-26 promotion).
 
 ## Hosting notes
 
