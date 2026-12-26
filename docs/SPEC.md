@@ -185,7 +185,7 @@ Type-ahead/select inputs use aligned action-language placeholders:
 - `PageHeader` shows a left-aligned title and a right-aligned sign-out action within the same content width as the page. On Home, a `Scout` action with a search icon sits before Sign out.
 - A DEV badge appears in page headers and sign-in only for Vercel Preview deployments built from the trusted `dev` branch. Production and feature previews do not show it.
 - Create/edit forms show `Cancel` as the rightmost action, returning to `returnTo` when supplied or the corresponding list otherwise (Home for purchases created from the wishlist).
-- Header and form actions keep a minimum 44px touch target; the fixed form action bar retains the bottom safe-area inset.
+- Header and form actions keep a minimum 44px touch target; the fixed form action bar retains the bottom safe-area inset. Error messages in the bar reserve additional scroll space so the last field stays reachable.
 - A stable scrollbar gutter keeps aligned controls from shifting between short and long pages.
 - Item/store detail pages are editable forms, so their titles are `Edit Item` and `Edit Store`.
 - The redundant header home icon is removed; Home remains available in bottom navigation.

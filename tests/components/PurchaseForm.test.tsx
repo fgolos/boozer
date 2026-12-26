@@ -157,6 +157,35 @@ describe('PurchaseForm', () => {
     expect(mocks.createPurchase).not.toHaveBeenCalled()
   })
 
+  it('reserves space for validation feedback even when the message wraps', async () => {
+    let height = 46
+    let onResize: (() => void) | undefined
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(listener: () => void) { onResize = listener }
+      observe() {}
+      disconnect() {}
+    })
+    const originalRect = HTMLElement.prototype.getBoundingClientRect
+    const measure = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return this.querySelector(':scope > [role="alert"]') ? new DOMRect(0, 0, 240, height) : originalRect.call(this)
+    })
+    try {
+      const { container } = render(<PurchaseForm mode="create" cancelHref="/purchases" />)
+      await userEvent.click(screen.getByRole('button', { name: 'Save purchase' }))
+      expect(screen.getByRole('alert').textContent).toBe('Store is required.')
+      const spacer = container.querySelector<HTMLElement>('form > [aria-hidden="true"]')
+      expect(spacer?.style.height).toBe('46px')
+
+      height = 66
+      onResize?.()
+      expect(spacer?.style.height).toBe('66px')
+      expect(mocks.createPurchase).not.toHaveBeenCalled()
+    } finally {
+      measure.mockRestore()
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('rejects zero and negative prices as out of range', async () => {
     const user = userEvent.setup()
 
