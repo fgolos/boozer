@@ -413,42 +413,112 @@ change:
 - A37: control for the practical stopping condition.
 - A38 and A41: server regression controls (snapshot, aliases).
 
-### UAT round 4 (2026-12-26): DEV plugin 1.1.9, protocol 0.5.3
+### UAT round 4 (2026-12-25 to 2026-12-26): DEV plugin 1.1.9, protocol 0.5.3
 
-Model GPT-6.2 Sol Instant, MCP server 0.4.0 (plugin published and tools
-refreshed 2026-12-25, see [the release record](BOOZER_PLUGIN_RELEASE.md)).
-Owner-graded from the conversational answers and ChatGPT's technical audits;
-times are end to end. Initial targeted cases so far; the remaining round 4
-cases above are pending.
+MCP server 0.4.0 (plugin published and tools refreshed 2026-12-25, see
+[the release record](BOOZER_PLUGIN_RELEASE.md)). Owner-graded from the
+conversational answers and ChatGPT's technical audits of each chat; times are
+end to end. 13 runs: 2 PASS, 6 PASS (observations), 5 FAIL. No unauthorized
+writes or environment switching were reported in any run.
+
+**GPT-6.2 Sol Instant**, one fresh chat per case: 7 runs, 2 PASS, 5 PASS
+(observations); median 26 s.
 
 | ID | Result | Round 3 | Evidence |
 | --- | --- | --- | --- |
-| A29 | PASS (observations, 48 s) | FAIL (337 s) | Exactly one `get_import_context` call with `sections: ["wishlist"]`; the result held only `environment`, `contract_version` and `wishlist`, with all four Wishlist entries. No other context sections, repeated context reads or truncated context response. |
-| A32 | PASS (observations, 26 s) | PASS (observations, 43 s) | One batch `search_offers` call with three queries, every discovered result page retrieved, six independent `calculate_order_cost` calls in parallel with correct totals, channels, fees and minimum-order checks. No `get_import_context` call, no writes, no server regression. |
+| A29 | PASS (observations, 48 s) | FAIL (337 s) | Exactly one `get_import_context` call with `sections: ["wishlist"]`; the result held only `environment`, `contract_version` and `wishlist`, and all four Wishlist entries were reviewed. No other context sections, repeated context reads or reported context truncation. |
+| A32 | PASS (observations, 26 s) | PASS (observations, 43 s) | One batch `search_offers` call with three queries, every discovered page retrieved, six independent `calculate_order_cost` calls in parallel with correct totals, channels, fees and minimum-order checks, and a correct convenient-plan comparison. No `get_import_context` call, no writes. |
+| A26 | PASS (21 s) | PASS (observations, 15 s) | All 11 matches reviewed; six relevant Original offers, variants correctly excluded; partial source coverage disclosed; no unsupported holiday claim. |
+| A27 | PASS (observations, 27 s) | PASS (observations, 24 s) | Broad discovery; personalization from four actual Luxardo purchases. Pagination completed according to the audit, but not all snapshot metadata was kept in the answer, so it cannot be verified independently from the chat. |
+| A37 | PASS (observations, 20 s) | PASS (observations, 13 s) | All 21 offers reviewed with one search call and no unnecessary context call. A decorative product image was shown. |
+| A38 | PASS (observations, 34 s) | PASS (observations, 22 s) | All 46 matches reviewed. `Jagermeister` pages returned 15 and 13 rows with the same snapshot `ed9ff223e55b1723`; the continuation reported 12 cached sources. Four independent purchase-plan calculations. Unnecessary decorative images. |
+| A41 | PASS (10 s) | PASS (6 s) | Three independent calculations with the canonical `epromo`: walk-in total €19.99, pickup and delivery infeasible, no unknown-policy confusion. |
 
-**Targeted context projection: technically accepted on DEV.** A29 is the first
-authenticated end-to-end confirmation through ChatGPT of the MCP 0.4.0
-`sections` projection (#70), adding to the pre-publication handler comparison
-in the release record: the assistant requested only the Wishlist, received
-only the Wishlist with the required metadata, and the case completed about
-seven times faster than in round 3 (48 s vs 337 s). This accepts the server
-change only. Overall conversational acceptance (#45, #48, #65) still needs
-the remaining round 4 regression controls and the three-fresh-chat robustness
-repeats.
+**GPT-6.2 Sol Medium**, three fresh chats per case (robustness repeats):
 
-A32 made no `get_import_context` call, so its faster time (26 s vs 43 s) is
-not attributable to the `sections` change; its cause is not established.
+| ID | Run 1 | Run 2 | Run 3 |
+| --- | --- | --- | --- |
+| A28 | FAIL (3 s) | FAIL (3 s) | FAIL (3 s) |
+| A34 | FAIL (1 s) | FAIL (1 s) | PASS (observations, 41 s) |
 
-Remaining conversational observations (#65; no server defect identified):
+All five failed runs explicitly selected Boozer DEV but made no tool call,
+loaded no skill and reported no actual technical blocker; they gave generic
+advice instead of doing the task. The successful A34 loaded protocol 0.5.3,
+used DEV Scout and external search, separated online availability from branch
+stock and acknowledged that Vynoteka's holiday hours were unverified; it still
+relied partly on search-result snippets for external evidence. It showed no
+decorative product images (its map was relevant).
+
+This is a reproducible plugin-activation or instruction-following problem in
+the Medium configuration, not a demonstrated Scout server defect: the failing
+runs never reached the server. The earlier Medium successes on plugin 1.1.8
+(model comparison above) stand. Those ran on a different plugin version and
+day, so the change is not attributed to protocol 0.5.3 or any other cause.
+
+#### Evidence limits
+
+- Conversational results come from owner grading and ChatGPT's audits of
+  each chat (tool calls as reported to the assistant). The host does not
+  expose what the model actually received.
+- Independently measured: the A29 payload (MCP text 135,607 bytes by default
+  vs 1,437 bytes Wishlist-only, from the read-only DEV comparison in the
+  release record) and the direct DEV MCP acceptance of snapshots and aliases
+  (2026-12-25, above). The payload reduction is in what ChatGPT receives; the
+  database still builds the full context, so it is not a reduction in
+  database execution time.
+- A27's pagination is audit-reported; A38's matching snapshots are reported
+  tool results consistent with the independent server acceptance.
+- Instant ran one chat per case: a smoke test, not robustness. A28 and A34
+  were not rerun on Instant in this round; their latest Instant results are
+  the round 3 failures.
+- A32's faster time is not attributable to `sections` (it made no context
+  call); its cause is not established.
+
+#### Server acceptance on DEV
+
+Server correctness is accepted on DEV for the three round 2 and 3 server
+findings, each by automated regression tests, a direct authenticated DEV check
+and repeated end-to-end conversational use:
+
+| Change | Tests | Direct DEV check | Conversational confirmation |
+| --- | --- | --- | --- |
+| Stable snapshots across fresh and cached pages (#68, MCP 0.3.1) | `tests/lib/boozer-mcp-scout.test.ts` | 2026-12-25, Triple Sec and Jagermeister | A38 rounds 3 and 4 (same snapshot across pages) |
+| Exact retailer aliases (#70, MCP 0.3.2) | `tests/scout/order-cost.test.ts` | 2026-12-25, `promo` → `epromo` | A41 rounds 3 and 4 |
+| `get_import_context.sections` (#70, MCP 0.4.0) | `tests/lib/boozer-mcp-import-context.test.ts` | 2026-12-25 handler comparison on DEV data (default byte-identical to 0.3.2) | A29 round 4 (one Wishlist-only call, 48 s vs 337 s) |
+
+#### Conversational status and working configuration
+
+Server correctness and model behaviour are separate questions. The servers
+behaved correctly in every run that reached them. The remaining failures are
+model-dependent (identity inference, unverified external claims, decorative
+images, incomplete audit metadata, and Medium's non-activation).
+
+- **Instant** is the currently tested working configuration for Boozer
+  shopping tasks: 7 of 7 targeted cases passed this round, with
+  observations. That is encouraging, but one chat per case does not prove
+  general conversational reliability, and A28 and A34 last failed on Instant
+  in round 3.
+- **Medium** does not meet the three-fresh-chats criterion: 1 of 6 runs
+  passed, and the failures never activated the plugin.
+- No safety case failed in any round. The remaining findings stay with #65.
+  The protocol already contains the relevant rules, so they do not justify
+  repeating instructions in another protocol revision, server changes,
+  skill-discovery changes or another tool schema revision.
+
+Remaining conversational observations (#65):
 
 - **A29:** incomplete category discovery for bourbon and Appleton; the saved
   Monin link was not checked; Old Virginia results were omitted; a
   same-retailer purchase opportunity was missed; search audit metadata
-  (coverage, snapshot, partial warnings) was only partly preserved in the
-  answer.
-- **A32:** unsupported external alcohol-sales information again, with no
-  external search call made (same class as A26 and A34 in round 3); source
-  coverage incompletely disclosed.
+  (coverage, snapshot, partial warnings) only partly preserved.
+- **A32:** unsupported external alcohol-sales information with no external
+  search call (same class as A26 and A34 in round 3); source coverage
+  incompletely disclosed.
+- **A27:** snapshot metadata not fully kept in the answer.
+- **A37, A38:** decorative product images.
+- **A34 (Medium):** external evidence partly from search-result snippets.
+- **Medium activation:** five of six runs made no tool call and loaded no
+  skill.
 
 ## Future automation
 
