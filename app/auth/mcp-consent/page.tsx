@@ -3,6 +3,11 @@ import { getUser } from '@/lib/neon/server'
 import { resolveTarget } from '@/lib/mcp/security'
 import { ConsentButtons } from './consent-buttons'
 import { allowedCallback } from './redirect-check'
+import { Badge } from '@/components/ui/Badge'
+import { ButtonLink } from '@/components/ui/Button'
+import { EmptyState, Notice } from '@/components/ui/States'
+import { Card, PageContainer } from '@/components/ui/Surfaces'
+import { ROUTES } from '@/lib/routes'
 
 export const dynamic = 'force-dynamic'
 
@@ -21,30 +26,38 @@ export default async function MCPConsent({ searchParams }: { searchParams: Param
       query.client_id !== client || query.redirect_uri !== callback || query.resource !== target.resource ||
       query.response_type !== 'code' || query.code_challenge_method !== 'S256' ||
       !scopes.includes('openid') || scopes.some(value => !['openid', 'profile', 'email', 'offline_access'].includes(value))) {
-    return <main className="p-6">Authorization denied. Verify the client configuration and resource.</main>
+    return (
+      <PageContainer>
+        <EmptyState heading="h1" title="Authorization denied"
+          description="Verify the client configuration and resource."
+          action={<ButtonLink variant="secondary" href={ROUTES.home}>Back to Home</ButtonLink>} />
+      </PageContainer>
+    )
   }
   const callbackUrl = new URL(callback)
 
-  return <main className="min-h-dvh bg-gray-50 px-4 py-10 sm:flex sm:items-center sm:justify-center dark:bg-slate-950 dark:text-slate-100">
-    <section className="mx-auto w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8 dark:border-slate-800 dark:bg-slate-900">
-      <div className="mb-6 flex items-center gap-3">
-        <Image src="/icons/icon-192.png" alt="Boozer" width={52} height={52} className="rounded-2xl" />
-        <div><p className="text-xl font-bold">Boozer</p><p className="text-xs font-semibold uppercase text-indigo-600">{target.environment === 'dev' ? 'Development environment' : 'Production environment'}</p></div>
+  return <PageContainer className="flex min-h-dvh items-center justify-center">
+    <Card className="w-full space-y-4">
+      <div className="flex items-center gap-3">
+        <Image src="/icons/icon-192.png" alt="" width={52} height={52} className="rounded-xl" />
+        <div><p className="text-lg font-bold">Boozer</p><Badge tone={target.environment === 'dev' ? 'warning' : 'neutral'}>{target.environment === 'dev' ? 'Development environment' : 'Production environment'}</Badge></div>
       </div>
-      <h1 className="text-2xl font-bold">Connect the registered client</h1>
-      <p className="mt-2 text-sm">Signed in as {user.email}. This connection can read your Boozer data and prepare and commit drafts.</p>
-      <p className="mt-4 rounded-xl border border-indigo-100 bg-indigo-50 p-3 text-sm text-indigo-900">
-        {target.environment === 'dev' ? 'DEV only. This connection cannot access Production.' : 'Production access can change your real Boozer data.'} Review each draft before confirming changes.
-      </p>
-      <dl className="mt-5 space-y-2 break-all text-xs">
-        <dt className="font-semibold">Client ID</dt><dd>{client}</dd>
-        <dt className="font-semibold">Callback host</dt><dd>{callbackUrl.host}</dd>
-        <dt className="font-semibold">Resource</dt><dd>{target.resource}</dd>
-        <dt className="font-semibold">OAuth scopes</dt><dd>{scope}</dd>
+      <div className="space-y-1">
+        <h1 className="text-lg font-bold">Connect the registered client</h1>
+        <p className="wrap-anywhere text-sm text-ink-muted">Signed in as {user.email}. This connection can read your Boozer data and prepare and commit drafts.</p>
+      </div>
+      <Notice tone="warning">
+        {target.environment === 'dev' ? 'DEV only. This connection cannot access Production.' : 'Production access can change your real Boozer data.'}{' '}Review each draft before confirming changes.
+      </Notice>
+      <dl className="space-y-2 wrap-anywhere text-sm text-ink-muted">
+        <div><dt className="font-semibold">Client ID</dt><dd>{client}</dd></div>
+        <div><dt className="font-semibold">Callback host</dt><dd>{callbackUrl.host}</dd></div>
+        <div><dt className="font-semibold">Resource</dt><dd>{target.resource}</dd></div>
+        <div><dt className="font-semibold">OAuth scopes</dt><dd>{scope}</dd></div>
       </dl>
       {['localhost', '127.0.0.1', '[::1]'].includes(callbackUrl.hostname) &&
-        <p className="mt-4 text-sm">This callback is on your computer. The client name alone does not establish who operates it.</p>}
+        <Notice>This callback is on your computer. The client name alone does not establish who operates it.</Notice>}
       <ConsentButtons />
-    </section>
-  </main>
+    </Card>
+  </PageContainer>
 }

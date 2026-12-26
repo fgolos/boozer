@@ -1,4 +1,5 @@
 import ScoutLink from '@/components/ScoutLink'
+import { DevBadge } from '@/components/ui/DevBadge'
 import type { ReactNode } from 'react'
 import { ROUTES, route } from '@/lib/routes'
 
@@ -28,6 +29,7 @@ export default function PageHeader({
         </div>
 
         <div className="flex shrink-0 items-center gap-3">
+          <DevBadge />
           {scout && (
             <ScoutLink
               href={route.scout(undefined, { returnTo: scout })}

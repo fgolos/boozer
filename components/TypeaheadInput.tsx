@@ -5,6 +5,7 @@ import Link from 'next/link'
 import InlineField, { inlineFieldTrailingClass } from '@/components/InlineField'
 
 type Props<T> = {
+  id?: string
   value: string
   onChange: (value: string) => void
   placeholder?: string
@@ -24,6 +25,7 @@ type Props<T> = {
 }
 
 export default function TypeaheadInput<T>({
+  id,
   value,
   onChange,
   placeholder,
@@ -87,6 +89,7 @@ export default function TypeaheadInput<T>({
   return (
     <div ref={containerRef} className="relative">
       <InlineField
+        id={id}
         type="text"
         value={value}
         onChange={(e) => {
@@ -160,7 +163,7 @@ export default function TypeaheadInput<T>({
         statusTone === 'muted' && statusLink ? (
           <Link
             href={statusLink}
-            className={`${inlineFieldTrailingClass} text-indigo-500 hover:underline`}
+            className={`ui-focus ${inlineFieldTrailingClass} text-brand-strong underline`}
             onClick={(e) => e.stopPropagation()}
           >
             {statusText}
@@ -168,7 +171,7 @@ export default function TypeaheadInput<T>({
         ) : (
           <span
             className={`pointer-events-none ${inlineFieldTrailingClass} ${
-              statusTone === 'new' ? 'text-amber-600' : 'text-gray-400'
+              statusTone === 'new' ? 'text-warning' : 'text-ink-subtle'
             }`}
           >
             {statusText}
@@ -181,7 +184,7 @@ export default function TypeaheadInput<T>({
         <div
           id={listboxId}
           role="listbox"
-          className="absolute z-50 mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-lg max-h-52 overflow-y-auto"
+          className="absolute z-50 mt-1 max-h-52 w-full overflow-y-auto rounded-xl border border-line bg-surface shadow-lg"
         >
           {options.length === 0 && emptyContent}
           {options.map((option, index) => {
@@ -201,8 +204,8 @@ export default function TypeaheadInput<T>({
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => handleSelect(option)}
                 onMouseEnter={() => setHighlightedIndex(index)}
-                className={`w-full text-left px-3 py-2 text-sm transition-colors ${
-                  highlighted ? 'bg-indigo-100' : 'hover:bg-indigo-50'
+                className={`ui-focus min-h-11 w-full px-3 py-2 text-left text-sm transition-colors ${
+                  highlighted ? 'bg-brand-soft' : 'hover:bg-canvas'
                 }`}
               >
                 {renderOption(option, highlighted)}

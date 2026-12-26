@@ -8,6 +8,7 @@ import TypeaheadInput from './TypeaheadInput'
 type Suggestion = { item: Item }
 
 type Props = {
+  id?: string
   value: string
   onChange: (value: string) => void
   onItemSelect?: (item: Item) => void
@@ -18,6 +19,7 @@ type Props = {
 }
 
 export default function ItemTypeaheadInput({
+  id,
   value,
   onChange,
   onItemSelect,
@@ -55,6 +57,7 @@ export default function ItemTypeaheadInput({
 
   return (
     <TypeaheadInput
+      id={id}
       value={value}
       onChange={onChange}
       placeholder={placeholder}
@@ -64,7 +67,7 @@ export default function ItemTypeaheadInput({
         <span className="flex items-center gap-2 w-full">
           <span className="truncate">{s.item.name}</span>
           {s.item.category && (
-            <span className="text-xs text-gray-400 ml-auto shrink-0">{s.item.category}</span>
+            <span className="ml-auto max-w-[45%] shrink-0 truncate text-xs text-ink-subtle">{s.item.category}</span>
           )}
         </span>
       )}

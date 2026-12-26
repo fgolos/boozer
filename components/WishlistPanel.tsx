@@ -1,14 +1,18 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
-import Link from 'next/link'
+import { useEffect, useId, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
-import LinkifiedText, { splitLinkifiedText } from '@/components/LinkifiedText'
-import ErrorAlert from '@/components/ErrorAlert'
+import LinkifiedText from '@/components/LinkifiedText'
+import { Badge } from '@/components/ui/Badge'
+import { Button, ButtonLink } from '@/components/ui/Button'
+import { Input, Label, Textarea } from '@/components/ui/Field'
+import { InlineError } from '@/components/ui/States'
 import ScoutLink from '@/components/ScoutLink'
 import { createWishlistEntry, deleteWishlistEntry, updateWishlistEntry } from '@/lib/actions/wishlist'
 import type { WishlistEntry } from '@/lib/types'
 import { route } from '@/lib/routes'
+import { splitLinkifiedText } from '@/lib/linkified-text'
+import { getLeadingWishlistPrice } from '@/lib/wishlist-prefill'
 
 type Props = {
   entries: WishlistEntry[]
@@ -29,7 +33,7 @@ type AutoGrowingTextareaProps = {
   value: string
   onChange: (value: string) => void
   autoFocus: boolean
-  ariaLabel: string
+  id: string
   disabled?: boolean
 }
 
@@ -37,7 +41,7 @@ function AutoGrowingTextarea({
   value,
   onChange,
   autoFocus,
-  ariaLabel,
+  id,
   disabled,
 }: AutoGrowingTextareaProps) {
   const ref = useRef<HTMLTextAreaElement>(null)
@@ -79,16 +83,16 @@ function AutoGrowingTextarea({
   }, [value])
 
   return (
-    <textarea
+    <Textarea
       ref={ref}
+      id={id}
       value={value}
       onChange={(event) => onChange(event.target.value)}
       autoFocus={autoFocus}
       rows={1}
       placeholder="Add notes"
-      aria-label={ariaLabel}
       disabled={disabled}
-      className="block min-h-11 w-full resize-none rounded-lg border border-gray-300 px-3 py-2 text-base leading-5 text-gray-700 focus:outline-2 focus:outline-indigo-600"
+      className="resize-none leading-5"
     />
   )
 }
@@ -104,11 +108,11 @@ function wishlistLinkText(url: string) {
   }
 }
 
-const linkStyle = "relative z-10 text-indigo-700 underline underline-offset-2 after:content-['↗'] after:ml-0.5 after:text-xs focus-visible:outline-2"
+const linkStyle = "ui-focus relative z-10 text-brand-strong underline underline-offset-2 after:content-['↗'] after:ml-0.5 after:text-xs"
 
 function WishlistNoteLine({ line, preview = false }: { line: string; preview?: boolean }) {
   // Only emphasize a price already at the start. Never infer an offer from the rest of the note.
-  const price = line.match(/^\d+(?:[.,]\d{1,2})?\s?€(?=\s|$)/)?.[0]
+  const price = getLeadingWishlistPrice(line)
   let text = line.slice(price?.length ?? 0)
   if (preview) {
     const parts = splitLinkifiedText(text)
@@ -149,6 +153,7 @@ type FormProps = {
 }
 
 export function WishlistForm({ entry, initial, saving, disabled, cancelable = !!entry, submitLabel, onSave, onCancel }: FormProps) {
+  const id = useId()
   const [text, setText] = useState(initial?.text ?? entry?.text ?? '')
   const [notes, setNotes] = useState(initial?.notes ?? entry?.notes ?? '')
   const [showNotes, setShowNotes] = useState(!!entry || !!initial?.notes)
@@ -172,41 +177,44 @@ export function WishlistForm({ entry, initial, saving, disabled, cancelable = !!
         }
       }}
     >
-      <input
+      <Label htmlFor={`${id}-name`} className="sr-only">{entry ? 'Wishlist item name' : 'New wishlist item'}</Label>
+      <Input
+        id={`${id}-name`}
         autoFocus
-        aria-label={entry ? 'Wishlist item name' : 'New wishlist item'}
         placeholder="Wishlist item…"
         value={text}
         onChange={(event) => setText(event.target.value)}
         disabled={saving}
-        className="min-h-11 w-full rounded-lg border border-gray-300 px-3 text-base focus:outline-2 focus:outline-indigo-600"
       />
       {showNotes && (
-        <AutoGrowingTextarea
-          autoFocus={!entry}
-          value={notes}
-          onChange={setNotes}
-          ariaLabel={entry ? 'Wishlist notes' : 'New wishlist item notes'}
-          disabled={saving}
-        />
+        <div>
+          <Label htmlFor={`${id}-notes`} className="sr-only">{entry ? 'Wishlist notes' : 'New wishlist item notes'}</Label>
+          <AutoGrowingTextarea
+            id={`${id}-notes`}
+            autoFocus={!entry}
+            value={notes}
+            onChange={setNotes}
+            disabled={saving}
+          />
+        </div>
       )}
-      <div className="flex justify-between gap-3 text-sm font-semibold">
+      <div className="flex justify-between gap-3">
         {!showNotes && (
-          <button type="button" disabled={saving} onClick={() => setShowNotes(true)} className="min-h-11 text-gray-600">
+          <Button variant="ghost" disabled={saving} onClick={() => setShowNotes(true)}>
             + Add notes
-          </button>
+          </Button>
         )}
-        <button
+        <Button
           type="submit"
           disabled={disabled || !text.trim()}
-          className={`min-h-11 rounded-xl bg-indigo-600 px-5 text-white disabled:opacity-50 ${showNotes ? 'flex-1' : ''}`}
+          className={showNotes ? 'flex-1' : ''}
         >
           {saving ? 'Saving…' : submitLabel ?? (entry ? 'Save' : 'Add')}
-        </button>
+        </Button>
         {cancelable && (
-          <button type="button" disabled={saving} onClick={onCancel} className="min-h-11 rounded-xl border border-gray-300 px-4 text-gray-700">
+          <Button variant="secondary" disabled={saving} onClick={onCancel}>
             Cancel
-          </button>
+          </Button>
         )}
       </div>
     </form>
@@ -255,7 +263,7 @@ function WishlistRow({ entry, canEdit, busy, onEdit, onDelete, error, children }
               aria-expanded={expanded}
               aria-controls={detailsId}
               onClick={() => setExpanded(!expanded)}
-              className="absolute inset-0 cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-600"
+              className="ui-focus absolute inset-0 cursor-pointer"
             />
             <div className="min-w-0 flex-1 space-y-1">
               <div id={titleId} aria-hidden="true" className="text-base leading-5 font-medium [overflow-wrap:anywhere]">
@@ -273,27 +281,27 @@ function WishlistRow({ entry, canEdit, busy, onEdit, onDelete, error, children }
                     {details.map((line, index) => <WishlistNoteLine key={index} line={line} />)}
                   </div>
                 )}
-                <Link
+                <ButtonLink
                   href={route.purchaseNewFromWishlist(entry.text, entry.id, pathname)}
                   aria-label={`Record purchase of ${entry.text}`}
-                  className="flex min-h-11 items-center justify-center rounded-xl bg-indigo-600 font-semibold text-white active:bg-indigo-800"
+                  className="w-full"
                 >
                   Record purchase
-                </Link>
+                </ButtonLink>
                 <div className="mt-1 flex justify-between font-medium">
                   <button
                     type="button"
                     onClick={onEdit}
                     disabled={!canEdit}
                     aria-label={`Edit ${entry.text}`}
-                    className="min-h-11 min-w-11 px-2 text-gray-700 disabled:opacity-50"
+                    className="ui-focus min-h-11 min-w-11 px-2 text-ink-muted disabled:opacity-50"
                   >
                     Edit
                   </button>
                   <ScoutLink
                     href={route.scout(entry.text, { wish: entry.id, returnTo: pathname })}
                     aria-label={`Search retailers for ${entry.text} in Scout`}
-                    className="flex min-h-11 min-w-11 items-center px-2 text-indigo-700"
+                    className="ui-focus flex min-h-11 min-w-11 items-center px-2 text-brand-strong"
                   >
                     Find prices
                   </ScoutLink>
@@ -302,7 +310,7 @@ function WishlistRow({ entry, canEdit, busy, onEdit, onDelete, error, children }
                     onClick={onDelete}
                     disabled={busy}
                     aria-label={`Delete ${entry.text}`}
-                    className="min-h-11 min-w-11 px-2 text-red-700 disabled:opacity-50"
+                    className="ui-focus min-h-11 min-w-11 px-2 text-danger disabled:opacity-50"
                   >
                     Delete
                   </button>
@@ -312,7 +320,7 @@ function WishlistRow({ entry, canEdit, busy, onEdit, onDelete, error, children }
           </div>
         </>
       )}
-      {error && <ErrorAlert message={error} className="mx-3 mb-3" />}
+      {error && <InlineError message={error} className="mx-3 mb-3" />}
     </li>
   )
 }
@@ -386,20 +394,20 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
         <h2 className="flex-1">
           <button
             type="button"
-            className="flex min-h-12 w-full items-center gap-2 rounded-xl px-3.5 text-base font-semibold"
+            className="ui-focus flex min-h-12 w-full items-center gap-2 rounded-xl px-3.5 text-base font-semibold"
             aria-expanded={expanded}
             aria-controls="wishlist-content"
             onClick={() => setExpanded(!expanded)}
           >
             Wishlist{' '}
-            <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-700">{visible.length}</span>
+            <Badge>{visible.length}</Badge>
             <Chevron expanded={expanded} />
           </button>
         </h2>
         <button
           ref={addButton}
           type="button"
-          className="min-h-12 rounded-xl px-3.5 text-sm font-semibold text-indigo-700 disabled:opacity-50"
+          className="ui-focus min-h-12 rounded-xl px-3.5 text-sm font-semibold text-brand-strong disabled:opacity-50"
           aria-label={expanded && showAdd ? 'Cancel adding wishlist item' : 'Add wishlist item'}
           aria-expanded={expanded && showAdd}
           disabled={pending === 'add'}
@@ -416,7 +424,7 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
       </div>
       <div id="wishlist-content" hidden={!expanded}>
         {showAdd && form()}
-        {error && !error.id && <ErrorAlert message={error.message} className="mx-3 mb-3" />}
+        {error && !error.id && <InlineError message={error.message} className="mx-3 mb-3" />}
         <ul>
           {visible.map((entry) => (
             <WishlistRow

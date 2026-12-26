@@ -5,12 +5,14 @@ import { createClient } from '@/lib/neon/client'
 import TypeaheadInput from './TypeaheadInput'
 
 type Props = {
+  id?: string
   value: string
   onChange: (value: string) => void
   placeholder?: string
 }
 
 export default function CategoryTypeaheadInput({
+  id,
   value,
   onChange,
   placeholder = 'e.g. Whiskey, Wine, Beer',
@@ -55,6 +57,7 @@ export default function CategoryTypeaheadInput({
 
   return (
     <TypeaheadInput
+      id={id}
       value={value}
       onChange={onChange}
       placeholder={placeholder}

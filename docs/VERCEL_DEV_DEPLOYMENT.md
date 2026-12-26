@@ -94,6 +94,8 @@ builds with no Vercel environment also require DEV services; local `next dev`
 is unaffected. Vercel and Node environments must be consistent. Keep Vercel
 system environment variables enabled so `VERCEL_ENV` and
 `NEXT_PUBLIC_VERCEL_ENV` are available and agree for deployed builds.
+The in-app DEV badge also uses the system `VERCEL_GIT_COMMIT_REF`: it is
+shown only when `VERCEL_ENV=preview` and the Git ref is `dev`.
 These checks do not verify saved credentials, the OAuth client binding or the
 database contents; verify those separately after each DEV deployment.
 

@@ -1,8 +1,10 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
-import SectionHeader from '@/components/SectionHeader'
+import { SearchField } from '@/components/ui/Field'
+import { ListGroup, ListRow, PageContainer, SectionHeader } from '@/components/ui/Surfaces'
+import { EmptyState } from '@/components/ui/States'
+import { formatPurchaseCount } from '@/lib/format'
 import type { Item } from '@/lib/types'
 import { ROUTES, route } from '@/lib/routes'
 
@@ -30,54 +32,35 @@ export default function ItemsList({ items: initialItems }: Props) {
     : items
 
   return (
-    <div className="max-w-lg mx-auto px-4 pt-4 pb-8">
+    <PageContainer className="space-y-3">
       {showSearch && (
-        <div className="relative mb-3">
-          <input
-            type="search"
-            value={filterQuery}
-            onChange={(e) => setFilterQuery(e.target.value)}
-            placeholder="Search items by name or category…"
-            className="w-full border border-gray-300 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white shadow-sm"
-          />
-        </div>
+        <SearchField
+          label="Search items by name or category"
+          value={filterQuery}
+          onChange={(e) => setFilterQuery(e.target.value)}
+          placeholder="Search name or category"
+        />
       )}
 
       {items.length === 0 ? (
-        <p className="text-sm text-gray-400 text-center py-8">No items yet.</p>
+        <EmptyState title="No items yet." />
       ) : filteredItems.length === 0 ? (
-        <p className="text-sm text-gray-400 text-center py-8">No items match your filter.</p>
+        <EmptyState title="No items match your filter." description="Try another name or category." />
       ) : (
         <>
-          <div className="mb-2">
-            <SectionHeader title="Saved Items" count={filteredItems.length} />
-          </div>
-
-          <ul className="space-y-2">
+          <SectionHeader title="Saved Items" count={filteredItems.length} />
+          <ListGroup>
             {filteredItems.map((item) => (
-              <li key={item.id} className="bg-white rounded-xl border border-gray-200 px-3 py-2 shadow-sm">
-                <Link
-                  href={route.itemDetail(item.id, ROUTES.items)}
-                  className="flex-1 min-w-0"
-                >
-                  <div className="flex items-center justify-between gap-2 min-w-0">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <p className="text-sm font-medium text-gray-900 truncate">{item.name}</p>
-                      <span
-                        className="inline-flex items-center justify-center rounded-full bg-gray-100 text-gray-700 text-[11px] font-semibold px-2 py-0.5 shrink-0"
-                        title={`${item.purchase_count} purchase${item.purchase_count === 1 ? '' : 's'}`}
-                      >
-                        {item.purchase_count}
-                      </span>
-                    </div>
-                    <span className="text-xs text-gray-500 shrink-0 text-right">{item.category}</span>
-                  </div>
-                </Link>
-              </li>
+              <ListRow
+                key={item.id}
+                href={route.itemDetail(item.id, ROUTES.items)}
+                title={item.name}
+                subtitle={`${item.category} · ${formatPurchaseCount(item.purchase_count)}`}
+              />
             ))}
-          </ul>
+          </ListGroup>
         </>
       )}
-    </div>
+    </PageContainer>
   )
 }

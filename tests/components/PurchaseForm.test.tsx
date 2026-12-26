@@ -3,6 +3,14 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import PurchaseForm from '@/app/purchases/_components/PurchaseForm'
 import { ROUTES } from '@/lib/routes'
+import type { Purchase } from '@/lib/types'
+
+const purchase: Purchase = {
+  id: 'p-1', user_id: 'u-1', store_id: 's-1', item_id: 'i-1',
+  legacy_name: null, purchased_at: '2026-01-01', quantity: 1, unit_volume_ml: 700,
+  unit_price_eur: '18.99', fx_currency: null, fx_unit_price: null, product_url: null,
+  notes: null, photo_urls: null, created_at: '', updated_at: '',
+}
 
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),
@@ -106,12 +114,6 @@ vi.mock('@/components/CategoryTypeaheadInput', () => ({
   },
 }))
 
-vi.mock('@/components/ErrorAlert', () => ({
-  default: function MockErrorAlert({ message }: { message: string }) {
-    return <div data-testid="error-alert">{message}</div>
-  },
-}))
-
 describe('PurchaseForm', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -151,7 +153,7 @@ describe('PurchaseForm', () => {
     await user.type(screen.getByTestId('store-input'), 'My Store')
     await user.click(screen.getByRole('button', { name: 'Save purchase' }))
 
-    expect((await screen.findByTestId('error-alert')).textContent).toContain('Item is required.')
+    expect((await screen.findByRole('alert')).textContent).toContain('Item is required.')
     expect(mocks.createPurchase).not.toHaveBeenCalled()
   })
 
@@ -164,17 +166,17 @@ describe('PurchaseForm', () => {
     await user.type(screen.getByTestId('item-input'), 'Jameson')
     await user.type(screen.getByTestId('category-input'), 'Whiskey')
 
-    const priceInput = screen.getAllByPlaceholderText('0.00')[0]
+    const priceInput = screen.getByLabelText('Price (€) *')
 
     await user.type(priceInput, '0')
     await user.click(screen.getByRole('button', { name: 'Save purchase' }))
-    expect((await screen.findByTestId('error-alert')).textContent).toContain('Price must be a valid number greater than 0.')
+    expect((await screen.findByRole('alert')).textContent).toContain('Price must be a valid number greater than 0.')
     expect(mocks.createPurchase).not.toHaveBeenCalled()
 
     await user.clear(priceInput)
     await user.type(priceInput, '-5')
     await user.click(screen.getByRole('button', { name: 'Save purchase' }))
-    expect((await screen.findByTestId('error-alert')).textContent).toContain('Price must be a valid number greater than 0.')
+    expect((await screen.findByRole('alert')).textContent).toContain('Price must be a valid number greater than 0.')
     expect(mocks.createPurchase).not.toHaveBeenCalled()
   })
 
@@ -186,7 +188,7 @@ describe('PurchaseForm', () => {
     await user.type(screen.getByTestId('store-input'), 'My Store')
     await user.type(screen.getByTestId('item-input'), 'Jameson')
     await user.type(screen.getByTestId('category-input'), 'Whiskey')
-    await user.type(screen.getAllByPlaceholderText('0.00')[0], '12.50')
+    await user.type(screen.getByLabelText('Price (€) *'), '12.50')
 
     await user.click(screen.getByRole('button', { name: 'Save purchase' }))
 
@@ -205,5 +207,57 @@ describe('PurchaseForm', () => {
     await waitFor(() => {
       expect(mocks.push).toHaveBeenCalledWith(ROUTES.purchases)
     })
+  })
+
+  it('keeps More details closed without saved FX or legacy data and opens it for any populated field', () => {
+    const { rerender } = render(<PurchaseForm key="empty" mode="edit" purchase={purchase} cancelHref="/purchases" />)
+    expect(screen.getByText('More details').closest('details')?.open).toBe(false)
+    for (const [index, fields] of [{ fx_currency: 'USD' }, { fx_unit_price: '0' }, { legacy_name: 'Older name' }].entries()) {
+      rerender(<PurchaseForm key={index} mode="edit" purchase={{ ...purchase, ...fields }} cancelHref="/purchases" />)
+      expect(screen.getByText('More details').closest('details')?.open).toBe(true)
+    }
+  })
+
+  it('shows a prior Wishlist price as a hint without filling the purchase price', () => {
+    const productUrl = 'https://example.com/products/rum'
+    render(<PurchaseForm mode="create" cancelHref="/" wishlist={{ id: 'w-1', productUrl, priceHint: '33,99 €' }} />)
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Product URL (optional)' }).value).toBe(productUrl)
+    const price = screen.getByRole<HTMLInputElement>('textbox', { name: 'Price (€) *' })
+    expect(price.value).toBe('')
+    const hint = screen.getByText(/Previous Wishlist price: 33,99 €/)
+    expect(price.getAttribute('aria-describedby')).toBe(hint.id)
+  })
+
+  it('does not offer to save again when the purchase succeeds but Wishlist removal fails', async () => {
+    const user = userEvent.setup()
+    mocks.deleteWishlistEntry.mockResolvedValueOnce({ success: false, error: 'Removal denied' })
+    render(<PurchaseForm mode="create" cancelHref="/" wishlist={{ id: 'w-1', productUrl: null, priceHint: '33,99 €' }} />)
+    await user.type(screen.getByTestId('store-input'), 'My Store')
+    await user.type(screen.getByTestId('item-input'), 'Appleton Estate')
+    await user.type(screen.getByTestId('category-input'), 'Rum')
+    await user.type(screen.getByLabelText('Price (€) *'), '31.50')
+    await user.click(screen.getByRole('button', { name: 'Save purchase' }))
+
+    expect((await screen.findByRole('alert')).textContent).toContain('Purchase saved')
+    expect(mocks.createPurchase).toHaveBeenCalledOnce()
+    expect(mocks.createPurchase).toHaveBeenCalledWith(expect.objectContaining({ unit_price_eur: 31.5 }))
+    expect(mocks.deleteWishlistEntry).toHaveBeenCalledWith('w-1')
+    expect(screen.queryByRole('button', { name: 'Save purchase' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Back to Home' }).getAttribute('href')).toBe('/')
+  })
+
+  it('reports a delete failure without navigating away', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    mocks.deletePurchase.mockResolvedValueOnce({ success: false, error: 'Purchase could not be deleted' })
+    try {
+      render(<PurchaseForm mode="edit" purchase={purchase} cancelHref="/purchases" />)
+      await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+      expect((await screen.findByRole('alert')).textContent).toBe('Purchase could not be deleted')
+      expect(mocks.deletePurchase).toHaveBeenCalledWith(purchase.id)
+      expect(mocks.push).not.toHaveBeenCalled()
+      expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Delete' }).disabled).toBe(false)
+    } finally {
+      confirm.mockRestore()
+    }
   })
 })

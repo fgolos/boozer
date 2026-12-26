@@ -7,31 +7,34 @@ import NewItemPage, { metadata as newItemMetadata } from '@/app/items/new/page'
 import NewStorePage, { metadata as newStoreMetadata } from '@/app/stores/new/page'
 import NewPurchasePage, { metadata as newPurchaseMetadata } from '@/app/purchases/new/page'
 
-const { eq, single, getUser } = vi.hoisted(() => ({ eq: vi.fn(), single: vi.fn(), getUser: vi.fn() }))
+const { eq, single, getUser, readWishlist } = vi.hoisted(() => ({
+  eq: vi.fn(), single: vi.fn(), getUser: vi.fn(), readWishlist: vi.fn(),
+}))
 const purchaseId = '12345678-1234-1234-1234-123456789abc'
 
 beforeEach(() => {
   eq.mockClear()
   single.mockReset().mockResolvedValue({ data: { id: purchaseId } })
   getUser.mockReset().mockResolvedValue({ id: 'user-id' })
+  readWishlist.mockReset().mockResolvedValue({ data: null })
 })
 
 vi.mock('@/lib/neon/server', () => ({
   getUser,
-  createClient: async () => {
-    const query = {
-      select: () => query,
-      eq: (field: string, value: string) => { eq(field, value); return query },
-      order: () => query,
-      limit: () => query,
-      single,
-      maybeSingle: async () => ({ data: null }),
-      then: (resolve: (value: { data: [] }) => void) => resolve({ data: [] }),
-    }
-    return {
-      from: () => query,
-    }
-  },
+  createClient: async () => ({
+    from: (table: string) => {
+      const query = {
+        select: () => query,
+        eq: (field: string, value: string) => { eq(field, value); return query },
+        order: () => query,
+        limit: () => query,
+        single,
+        maybeSingle: table === 'wishlist_entries' ? readWishlist : async () => ({ data: null }),
+        then: (resolve: (value: { data: [] }) => void) => resolve({ data: [] }),
+      }
+      return query
+    },
+  }),
 }))
 
 vi.mock('@/components/BottomNav', () => ({ default: () => <nav aria-label="Bottom navigation" /> }))
@@ -39,7 +42,10 @@ vi.mock('@/app/items/[id]/ItemDetailHeader', () => ({ default: ({ returnTo }: { 
 vi.mock('@/app/items/[id]/ItemPurchasesSearchList', () => ({ default: () => null }))
 vi.mock('@/app/stores/[id]/StoreDetailHeader', () => ({ default: ({ returnTo }: { returnTo: string | null }) => <a href={returnTo ?? '/stores'}>Cancel</a> }))
 vi.mock('@/app/stores/[id]/StorePurchasesSearchList', () => ({ default: () => null }))
-vi.mock('@/app/purchases/_components/PurchaseForm', () => ({ default: ({ cancelHref }: { cancelHref: string }) => <a href={cancelHref}>Cancel</a> }))
+vi.mock('@/app/purchases/_components/PurchaseForm', () => ({
+  default: ({ cancelHref, wishlist }: { cancelHref: string; wishlist?: { productUrl: string | null } }) =>
+    <><a href={cancelHref}>Cancel</a>{wishlist && <input aria-label="Product URL" defaultValue={wishlist.productUrl ?? ''} />}</>,
+}))
 vi.mock('@/app/items/new/NewItemForm', () => ({ default: ({ returnTo }: { returnTo: string | null }) => <a href={returnTo ?? '/items'}>Cancel</a> }))
 vi.mock('@/app/stores/new/NewStoreForm', () => ({ default: ({ returnTo }: { returnTo: string | null }) => <a href={returnTo ?? '/stores'}>Cancel</a> }))
 
@@ -92,6 +98,16 @@ it('prefers an explicit return destination for a wishlist purchase', async () =>
   }))
 
   expect(screen.getByRole('link', { name: 'Cancel' }).getAttribute('href')).toBe(returnTo)
+})
+
+it("passes prefill from the authenticated owner's Wishlist entry", async () => {
+  const productUrl = 'https://example.com/products/rum'
+  readWishlist.mockResolvedValueOnce({ data: { id: 'wishlist-id', text: 'Rum', notes: productUrl } })
+  render(await NewPurchasePage({ searchParams: Promise.resolve({ from_wishlist: 'wishlist-id' }) }))
+
+  expect(eq).toHaveBeenCalledWith('id', 'wishlist-id')
+  expect(eq).toHaveBeenCalledWith('user_id', 'user-id')
+  expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Product URL' }).value).toBe(productUrl)
 })
 
 describe('Direct purchase route authorization', () => {

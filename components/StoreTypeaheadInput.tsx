@@ -6,6 +6,8 @@ import type { Store } from '@/lib/types'
 import { GEO_THRESHOLD_METRES, haversineDistance } from '@/lib/geo'
 import { route } from '@/lib/routes'
 import TypeaheadInput from './TypeaheadInput'
+import { Badge } from '@/components/ui/Badge'
+import { formatDistance } from '@/lib/format'
 
 type UserCoords = {
   lat: number
@@ -20,6 +22,7 @@ type RankedStore = {
 const MAX_DROPDOWN_RESULTS = 10
 
 type Props = {
+  id?: string
   value: Store | null
   onChange: (store: Store | null) => void
   onNewName?: (name: string | null) => void
@@ -28,6 +31,7 @@ type Props = {
 }
 
 export default function StoreTypeaheadInput({
+  id,
   value,
   onChange,
   onNewName,
@@ -109,13 +113,6 @@ export default function StoreTypeaheadInput({
     [prioritizedStoreId, userCoords]
   )
 
-  const formatDistance = useCallback((distanceMetres: number | null) => {
-    if (distanceMetres == null) return null
-    if (distanceMetres < 1000) return `${Math.round(distanceMetres)} m`
-    if (distanceMetres < 10000) return `${(distanceMetres / 1000).toFixed(1)} km`
-    return `${Math.round(distanceMetres / 1000)} km`
-  }, [])
-
   const search = useCallback(
     async (q: string) => {
       const trimmedQuery = q.trim()
@@ -176,10 +173,7 @@ export default function StoreTypeaheadInput({
         lat: value.geo_lat,
         lng: value.geo_lng,
       })
-      const label = formatDistance(distance)
-      if (label) {
-        return { text: label, tone: 'muted' as const }
-      }
+      return { text: formatDistance(distance), tone: 'muted' as const }
     }
 
     return { text: 'Existing', tone: 'muted' as const }
@@ -187,6 +181,7 @@ export default function StoreTypeaheadInput({
 
   return (
     <TypeaheadInput
+      id={id}
       value={query}
       onChange={(text) => {
         setDraftQuery(text)
@@ -200,21 +195,17 @@ export default function StoreTypeaheadInput({
       getOptionKey={({ store }) => store.id}
       renderOption={({ store, distance }) => (
         <span className="flex items-center gap-2">
-          <span className="min-w-0 flex items-center gap-2 text-left text-gray-900">
-            <span className="truncate">{store.name}</span>
+          <span className="flex min-w-0 flex-wrap items-center gap-1 text-left text-ink">
+            <span className="wrap-anywhere">{store.name}</span>
             {store.id === prioritizedStoreId ? (
-              <span className="inline-flex items-center rounded-full bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-700 align-middle shrink-0">
-                Last used
-              </span>
+              <Badge tone="brand">Last used</Badge>
             ) : null}
             {distance != null && distance <= GEO_THRESHOLD_METRES ? (
-              <span className="inline-flex items-center rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700 align-middle shrink-0">
-                Nearby
-              </span>
+              <Badge tone="success">Nearby</Badge>
             ) : null}
           </span>
-          {formatDistance(distance) ? (
-            <span className="ml-auto shrink-0 text-xs text-gray-400">{formatDistance(distance)}</span>
+          {distance != null ? (
+            <span className="ml-auto shrink-0 text-xs text-ink-subtle">{formatDistance(distance)}</span>
           ) : null}
         </span>
       )}
@@ -226,7 +217,7 @@ export default function StoreTypeaheadInput({
       onSearch={search}
       emptyContent={
         visibleResults.length === 0 && !query.trim() ? (
-          <p className="px-3 py-2 text-sm text-gray-400">No stores yet</p>
+          <p className="px-3 py-2 text-sm text-ink-subtle">No stores yet</p>
         ) : undefined
       }
       statusText={storeStatus?.text ?? null}

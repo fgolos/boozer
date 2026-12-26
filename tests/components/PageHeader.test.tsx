@@ -1,9 +1,24 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import PageHeader from '@/components/PageHeader'
 import { ROUTES } from '@/lib/routes'
 
 describe('PageHeader', () => {
+  it.each([
+    ['preview', 'dev', true],
+    ['preview', 'feature/ui-foundation', false],
+    ['production', 'dev', false],
+  ])('renders the DEV badge only for the DEV branch deployment (%s, %s)', (environment, branch, visible) => {
+    vi.stubEnv('VERCEL_ENV', environment)
+    vi.stubEnv('VERCEL_GIT_COMMIT_REF', branch)
+    try {
+      render(<PageHeader title="Home" />)
+      expect(Boolean(screen.queryByText('DEV'))).toBe(visible)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   it.each(['Home', 'Purchases', 'Stores', 'Items'])('renders %s without a redundant home link', (title) => {
     render(<PageHeader title={title} />)
 

@@ -11,7 +11,7 @@ export default function InlineUrlField({ id, value, onChange, placeholder = 'htt
       placeholder={placeholder} title={value || undefined}
       trailing={link ? (
         <a href={link.href} target="_blank" rel="noopener noreferrer" title={link.label}
-          className={`${inlineFieldTrailingClass} text-indigo-500 hover:underline`}>{link.label}</a>
+          className={`ui-focus ${inlineFieldTrailingClass} text-brand-strong underline`}>{link.label}</a>
       ) : null}
     />
   )

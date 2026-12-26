@@ -143,13 +143,15 @@ Route metadata currently implemented:
 - `/items/[id]` -> Edit Item
 - `/scout` -> Scout (retailer search; see `SCOUT.md#scout-screen`)
 
-## 6. Core UX Patterns
+## 6. Design System and Core UX Patterns
 
-### 6.1 Section headers and counts
+### 6.1 App UI foundation
 
-- Shared `SectionHeader` is used for list sections.
-- Count is rendered inline next to the label (not pushed to far right).
-- Default count variant is circular badge style.
+- Keep the system font, light surfaces and indigo identity. Tailwind `@theme` aliases in `app/globals.css` define brand, text, surfaces, borders and status roles. Use `ink`, `ink-muted` and `ink-subtle` for text; placeholders also use `ink-subtle`. Price tier aliases and their standalone palette are defined for the later price display migration; current cards, chart and widget are unchanged.
+- On migrated surfaces, use Tailwind's 18/28 page, 16/24 section, 16/22 row, 14/20 secondary and 12/16 caption roles. Keep captions at 12 px or larger. Section counts use an inline `Badge`. Use 4, 8, 12, 16 and 24 px spacing; keep mobile gutters at 16 px.
+- Use the shared `components/ui` buttons and labelled fields. Inputs are 16 px and at least 44 px high. Primary actions, list links and preset chips have 44 px targets; secondary inline links target 24 px rather than the size of a button. Use `ui-focus` for visible keyboard focus and leave pinch zoom enabled.
+- Items, Stores and Nearby Stores use `ListGroup` / `ListRow`: each row is at least 58 px high, with wrapping names and a whole-row detail link. A Maps or Directions link, where available, is a sibling target, never nested. Stores show immediately and re-sort by distance when location resolves.
+- This foundation applies to the Items and Stores lists, Nearby Stores, purchase/item/store/Wishlist forms, authentication screens and app-level fallback states. Navigation, read-first detail redesign, purchase cards and the Scout results UI keep their current behavior and styling until their own migrations.
 
 ### 6.2 Purchase card
 
@@ -169,9 +171,8 @@ Display-name resolution:
 
 ### 6.3 Error handling
 
-- All inline/form errors use shared `ErrorAlert`.
-- Two sizes: regular and compact.
-- Visual style is consistent across stores, items, purchases, login, and selectors.
+- Migrated screens use `EmptyState` for empty results, `InlineError` for actionable failures, and `Notice` for hints and status. Query failures on Items and Stores reach the in-app error boundary rather than masquerading as empty lists.
+- The app has styled not-found and retryable route error states. Form action failures stay on the form with an accessible alert; deletion failures appear with the docked actions. A purchase saved without successful Wishlist cleanup is reported as saved and cannot be submitted twice.
 
 ### 6.4 Input copy consistency
 
@@ -182,6 +183,7 @@ Type-ahead/select inputs use aligned action-language placeholders:
 ### 6.5 Header and navigation behavior
 
 - `PageHeader` shows a left-aligned title and a right-aligned sign-out action within the same content width as the page. On Home, a `Scout` action with a search icon sits before Sign out.
+- A DEV badge appears in page headers and sign-in only for Vercel Preview deployments built from the trusted `dev` branch. Production and feature previews do not show it.
 - Create/edit forms show `Cancel` as the rightmost action, returning to `returnTo` when supplied or the corresponding list otherwise (Home for purchases created from the wishlist).
 - Header and form actions keep a minimum 44px touch target; the fixed form action bar retains the bottom safe-area inset.
 - A stable scrollbar gutter keeps aligned controls from shifting between short and long pages.
@@ -200,7 +202,7 @@ Form fields:
 - Item (required, type-ahead)
 - Price EUR (required)
 - Volume, quantity, date
-- FX currency, FX price
+- FX currency and FX price under **More details**
 - Notes
 - Product URL
 
@@ -212,6 +214,7 @@ Behavior:
 - If no existing item is selected, submit auto-creates item using entered name.
 - New item auto-creation uses `new_item_name` (+ default volume, optional category in action contract).
 - Wishlist-origin purchases offer a checked-by-default `Remove from wishlist` option before saving.
+- When the authenticated owner's Wishlist entry contains one distinct product URL, prefill Product URL. Identical repeated URLs count once; different URLs or a retailer homepage alone are not used. A price at the start of the saved note is a hint, never the value of Price.
 
 ### 7.2 Edit purchase (`/purchases/[id]/edit`)
 
@@ -219,7 +222,7 @@ Capabilities:
 - Reassign store.
 - Re-link to existing item or create a new item from typed value.
 - Edit all numeric/date/notes/URL fields.
-- Edit optional `legacy_name` (positioned near bottom of form).
+- Edit optional `legacy_name` and FX fields under **More details**. It starts open if any of those fields already has a value.
 - Delete purchase.
 - Purchase dates link directly to the purchase edit route; browser copy-link is available without an extra button. MCP returns the canonical environment-specific HTTPS URL without transient returnTo. The existing edit route checks authenticated ownership and returns not found for missing or inaccessible IDs. Google authentication preserves validated same-origin destinations.
 
@@ -281,7 +284,7 @@ Item deletion:
 - Same pre-check and descriptive message with count.
 
 UI:
-- Delete errors shown via compact `ErrorAlert` in detail headers.
+- Delete errors are shown next to the docked actions without navigating away.
 - Store and item delete actions require explicit `window.confirm(...)` acknowledgement in the detail headers.
 
 ## 10. Geolocation and Add-button Context
@@ -298,7 +301,7 @@ Add button context priority:
 Geolocation:
 - Optional convenience only.
 - App remains fully usable without location match.
-- Nearby-store prefill is resolved in `NewPurchaseForm`, not in `BottomNav`.
+- Nearby-store prefill is resolved in `PurchaseForm`, not in `BottomNav`.
 
 ## 11. Wishlist
 
@@ -348,7 +351,9 @@ Policies are defined in `neon/schema.sql` and `neon/migrations/`.
 
 ```text
 app/
+  error.tsx
   layout.tsx
+  not-found.tsx
   page.tsx
   SearchResults.tsx
   GeoStoreLink.tsx
@@ -360,12 +365,11 @@ app/
     signout/route.ts
   purchases/
     page.tsx
+    _components/PurchaseForm.tsx
     new/
       page.tsx
-      NewPurchaseForm.tsx
     [id]/edit/
       page.tsx
-      EditPurchaseForm.tsx
   stores/
     page.tsx
     StoresList.tsx
@@ -379,7 +383,6 @@ app/
     [id]/
       page.tsx
       ItemDetailHeader.tsx
-      ItemCategoryEditor.tsx
       ItemPurchasesSearchList.tsx
 
 components/
@@ -391,12 +394,14 @@ components/
   SectionHeader.tsx
   StoreSelector.tsx
   WishlistPanel.tsx
+  ui/
   ...
 
 lib/
   routes.ts
   actions/
   context/GeoContext.tsx
+  format.ts
   geo.ts
   neon/
   scout/          retailer search engine (see SCOUT.md)
@@ -432,7 +437,7 @@ Search:
 UI consistency:
 - [ ] Count badges are inline and circular by default.
 - [ ] Purchase cards follow context-aware layout behavior.
-- [ ] Error messages use shared `ErrorAlert`.
+- [ ] Migrated screens share UI primitives and show delete failures beside the form actions.
 - [ ] Selector placeholders match implemented copy (`Search or add store...`, `Search or create item...`).
 
 Navigation and routing:
