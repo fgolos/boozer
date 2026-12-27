@@ -14,24 +14,24 @@ export default function Account({ email, environment }: { email: string; environ
     function dismiss(event: Event) {
       if (event.target instanceof Node && !trigger.current?.parentElement?.contains(event.target)) setFallbackOpen(false)
     }
-    function escape(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        setFallbackOpen(false)
-        trigger.current?.focus()
-      }
-    }
     document.addEventListener('pointerdown', dismiss)
     document.addEventListener('focusin', dismiss)
-    document.addEventListener('keydown', escape)
     return () => {
       document.removeEventListener('pointerdown', dismiss)
       document.removeEventListener('focusin', dismiss)
-      document.removeEventListener('keydown', escape)
     }
   }, [fallbackOpen])
 
   return (
-    <div>
+    <div onKeyDown={event => {
+      if (event.key !== 'Escape') return
+      const menu = document.getElementById(id)
+      if (fallbackOpen) setFallbackOpen(false)
+      else if (menu?.hidePopover && menu.matches(':popover-open')) menu.hidePopover()
+      else return
+      event.preventDefault()
+      trigger.current?.focus()
+    }}>
       <button
         ref={trigger}
         aria-label="Account"
