@@ -37,6 +37,21 @@ describe('PageHeader', () => {
     expect(account.getAttribute('aria-expanded')).not.toBe('true')
   })
 
+  it('closes a native popover even when the browser does not dismiss it on Escape', async () => {
+    const user = userEvent.setup()
+    render(<PageHeader title="Home" email="test@example.org" />)
+    const account = screen.getByRole('button', { name: 'Account' })
+    const signout = screen.getByText('Sign out')
+    const menu = signout.closest<HTMLElement>('[popover]')!
+    menu.hidePopover = vi.fn()
+    const matches = menu.matches.bind(menu)
+    vi.spyOn(menu, 'matches').mockImplementation(selector => selector === ':popover-open' || matches(selector))
+    signout.focus()
+    await user.keyboard('{Escape}')
+    expect(menu.hidePopover).toHaveBeenCalledOnce()
+    expect(document.activeElement).toBe(account)
+  })
+
   it('shows a contextual return action before the title', () => {
     render(<PageHeader title="Scout" back={<button type="button">‹ Home</button>} />)
     const back = screen.getByRole('button', { name: '‹ Home' })
