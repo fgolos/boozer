@@ -31,7 +31,7 @@ export default async function ScoutPage({
 
   return (
     <div className="min-h-screen pb-bottom-nav">
-      <PageHeader title="Scout" back={<Suspense><ScoutReturn /></Suspense>} />
+      <PageHeader title="Scout" email={user.email} back={<Suspense><ScoutReturn /></Suspense>} />
       <Suspense>
         <ScoutApp wishlist={wishlist.data} />
       </Suspense>

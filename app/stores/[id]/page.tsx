@@ -3,12 +3,13 @@ import type { Metadata } from 'next'
 import { createClient, getUser } from '@/lib/neon/server'
 import PageHeader from '@/components/PageHeader'
 import StoreDetailHeader from './StoreDetailHeader'
-import { Suspense } from 'react'
+import CatalogDetail, { detailLinks, type DetailParams } from '@/components/CatalogDetail'
+import { formatPurchaseCount } from '@/lib/format'
 import StorePurchasesSearchList from './StorePurchasesSearchList'
-import { ROUTES } from '@/lib/routes'
+import { ROUTES, route } from '@/lib/routes'
 
-export const metadata: Metadata = {
-  title: 'Edit Store',
+export async function generateMetadata({ searchParams }: { searchParams: Promise<DetailParams> }): Promise<Metadata> {
+  return { title: (await searchParams).edit === '1' ? 'Edit Store' : 'Store' }
 }
 
 export default async function StoreDetailPage({
@@ -16,10 +17,11 @@ export default async function StoreDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>
-  searchParams: Promise<{ returnTo?: string }>
+  searchParams: Promise<DetailParams>
 }) {
   const { id } = await params
-  const { returnTo } = await searchParams
+  const query = await searchParams
+  const links = detailLinks(route.storeDetail(id), query, ROUTES.stores)
   const db = await createClient()
   const user = await getUser()
   if (!user) redirect(ROUTES.login)
@@ -36,20 +38,24 @@ export default async function StoreDetailPage({
 
   if (!store) notFound()
 
-  return (
+  if (query.edit === '1') return (
     <div className="min-h-screen pb-bottom-nav">
       <PageHeader title="Edit Store" />
-
-      <StoreDetailHeader store={store} returnTo={returnTo ?? null} />
-
-      <div className="max-w-lg mx-auto px-4">
-        <Suspense>
-          <StorePurchasesSearchList
-            storeId={id}
-            initialPurchases={purchases ?? []}
-          />
-        </Suspense>
-      </div>
+      <StoreDetailHeader store={store} returnTo={links.read} />
     </div>
+  )
+
+  return (
+    <CatalogDetail name={store.name} links={links} summary={<>
+      <p className="text-sm text-ink-muted">{formatPurchaseCount(purchases?.length ?? 0)}</p>
+      {store.geo_lat != null && store.geo_lng != null && (
+        <a className="ui-focus inline-flex min-h-11 items-center text-sm font-semibold text-brand-strong"
+          href={`https://www.google.com/maps/search/?api=1&query=${store.geo_lat},${store.geo_lng}`} target="_blank" rel="noopener noreferrer">
+          Open in Maps ↗
+        </a>
+      )}
+    </>}>
+      <StorePurchasesSearchList storeId={id} initialPurchases={purchases ?? []} />
+    </CatalogDetail>
   )
 }

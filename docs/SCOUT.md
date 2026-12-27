@@ -319,11 +319,12 @@ Sensitive variables scoped to Production only (configured for the
 the Wishlist form; it imports none of standalone Scout's shell, styles or
 branding.
 
-**Entry points.** A "Scout" action in the shared sticky header of Home,
-Purchases, Stores and Items (always a fresh idle search), "Find prices" on an
-expanded Wishlist row, and "Find current offers in Scout" on an existing
-purchase (item name and bottle volume). The five-item bottom navigation is
-unchanged. `returnTo` adds a return action to the Scout header, labelled by
+**Entry points.** The Scout tab restores its last URL without starting a search.
+An idle field receives focus; a restored query does not. Tap the active tab to
+return to the search field. Recalled results retain size and retailer filters.
+Explicit searches come from "Find prices" on an expanded Wishlist row or
+"Find current offers in Scout" on Item detail (name) and purchase edit (name
+and bottle volume). `returnTo` adds a return action to the Scout header, labelled by
 origin ("‹ Home", "‹ Wishlist", "‹ Purchases", "‹ Purchase", "‹ Stores",
 "‹ Items"). It uses browser history when Scout was opened in the app, so the
 previous page keeps its state, scroll position and expanded Wishlist row,

@@ -1,8 +1,7 @@
 'use client'
 
-import { useState } from 'react'
-import { SearchField } from '@/components/ui/Field'
-import { ListGroup, ListRow, PageContainer, SectionHeader } from '@/components/ui/Surfaces'
+import { CatalogSearch, CatalogSections, useCatalogFilter } from '@/components/Catalog'
+import { ListGroup, ListRow, PageContainer } from '@/components/ui/Surfaces'
 import { EmptyState } from '@/components/ui/States'
 import { formatPurchaseCount } from '@/lib/format'
 import type { Item } from '@/lib/types'
@@ -17,7 +16,7 @@ type Props = {
 }
 
 export default function ItemsList({ items: initialItems }: Props) {
-  const [filterQuery, setFilterQuery] = useState('')
+  const { filterQuery, setFilterQuery, returnTo } = useCatalogFilter(ROUTES.items)
   const items = initialItems
 
   const normalizedFilter = filterQuery.trim().toLowerCase()
@@ -32,12 +31,13 @@ export default function ItemsList({ items: initialItems }: Props) {
     : items
 
   return (
-    <PageContainer className="space-y-3">
+    <PageContainer size="list" className="space-y-3">
+      <CatalogSections section={ROUTES.items} returnTo={returnTo} />
       {showSearch && (
-        <SearchField
+        <CatalogSearch
           label="Search items by name or category"
-          value={filterQuery}
-          onChange={(e) => setFilterQuery(e.target.value)}
+          query={filterQuery}
+          onChange={setFilterQuery}
           placeholder="Search name or category"
         />
       )}
@@ -48,12 +48,14 @@ export default function ItemsList({ items: initialItems }: Props) {
         <EmptyState title="No items match your filter." description="Try another name or category." />
       ) : (
         <>
-          <SectionHeader title="Saved Items" count={filteredItems.length} />
+          <p className="wrap-anywhere text-xs font-medium text-ink-muted" aria-live="polite">
+            {hasQuery ? `${filteredItems.length} of ${items.length} items match “${filterQuery}”` : `${items.length} items · most purchased first`}
+          </p>
           <ListGroup>
             {filteredItems.map((item) => (
               <ListRow
                 key={item.id}
-                href={route.itemDetail(item.id, ROUTES.items)}
+                href={route.itemDetail(item.id, returnTo)}
                 title={item.name}
                 subtitle={`${item.category} · ${formatPurchaseCount(item.purchase_count)}`}
               />

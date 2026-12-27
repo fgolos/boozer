@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/Button'
 import { InlineError } from '@/components/ui/States'
 
 export type SecondaryAction = {
+  separate?: boolean
   label: string
   busyLabel: string
   busy: boolean
@@ -47,12 +48,18 @@ export default function FormActions({
     return () => observer?.disconnect()
   }, [actionError, sticky])
 
+  const secondary = secondaryAction && (
+    <Button variant="danger" className={secondaryAction.separate ? 'w-full' : ''} onClick={secondaryAction.onClick} disabled={saving || secondaryAction.busy}>
+      {secondaryAction.busy ? secondaryAction.busyLabel : secondaryAction.label}
+    </Button>
+  )
   const content = (
     <div>
       {actionError && (
         <div ref={errorRegion} className="pb-2"><InlineError message={actionError} /></div>
       )}
       <div className="flex gap-2 sm:gap-3">
+        {secondaryAction?.separate && <CancelLink href={cancelHref} replace />}
         <Button
           type="submit"
           disabled={saving || secondaryAction?.busy}
@@ -60,26 +67,24 @@ export default function FormActions({
         >
           {saving ? submittingLabel : submitLabel}
         </Button>
-        {secondaryAction && (
-          <Button
-            variant="danger"
-            onClick={secondaryAction.onClick}
-            disabled={saving || secondaryAction.busy}
-          >
-            {secondaryAction.busy ? secondaryAction.busyLabel : secondaryAction.label}
-          </Button>
-        )}
-        <CancelLink href={cancelHref} />
+        {!secondaryAction?.separate && secondary}
+        {!secondaryAction?.separate && <CancelLink href={cancelHref} />}
       </div>
     </div>
   )
 
   if (!sticky) {
-    return content
+    return <>{secondaryAction?.separate && secondary}{content}</>
   }
 
   return (
     <>
+      {secondaryAction?.separate && (
+        <div className="space-y-2 border-t border-line pt-4">
+          {secondary}
+          <p className="text-xs text-ink-muted">Asks for confirmation. Only available while editing.</p>
+        </div>
+      )}
       {actionError && <div ref={errorSpace} aria-hidden="true" />}
       <div className="fixed bottom-0 left-0 right-0 bg-surface border-t border-line z-50 pb-[env(safe-area-inset-bottom)]">
         <div className="max-w-lg mx-auto px-4 py-2">{content}</div>

@@ -353,14 +353,18 @@ export default function ItemPriceReport({ purchases, returnTo }: Props) {
   }
 
   return (
-    <section className="mt-3 mb-2">
+    <section className="mb-4 max-w-2xl space-y-1 rounded-xl border border-line bg-surface p-3">
+      <h2 className="text-base font-semibold">Price history</h2>
+      <div className="flex flex-wrap justify-between gap-1 text-xs text-ink-muted">
+        <span>Low {formatPricePerLiter(minPpl)}</span>
+        <span>High {formatPricePerLiter(maxPpl)}</span>
+      </div>
       <div className="mb-1 relative">
         <svg
           ref={svgRef}
           viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
-          className="block w-full h-28"
+          className="block h-auto w-full"
           style={{ touchAction: 'none' }}
-          preserveAspectRatio="none"
           role="img"
           aria-label="Item price per liter trend line"
           onPointerDown={(e) => {
@@ -517,6 +521,10 @@ export default function ItemPriceReport({ purchases, returnTo }: Props) {
             <p className="text-gray-500 whitespace-nowrap">{tooltipPoint.date}</p>
           </div>
         )}
+      </div>
+      <div className="flex justify-between text-xs tabular-nums text-ink-muted">
+        <time dateTime={chartPoints[0].date}>{chartPoints[0].date}</time>
+        {!isDateFlat && <time dateTime={chartPoints[chartPoints.length - 1].date}>{chartPoints[chartPoints.length - 1].date}</time>}
       </div>
     </section>
   )

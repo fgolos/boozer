@@ -32,6 +32,9 @@ export default function ScoutApp({ wishlist }: { wishlist: WishlistEntry[] }) {
   const [allRecent, setAllRecent] = useState(false)
   const recent = recentSearches.useValue()
   const field = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (!field.current?.value) field.current?.focus({ preventScroll: true })
+  }, [])
   const mode = submitMode(input, search?.state ?? null)
 
   function start(raw: string, { wish = wishId, refresh = false }: { wish?: string | null; refresh?: boolean } = {}) {
@@ -74,7 +77,7 @@ export default function ScoutApp({ wishlist }: { wishlist: WishlistEntry[] }) {
   const recentShown = allRecent ? recent : recent.slice(0, RECENT_PREVIEW)
 
   return (
-    <main className="max-w-lg mx-auto px-4 pt-3 space-y-3">
+    <main className="max-w-2xl mx-auto px-4 pt-3 space-y-3">
       <form
         role="search"
         className="flex gap-2"

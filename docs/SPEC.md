@@ -135,23 +135,23 @@ Route metadata currently implemented:
 - `/purchases` -> Purchases
 - `/purchases/new` -> Add Purchase
 - `/purchases/[id]/edit` -> Edit Purchase (canonical permanent purchase URL, without returnTo)
-- `/stores` -> Stores
+- `/stores` -> Stores (Catalog; optional `?q=` name filter)
 - `/stores/new` -> Add Store
-- `/stores/[id]` -> Edit Store
-- `/items` -> Items
+- `/stores/[id]` -> Store; `?edit=1` -> Edit Store
+- `/items` -> Items (Catalog; optional `?q=` name/category filter)
 - `/items/new` -> Add Item
-- `/items/[id]` -> Edit Item
+- `/items/[id]` -> Item; `?edit=1` -> Edit Item
 - `/scout` -> Scout (retailer search; see `SCOUT.md#scout-screen`)
 
 ## 6. Design System and Core UX Patterns
 
 ### 6.1 App UI foundation
 
-- Keep the system font, light surfaces and indigo identity. Tailwind `@theme` aliases in `app/globals.css` define brand, text, surfaces, borders and status roles. Use `ink`, `ink-muted` and `ink-subtle` for text; placeholders also use `ink-subtle`. Price tier aliases and their standalone palette are defined for the later price display migration; current cards, chart and widget are unchanged.
+- Keep the system font, light surfaces and indigo identity. Tailwind `@theme` aliases in `app/globals.css` define brand, text, surfaces, borders and status roles. Use `ink`, `ink-muted` and `ink-subtle` for text; placeholders also use `ink-subtle`. Price tier aliases and their standalone palette are defined for the later price display migration; current cards, chart tier semantics and widget are unchanged.
 - On migrated surfaces, use Tailwind's 18/28 page, 16/24 section, 16/22 row, 14/20 secondary and 12/16 caption roles. Keep captions at 12 px or larger. Section counts use an inline `Badge`. Use 4, 8, 12, 16 and 24 px spacing; keep mobile gutters at 16 px.
 - Use the shared `components/ui` buttons and labelled fields. Inputs are 16 px and at least 44 px high. Primary actions, list links and preset chips have 44 px targets; secondary inline links target 24 px rather than the size of a button. Use `ui-focus` for visible keyboard focus and leave pinch zoom enabled.
 - Items, Stores and Nearby Stores use `ListGroup` / `ListRow`: each row is at least 58 px high, with wrapping names, a whole-row detail link and a trailing chevron. Map, distance and Directions links are independent secondary-line targets, never nested. Stores show immediately and re-sort by distance when location resolves.
-- This foundation applies to the Items and Stores lists, Nearby Stores, purchase/item/store/Wishlist forms, authentication screens and app-level fallback states. Navigation, read-first detail redesign, purchase cards and the Scout results UI keep their current behavior and styling until their own migrations.
+- This foundation applies to navigation, Catalog lists and details, Nearby Stores, purchase/item/store/Wishlist forms, authentication screens and app-level fallback states. Purchase cards and Scout results retain their existing visual treatment.
 
 ### 6.2 Purchase card
 
@@ -182,14 +182,17 @@ Type-ahead/select inputs use aligned action-language placeholders:
 
 ### 6.5 Header and navigation behavior
 
-- `PageHeader` shows a left-aligned title and a right-aligned sign-out action within the same content width as the page. On Home, a `Scout` action with a search icon sits before Sign out.
+- The 52 px sticky header and bottom navigation stay centered at a maximum of 512 px. Forms use 512 px, lists 672 px and tables up to 1152 px. Tab headers offer Account (identity, environment and POST Sign out) via a native popover with keyboard and light-dismiss fallback.
+- Main navigation: Home, Purchases, context-sensitive Add, Scout, Catalog. SVG icons, 12 px labels, an active pill and `aria-current` distinguish tabs. Reserve the iPhone bottom inset.
+- Catalog links to Items and Stores. Remember the section in local storage and tab URLs in session storage. Filters replace the URL rather than adding history entries. Re-selecting the active tab scrolls to the top (from detail, opens its Catalog list). Re-selecting Scout also focuses search.
+- Remember scroll positions in memory by URL, including delayed purchase results. Preserve the selected view per list, using the last global preference for a new list. Scout tab returns never trigger a retailer request or focus a populated field.
 - A DEV badge appears in page headers and sign-in only for Vercel Preview deployments built from the trusted `dev` branch. Production and feature previews do not show it.
-- Create/edit forms show `Cancel` as the rightmost action, returning to `returnTo` when supplied or the corresponding list otherwise (Home for purchases created from the wishlist).
+- Create and purchase edit forms show `Cancel` on the right, returning to `returnTo` when supplied or the corresponding list otherwise (Home for purchases created from the wishlist). Catalog edit mode docks Cancel followed by Save changes.
 - Header and form actions keep a minimum 44px touch target; the fixed form action bar retains the bottom safe-area inset. Error messages in the bar reserve additional scroll space so the last field stays reachable.
 - A stable scrollbar gutter keeps aligned controls from shifting between short and long pages.
-- Item/store detail pages are editable forms, so their titles are `Edit Item` and `Edit Store`.
+- Item/store details show a contextual Back link and Edit. Back from edit leaves edit mode. Cancel and Save return to the same read view, retaining its search and origin.
 - The redundant header home icon is removed; Home remains available in bottom navigation.
-- Create/edit forms replace bottom navigation with docked Save, optional Delete, and Cancel actions. Item/store detail pages still show related purchases.
+- Forms replace bottom navigation with docked actions. Item/store Delete is separate from Save and only appears in edit mode. Related purchases appear in read mode with Catalog active.
 - The bottom navigation FAB is route-aware but not geo-aware.
 - Default FAB destination is `/purchases/new`; field prefill is resolved by the destination form.
 
@@ -295,13 +298,13 @@ Cards render in `item` context.
 
 ### 9.1 Item detail enhancements
 
-- Item detail editing is inline on `/items/[id]` via shared `ItemForm`.
+- Show the wrapping name, category, purchase count, available €/L range, manufacturer and Difford's links, and an explicit Scout search. Price history maintains its aspect ratio and date axis. Edit opens `ItemForm` at `?edit=1`.
 - Category entry supports type-ahead suggestions from existing categories via `CategoryTypeaheadInput`.
 - Users can pick a suggested category or enter a new free-form category.
 
 ### 9.2 Store detail enhancements
 
-- Store detail editing is inline on `/stores/[id]` via shared `StoreForm`.
+- Show the wrapping name, purchase count and Maps link when coordinates exist. Edit opens `StoreForm` at `?edit=1`.
 - Store selector/search UI ranks stores by distance when browser location is available.
 
 ### 9.3 Safe deletion behavior
@@ -319,7 +322,7 @@ UI:
 
 ## 10. Geolocation and Add-button Context
 
-Bottom navigation is persistent on authenticated pages.
+Bottom navigation is persistent on tab and read-first detail pages, not forms.
 
 Add button context priority:
 1. Store page context (`/stores/[id]`) -> prefill that store.
@@ -482,7 +485,7 @@ Wishlist:
 - [ ] `Record purchase` opens prefilled purchase creation, not dashboard search.
 
 Scout:
-- [ ] The `Scout` header action on Home, Purchases, Stores and Items, Wishlist `Find prices` and the purchase edit link open `/scout`; the origin-labelled return action in the Scout header returns to the same place and scroll position.
+- [ ] The Scout tab restores the previous query and available results without a retailer request. Wishlist `Find prices`, Item detail and purchase edit links retain explicit search intent and an origin-labelled return action.
 - [ ] Opening a `/scout?q=` URL does not contact retailers until a search is explicitly started.
 - [ ] Ordinary purchase search remains local and independent from Scout.
 

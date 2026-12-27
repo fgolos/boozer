@@ -42,7 +42,7 @@ export default async function StoresPage() {
 
   return (
     <div className="min-h-screen pb-bottom-nav">
-      <PageHeader title="Stores" scout={ROUTES.stores} />
+      <PageHeader title="Catalog" email={user.email} />
 
       <StoresList stores={storesWithCounts} />
 

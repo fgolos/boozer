@@ -50,6 +50,10 @@ export function SectionHeader({ title, count }: { title: string; count?: number 
   )
 }
 
-export function PageContainer({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <main className={`mx-auto max-w-lg px-4 pt-4 pb-8 ${className}`}>{children}</main>
+export function PageContainer({ children, className = '', size = 'form' }: {
+  children: ReactNode
+  className?: string
+  size?: 'form' | 'list'
+}) {
+  return <main className={`mx-auto px-4 pt-4 pb-8 ${size === 'list' ? 'max-w-2xl' : 'max-w-lg'} ${className}`}>{children}</main>
 }

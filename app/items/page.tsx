@@ -56,7 +56,7 @@ export default async function ItemsPage() {
 
   return (
     <div className="min-h-screen pb-bottom-nav">
-      <PageHeader title="Items" scout={ROUTES.items} />
+      <PageHeader title="Catalog" email={user.email} />
 
       <ItemsList items={itemsWithCounts} />
 
