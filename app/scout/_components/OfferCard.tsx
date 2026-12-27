@@ -1,6 +1,9 @@
 'use client'
 
 import { useState, type ReactNode } from 'react'
+import { Badge } from '@/components/ui/Badge'
+import { Button } from '@/components/ui/Button'
+import ExternalLinkIcon from '@/components/ui/ExternalLinkIcon'
 import { formatEur, type RankedOffer, type SortMode } from '@/lib/scout/scoring'
 import { formatVolume } from '@/lib/scout/normalize'
 import { cardPrices, destination, fulfilmentLabel, fulfilmentNotes, linkLabels, sourceLine, stockLabel, timeAgo, type Tone } from '@/lib/scout-ui/offer-display'
@@ -24,22 +27,12 @@ type Props = {
   children?: ReactNode
 }
 
-const TONES: Record<Tone, string> = {
-  gray: 'bg-gray-100 text-gray-600',
-  green: 'bg-green-50 text-green-700',
-  amber: 'bg-amber-50 text-amber-800',
-  red: 'bg-red-50 text-red-700',
-  indigo: 'bg-indigo-50 text-indigo-700',
-}
-
-function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
-  return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${TONES[tone]}`}>{children}</span>
-}
+const stockTones = { gray: 'neutral', green: 'success', amber: 'warning', red: 'danger', indigo: 'brand' } as const satisfies Record<Tone, string>
 
 function Thumbnail({ src }: { src: string | null }) {
   const [failed, setFailed] = useState(false)
   return (
-    <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-100 bg-gray-50">
+    <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line bg-canvas sm:size-16">
       {src && !failed ? (
         // Retailer images come from many hosts; a plain img avoids proxying them through Boozer.
         // eslint-disable-next-line @next/next/no-img-element
@@ -57,30 +50,30 @@ export default function OfferCard({ card, includeShipping, sort, sourceName, fet
   const link = destination(offer)
   const links = link ? linkLabels(link.kind, offer.storeName) : null
   const prices = cardPrices(offer, includeShipping)
-  const source = sourceLine(sourceName, offer.storeName, timeAgo(offer.updatedAt ?? fetchedAt))
+  const source = sourceLine(offer.sourceId, sourceName, offer.storeName, timeAgo(offer.updatedAt ?? fetchedAt))
   const comparison = purchase ? purchaseComparison(offer.price, purchase) : null
   const discounted = offer.regularPrice != null && offer.regularPrice > offer.price
   // The In store badge already says how a store offer is obtained; the line shows only extra terms.
   const fulfilment = [offer.fulfilment === 'store' ? null : fulfilmentLabel(offer, includeShipping), ...fulfilmentNotes(offer)]
     .filter((part): part is string => part != null)
-  const priceClass = (active: boolean) => (active ? 'text-base font-bold text-gray-900' : 'text-xs font-medium text-gray-600')
+  const priceClass = (active: boolean) => (active ? 'text-base font-semibold text-ink' : 'text-sm font-medium text-ink-muted')
 
   return (
-    <article className={`rounded-xl border bg-white p-3 shadow-sm ${excludedWord ? 'border-dashed border-gray-300 opacity-75' : 'border-gray-200'}`}>
-      {excludedWord && <p className="mb-2 text-xs text-gray-500">Hidden by “{excludedWord}”</p>}
-      <div className="flex gap-3">
+    <article className={`rounded-xl border bg-surface p-3 ${excludedWord ? 'border-dashed border-line-strong' : 'border-line'}`}>
+      {excludedWord && <Badge tone="warning" className="mb-2">Hidden by “{excludedWord}”</Badge>}
+      <div className="flex gap-2 sm:gap-3">
         <Thumbnail src={offer.imageUrl} />
         <div className="min-w-0 flex-1">
-          <h3 className="text-sm font-semibold leading-snug text-gray-900 [overflow-wrap:anywhere]">{offer.title}</h3>
-          <p className="mt-0.5 text-xs text-gray-600">
+          <h3 className="text-base font-semibold leading-snug text-ink wrap-anywhere">{offer.title}</h3>
+          <p className="mt-0.5 text-sm text-ink-muted wrap-anywhere">
             {[formatVolume(offer.volumeL, offer.packCount), offer.abv != null ? `${offer.abv}%` : null, offer.storeName].filter(Boolean).join(' · ')}
           </p>
           {(discounted || offer.validUntil) && (
-            <p className="mt-0.5 text-xs text-gray-600">
+            <p className="mt-0.5 text-xs text-ink-muted">
               {discounted && (
                 <>
                   <span className="line-through">{formatEur(offer.regularPrice!)}</span>
-                  {offer.discountPct != null && <span className="font-medium text-green-700"> −{offer.discountPct}%</span>}
+                  {offer.discountPct != null && <span className="font-medium text-success"> −{offer.discountPct}%</span>}
                   {offer.validUntil && ' · '}
                 </>
               )}
@@ -88,53 +81,52 @@ export default function OfferCard({ card, includeShipping, sort, sourceName, fet
             </p>
           )}
         </div>
-        <div className="shrink-0 text-right leading-tight whitespace-nowrap">
+        <div className="shrink-0 max-w-2/5 text-right leading-tight tabular-nums wrap-anywhere">
           <p className={priceClass(sort === 'total')}>{formatEur(prices.total)}</p>
-          <p className="text-[11px] text-gray-500">{prices.feeLabel ?? `per ${prices.unit}`}</p>
+          <p className="text-xs text-ink-muted">{prices.feeLabel ?? `per ${prices.unit}`}</p>
           <p className={`mt-1 ${priceClass(sort === 'perL')}`}>{prices.perL != null ? `${formatEur(prices.perL)}/L` : '€/L unknown'}</p>
-          {prices.productPrice && <p className="mt-0.5 text-[11px] text-gray-500">{prices.productPrice}</p>}
+          {prices.productPrice && <p className="mt-0.5 text-xs text-ink-muted">{prices.productPrice}</p>}
         </div>
       </div>
 
       <div className="mt-2 flex flex-wrap gap-1.5">
-        {offer.shelfPriceEstimate && <Badge tone="amber">Estimated shelf price</Badge>}
-        <Badge tone={offer.channel === 'online' ? 'indigo' : 'gray'}>{offer.channel === 'online' ? 'Online' : 'In store'}</Badge>
-        <Badge tone={stock.tone}>{stock.text}</Badge>
+        {offer.shelfPriceEstimate && <Badge tone="warning">Estimated shelf price</Badge>}
+        <Badge tone={offer.channel === 'online' ? 'brand' : 'neutral'}>{offer.channel === 'online' ? 'Online' : 'In store'}</Badge>
+        <Badge tone={stockTones[stock.tone]}>{stock.text}</Badge>
       </div>
 
-      {fulfilment.length > 0 && <p className="mt-1.5 text-xs text-gray-600">{fulfilment.join(' · ')}</p>}
+      {fulfilment.length > 0 && <p className="mt-1.5 text-sm text-ink-muted">{fulfilment.join(' · ')}</p>}
       {onlineOption && (
-        <p className="mt-0.5 text-xs text-gray-600">Also online: {fulfilmentLabel(onlineOption, includeShipping)}</p>
+        <p className="mt-0.5 text-sm text-ink-muted">Also online: {fulfilmentLabel(onlineOption, includeShipping)}</p>
       )}
 
       {comparison && (
-        <p className={`mt-1.5 text-xs font-medium ${comparison.tone === 'cheaper' ? 'text-green-700' : comparison.tone === 'dearer' ? 'text-amber-800' : 'text-gray-700'}`}>
+        <p className={`mt-1.5 text-sm font-medium ${comparison.tone === 'cheaper' ? 'text-success' : comparison.tone === 'dearer' ? 'text-warning' : 'text-ink-muted'}`}>
           {comparison.text}
         </p>
       )}
 
       {/* Negative margins absorb the 44 px targets' inner spacing so the card padding looks even. */}
-      <div className="-mr-2 -mb-3 mt-2 flex items-center justify-between gap-2 border-t border-gray-100">
-        <p className="min-w-0 flex-1 py-1 text-[11px] leading-snug text-gray-400">{source}</p>
-        <div className="flex shrink-0 items-center">
-          <button
-            type="button"
+      <div className="-mb-2 mt-2 flex flex-wrap items-center justify-end gap-x-2 border-t border-line pt-1">
+        {source && <p className="min-w-20 flex-1 py-1 text-xs leading-snug text-ink-muted wrap-anywhere">{source}</p>}
+        <div className="flex flex-wrap items-center">
+          <Button
+            variant="ghost"
             onClick={onWishlist}
             aria-expanded={wishlistOpen}
             aria-label={`Add ${offer.title} to Wishlist`}
-            className="min-h-11 px-2 text-xs font-medium text-gray-600 hover:text-gray-900"
           >
             + Wishlist
-          </button>
+          </Button>
           {link && links && (
             <a
               href={link.href}
               target="_blank"
               rel="noopener noreferrer"
               aria-label={links.ariaLabel}
-              className="flex min-h-11 items-center px-2 text-xs font-semibold text-indigo-700 hover:text-indigo-900"
+              className="ui-focus flex min-h-11 items-center gap-1 rounded-xl px-2 text-sm font-semibold text-brand-strong hover:bg-brand-soft"
             >
-              {links.text}
+              {links.text}<ExternalLinkIcon />
             </a>
           )}
         </div>

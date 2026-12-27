@@ -2,10 +2,14 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import SectionHeader from '@/components/SectionHeader'
+import { Button } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Field'
+import { Notice } from '@/components/ui/States'
+import { ListGroup, SectionHeader } from '@/components/ui/Surfaces'
 import { SCOUT_SEARCH_INTENT, takeSessionValue } from '@/components/ScoutLink'
 import { safeNext } from '@/lib/auth-next'
 import { route } from '@/lib/routes'
+import { queryProblem } from '@/lib/scout/match'
 import type { WishlistEntry } from '@/lib/types'
 import { recentSearches } from '@/lib/scout-ui/local-state'
 import { RECENT_PREVIEW, submitMode } from '@/lib/scout-ui/navigation'
@@ -14,7 +18,7 @@ import { QUERY_MAX_LENGTH, QUERY_MIN_LENGTH } from '@/lib/scout-ui/stream'
 import ScoutResults from './ScoutResults'
 import { useScoutSearch } from './useScoutSearch'
 
-const shortcutClass = 'flex min-h-11 w-full items-center gap-2 px-3 text-left text-sm text-gray-800 hover:bg-gray-50 active:bg-gray-100'
+const shortcutClass = 'ui-focus flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm text-ink hover:bg-canvas'
 
 export default function ScoutApp({ wishlist }: { wishlist: WishlistEntry[] }) {
   const router = useRouter()
@@ -26,9 +30,10 @@ export default function ScoutApp({ wishlist }: { wishlist: WishlistEntry[] }) {
 
   const { search, run, clear } = useScoutSearch(urlQuery || null)
   const [input, setInput] = useState(urlQuery)
+  const [problem, setProblem] = useState<string | null>(null)
   const [wishes, setWishes] = useState(wishlist)
   // A wish chosen for editing stays the search's origin, for duplicate checks when saving an offer.
-  const [editedWish, setEditedWish] = useState<string | null>(null)
+  const [editedWish, setEditedWish] = useState<string | null>()
   const [allRecent, setAllRecent] = useState(false)
   const recent = recentSearches.useValue()
   const field = useRef<HTMLInputElement>(null)
@@ -36,16 +41,32 @@ export default function ScoutApp({ wishlist }: { wishlist: WishlistEntry[] }) {
     if (!field.current?.value) field.current?.focus({ preventScroll: true })
   }, [])
   const mode = submitMode(input, search?.state ?? null)
+  const disabled = mode === 'searching' || (mode === 'disabled' && (!input.trim() || !queryProblem(input)))
 
-  function start(raw: string, { wish = wishId, refresh = false }: { wish?: string | null; refresh?: boolean } = {}) {
+  function start(raw: string, { wish = wishId, refresh = false, arrival = false, submitted = false }: {
+    wish?: string | null; refresh?: boolean; arrival?: boolean; submitted?: boolean
+  } = {}) {
     const query = raw.trim()
-    if (query.length < QUERY_MIN_LENGTH) return
+    if (!query) return
+    const issue = queryProblem(query) ?? (
+      query.length < QUERY_MIN_LENGTH ? `Use at least ${QUERY_MIN_LENGTH} characters.` :
+      query.length > QUERY_MAX_LENGTH ? `Shorten your query to ${QUERY_MAX_LENGTH} characters or fewer.` : null
+    )
+    setProblem(issue)
     setInput(query)
+    if (issue) {
+      setEditedWish(wish)
+      if (!arrival) field.current?.focus()
+      return
+    }
+    if (submitted) field.current?.blur()
     // The search's origin now lives in the URL; a pending Edit query no longer applies.
-    setEditedWish(null)
+    setEditedWish(undefined)
     recentSearches.set((list) => recordRecent(list, query))
-    router.replace(route.scout(query, { wish: wish ?? undefined, returnTo: returnTo ?? undefined }), { scroll: false })
-    window.scrollTo({ top: 0 })
+    if (!arrival) {
+      router.replace(route.scout(query, { wish: wish ?? undefined, returnTo: returnTo ?? undefined }), { scroll: false })
+      window.scrollTo({ top: 0 })
+    }
     run(query, { refresh })
   }
 
@@ -53,7 +74,8 @@ export default function ScoutApp({ wishlist }: { wishlist: WishlistEntry[] }) {
   function clearSearch() {
     clear()
     setInput('')
-    setEditedWish(null)
+    setProblem(null)
+    setEditedWish(undefined)
     router.replace(route.scout(undefined, { returnTo: returnTo ?? undefined }), { scroll: false })
     field.current?.focus()
   }
@@ -67,8 +89,7 @@ export default function ScoutApp({ wishlist }: { wishlist: WishlistEntry[] }) {
     if (arrivalIntent.current === undefined) arrivalIntent.current = takeSessionValue(SCOUT_SEARCH_INTENT)
     // A search restored from memory is shown instead of searching again.
     if (!urlQuery || search || arrivalIntent.current !== urlQuery) return
-    recentSearches.set((list) => recordRecent(list, urlQuery))
-    run(urlQuery)
+    start(urlQuery, { arrival: true })
     // Runs on arrival only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -77,62 +98,76 @@ export default function ScoutApp({ wishlist }: { wishlist: WishlistEntry[] }) {
   const recentShown = allRecent ? recent : recent.slice(0, RECENT_PREVIEW)
 
   return (
-    <main className="max-w-2xl mx-auto px-4 pt-3 space-y-3">
+    <main className="max-w-2xl mx-auto px-4 pt-4 space-y-3">
       <form
         role="search"
         className="flex gap-2"
         onSubmit={(event) => {
           event.preventDefault()
-          if (mode === 'disabled' || mode === 'searching') return
-          ;(document.activeElement as HTMLElement | null)?.blur()
-          start(input, { wish: editedWish ?? wishId, refresh: mode === 'refresh' })
+          if (disabled) return
+          start(input, { wish: editedWish === undefined ? wishId : editedWish, refresh: mode === 'refresh', submitted: true })
         }}
       >
         <div className="relative min-w-0 flex-1">
-          <input
+          <Input
             ref={field}
             type="search"
             value={input}
-            onChange={(event) => setInput(event.target.value)}
+            onChange={(event) => { setInput(event.target.value); setProblem(null) }}
             placeholder="e.g. Aperol 0.7 l"
             aria-label="Search retailers"
+            aria-invalid={problem ? true : undefined}
+            aria-describedby={problem ? 'scout-query-problem' : undefined}
             maxLength={QUERY_MAX_LENGTH}
             enterKeyHint="search"
             autoComplete="off"
-            className={`w-full rounded-xl border border-gray-300 bg-white py-2.5 pl-4 text-base shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 [&::-webkit-search-cancel-button]:appearance-none ${input ? 'pr-11' : 'pr-4'}`}
+            className={`[&::-webkit-search-cancel-button]:appearance-none ${input ? 'pr-11' : ''}`}
           />
           {input && (
             <button
               type="button"
               onClick={clearSearch}
               aria-label="Clear search"
-              className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-xl text-xl leading-none text-gray-400 hover:text-gray-700"
+              className="ui-focus absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-xl text-xl leading-none text-ink-muted hover:text-ink"
             >
               ×
             </button>
           )}
         </div>
-        <button
+        <Button
           type="submit"
-          disabled={mode === 'disabled' || mode === 'searching'}
+          disabled={disabled}
           aria-busy={mode === 'searching'}
-          className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white disabled:opacity-50"
+          className="shrink-0"
         >
           {mode === 'searching' && <span aria-hidden="true" className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-indigo-200 border-t-white" />}
           {mode === 'refresh' ? 'Refresh' : 'Search'}
-        </button>
+        </Button>
       </form>
+      {problem && (
+        <Notice tone="danger" id="scout-query-problem" role="alert">{problem}</Notice>
+      )}
+      {problem && search && (
+        <p className="text-sm text-ink-muted">Results for “{search.state.query}” are hidden until the query is fixed.</p>
+      )}
 
       {search ? (
-        <ScoutResults
-          key={search.state.query}
-          search={search}
-          wishes={wishes}
-          fromWishId={wishId}
-          currentPath={route.scout(search.state.query, { wish: wishId ?? undefined, returnTo: returnTo ?? undefined })}
-          onRefresh={() => run(search.state.query, { refresh: true })}
-          onWishesChange={setWishes}
-        />
+        // Kept mounted while hidden so the previous search and its view state survive the correction.
+        <div hidden={!!problem}>
+          <ScoutResults
+            key={search.state.query}
+            search={search}
+            wishes={wishes}
+            fromWishId={wishId}
+            currentPath={route.scout(search.state.query, { wish: wishId ?? undefined, returnTo: returnTo ?? undefined })}
+            onRefresh={() => run(search.state.query, { refresh: true })}
+            onEditQuery={() => {
+              field.current?.focus()
+              field.current?.select()
+            }}
+            onWishesChange={setWishes}
+          />
+        </div>
       ) : (
         <div className="space-y-5 pt-2">
           {recent.length > 0 && (
@@ -140,77 +175,74 @@ export default function ScoutApp({ wishlist }: { wishlist: WishlistEntry[] }) {
               <SectionHeader
                 title="Recent searches"
                 action={(
-                  <button type="button" onClick={() => recentSearches.set([])} className="min-h-9 px-1 text-xs font-medium text-gray-500 hover:text-gray-800">
+                  <Button variant="ghost" onClick={() => recentSearches.set([])}>
                     Clear
-                  </button>
+                  </Button>
                 )}
               />
-              <ul className="divide-y divide-gray-100 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+              <ListGroup>
                 {recentShown.map((entry) => (
                   <li key={entry.query} className="flex items-center">
                     <button type="button" onClick={() => start(entry.query, { wish: null })} className={`${shortcutClass} min-w-0 flex-1`}>
-                      <span aria-hidden="true" className="text-gray-400">↻</span>
+                      <span aria-hidden="true" className="text-ink-subtle">↻</span>
                       <span className="truncate">{entry.query}</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => recentSearches.set((list) => removeRecent(list, entry.query))}
                       aria-label={`Remove ${entry.query} from recent searches`}
-                      className="flex min-h-11 min-w-11 items-center justify-center text-gray-400 hover:text-gray-700"
+                      className="ui-focus flex min-h-11 min-w-11 items-center justify-center rounded-lg text-ink-muted hover:text-ink"
                     >
                       ×
                     </button>
                   </li>
                 ))}
-              </ul>
+              </ListGroup>
               {recent.length > RECENT_PREVIEW && (
-                <button
-                  type="button"
+                <Button variant="ghost"
                   aria-expanded={allRecent}
                   onClick={() => setAllRecent(!allRecent)}
-                  className="min-h-9 px-1 text-xs font-medium text-indigo-700 hover:text-indigo-900"
                 >
                   {allRecent ? 'Show fewer' : `Show all (${recent.length})`}
-                </button>
+                </Button>
               )}
             </section>
           )}
 
           {wishShortcuts.length > 0 && (
             <section className="space-y-2">
-              <SectionHeader title="From your Wishlist" count={wishShortcuts.length} tone="amber" />
-              <ul className="divide-y divide-gray-100 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+              <SectionHeader title="From your Wishlist" count={wishShortcuts.length} />
+              <ListGroup>
                 {wishShortcuts.map((entry) => (
                   <li key={entry.id} className="flex items-center">
                     <button type="button" onClick={() => start(entry.text, { wish: entry.id })} className={`${shortcutClass} min-w-0 flex-1`}>
-                      <span aria-hidden="true">⭐</span>
                       <span className="truncate">{entry.text}</span>
                     </button>
-                    <button
-                      type="button"
+                    <Button variant="ghost"
                       onClick={() => {
                         setInput(entry.text)
+                        setProblem(null)
                         setEditedWish(entry.id)
                         field.current?.focus()
                       }}
                       aria-label={`Edit query: ${entry.text}`}
-                      className="flex min-h-11 shrink-0 items-center justify-center px-3 text-xs font-medium text-gray-500 hover:text-gray-800"
+                      className="shrink-0"
                     >
                       Edit query
-                    </button>
+                    </Button>
                   </li>
                 ))}
-              </ul>
+              </ListGroup>
             </section>
           )}
 
           {recent.length === 0 && wishShortcuts.length === 0 && (
-            <p className="py-8 text-center text-sm text-gray-500">
+            <p className="py-8 text-center text-sm text-ink-muted">
               Compare current prices at Lithuanian retailers. Only the words you search for are sent to them.
             </p>
           )}
           {recent.length > 0 || wishShortcuts.length > 0 ? (
-            <p className="text-center text-xs text-gray-400">Only the words you search for are sent to retailers.</p>
+            <p className="text-center text-xs text-ink-muted">Only the words you search for are sent to retailers.</p>
           ) : null}
         </div>
       )}

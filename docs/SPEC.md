@@ -147,23 +147,23 @@ Route metadata currently implemented:
 
 ### 6.1 App UI foundation
 
-- Keep the system font, light surfaces and indigo identity. Tailwind `@theme` aliases in `app/globals.css` define brand, text, surfaces, borders and status roles. Use `ink`, `ink-muted` and `ink-subtle` for text; placeholders also use `ink-subtle`. Price tier aliases and their standalone palette are defined for the later price display migration; current cards, chart tier semantics and widget are unchanged.
+- Keep the system font, light surfaces and indigo identity. Tailwind `@theme` aliases in `app/globals.css` define brand, text, surfaces, borders and status roles. Use `ink`, `ink-muted` and `ink-subtle` for text; placeholders also use `ink-subtle`. Purchase cards share standalone CSS with the ChatGPT widget; price tiers use green, lime, amber and red at shade 700.
 - On migrated surfaces, use Tailwind's 18/28 page, 16/24 section, 16/22 row, 14/20 secondary and 12/16 caption roles. Keep captions at 12 px or larger. Section counts use an inline `Badge`. Use 4, 8, 12, 16 and 24 px spacing; keep mobile gutters at 16 px.
 - Use the shared `components/ui` buttons and labelled fields. Inputs are 16 px and at least 44 px high. Primary actions, list links and preset chips have 44 px targets; secondary inline links target 24 px rather than the size of a button. Use `ui-focus` for visible keyboard focus and leave pinch zoom enabled.
 - Items, Stores and Nearby Stores use `ListGroup` / `ListRow`: each row is at least 58 px high, with wrapping names, a whole-row detail link and a trailing chevron. Map, distance and Directions links are independent secondary-line targets, never nested. Stores show immediately and re-sort by distance when location resolves.
-- This foundation applies to navigation, Catalog lists and details, Nearby Stores, purchase/item/store/Wishlist forms, authentication screens and app-level fallback states. Purchase cards and Scout results retain their existing visual treatment.
+- Home keeps Wishlist, Nearby Stores and Recent Purchases in that order, with a shared section heading, count badge and right-hand action. Wishlist still collapses without losing expanded rows or drafts; its notes are secondary text, not prices promoted to headings. Scout uses the same controls, surfaces, badges and feedback roles.
 
 ### 6.2 Purchase card
 
 Purchase card layout:
-- Row 1: item display name and optional category, plus price-per-liter on the right.
-- Row 2: store/date line.
-- Row 3: volume, unit price, quantity.
+- Use 16 px for the title and €/L and 14 px for metadata and notes. The title link is stretched across the card to open the purchase. Store, Item details, merchant and note links are separate keyboard and tap targets.
+- Below the title, show category where relevant, volume, unit price and quantity. The next line shows date and related links, followed by notes if any. Long titles take the full card width, with €/L moving below them when it doesn't fit beside the title. Detail lines wrap as running text, and separator dots stay attached to the preceding part so no wrapped line starts with one.
+- Cards and the compact Table use the same four-position €/L marker. The taller bar and accessible label convey the quarter of that item's observed price range without relying on colour. Item detail and Purchases explain the marker. Tier boundaries and single-price histories are unchanged; a single known price is in the lowest quarter, and missing volume shows a dash without a marker. If the history range isn't available, a calculable €/L remains numeric without claiming a tier.
 
 Context variants:
 - `default`: show category and store link.
-- `store`: hide store link contextually (shows "At this store").
-- `item`: hide category as redundant on item detail pages.
+- `store`: omit the redundant store link.
+- `item`: lead with the purchase date and omit the redundant item link and category.
 
 Display-name resolution:
 - Prefer linked `item.name`.

@@ -1,8 +1,9 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import EmptyState from '@/components/EmptyState'
-import ErrorAlert from '@/components/ErrorAlert'
+import { Button, ButtonLink } from '@/components/ui/Button'
+import { Chip } from '@/components/ui/Chip'
+import { EmptyState, InlineError, Notice } from '@/components/ui/States'
 import { loginPath } from '@/lib/auth-next'
 import { parseQuery } from '@/lib/scout/match'
 import { formatVolume } from '@/lib/scout/normalize'
@@ -13,7 +14,7 @@ import { stableOrder } from '@/lib/scout-ui/offer-display'
 import { addKeyword, excludedBy, keywordsFor, removeKeyword, type ScoutPrefs } from '@/lib/scout-ui/preferences'
 import { matchPurchase } from '@/lib/scout-ui/purchase-match'
 import { allOffers } from '@/lib/scout-ui/stream'
-import FiltersPanel, { Chip } from './FiltersPanel'
+import FiltersPanel from './FiltersPanel'
 import OfferCard from './OfferCard'
 import SourceList, { sourceIssues } from './SourceList'
 import type { ScoutSearch } from './useScoutSearch'
@@ -38,16 +39,17 @@ type Props = {
   /** The current Scout URL, to come back here after signing in again. */
   currentPath: string
   onRefresh: () => void
+  onEditQuery: () => void
   onWishesChange: (entries: WishlistEntry[]) => void
 }
 
 const sameSize = (a: number, b: number) => Math.abs(a - b) < 0.001
 
 function Spinner() {
-  return <span aria-hidden="true" className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-indigo-200 border-t-indigo-600" />
+  return <span aria-hidden="true" className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-brand-line border-t-brand" />
 }
 
-export default function ScoutResults({ search, wishes, fromWishId, currentPath, onRefresh, onWishesChange }: Props) {
+export default function ScoutResults({ search, wishes, fromWishId, currentPath, onRefresh, onEditQuery, onWishesChange }: Props) {
   const { state, references } = search
   const query = state.query
   const parsed = useMemo(() => parseQuery(query || ' '), [query])
@@ -91,6 +93,7 @@ export default function ScoutResults({ search, wishes, fromWishId, currentPath, 
     (storeFilter.length === 0 || storeFilter.includes(offer.storeId)))
   const tagged = filtered.map((card) => ({ key: card.offer.key, card, excluded: excludedBy(keywords, card.offer.title) }))
   const hiddenCount = tagged.filter((item) => item.excluded).length
+  const excludedCountLabel = `${hiddenCount} ${hiddenCount === 1 ? 'offer' : 'offers'}`
   const shown = reveal ? tagged : tagged.filter((item) => !item.excluded)
   const { items, pending } = stableOrder(shown, frozen)
 
@@ -145,7 +148,7 @@ export default function ScoutResults({ search, wishes, fromWishId, currentPath, 
       type="button"
       aria-pressed={prefs.sort === mode}
       onClick={() => setPrefs({ sort: mode })}
-      className={`min-h-9 rounded-lg px-3 text-xs font-semibold ${prefs.sort === mode ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600'}`}
+      className={`ui-focus min-h-11 rounded-lg px-3 text-sm font-semibold ${prefs.sort === mode ? 'bg-surface text-brand-strong shadow-sm' : 'text-ink-muted'}`}
     >
       {label}
     </button>
@@ -155,23 +158,28 @@ export default function ScoutResults({ search, wishes, fromWishId, currentPath, 
   if (state.error && cards.length === 0) {
     body = (
       <div className="space-y-3">
-        <ErrorAlert message={state.error} />
-        {search.status === 401 && (
-          <a href={loginPath(currentPath)} className="inline-flex min-h-11 items-center rounded-xl bg-indigo-600 px-5 text-sm font-semibold text-white">
-            Sign in again
-          </a>
-        )}
+        <InlineError message={state.error} />
+        {search.status === 401
+          ? <ButtonLink href={loginPath(currentPath)}>Sign in again</ButtonLink>
+          : <Button variant="secondary" onClick={onRefresh}>Search again</Button>}
       </div>
     )
   } else if (cards.length === 0 && state.done) {
     const allFailed = state.sources.length > 0 && failed.length === state.sources.length
+    const incomplete = issues !== null || finished < state.sources.length
+    const coverage = failed.length
+      ? `${failed.length} of ${state.sources.length} sources failed, so offers may be missing.`
+      : 'Some sources did not finish or reported limitations. Offers may be missing.'
     body = (
       <EmptyState
-        title={allFailed ? 'Retailers could not be reached' : 'No matching offers'}
+        title={allFailed ? 'Retailers could not be reached' : incomplete ? 'No matches from available sources' : 'No matching offers'}
         description={allFailed
           ? 'Every source failed. Try again in a moment.'
-          : `No retailer listed a product with every word of “${query}”.${failed.length ? ` ${failed.length} of ${state.sources.length} sources failed, so offers may be missing.` : ''}`}
-        action={<button type="button" onClick={onRefresh} className="min-h-11 rounded-xl border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700">Search again</button>}
+          : incomplete ? coverage
+            : `No retailer listed a product with every word of “${query}”.`}
+        action={<Button variant="secondary" onClick={incomplete ? onRefresh : onEditQuery}>
+          {incomplete ? 'Search again' : 'Edit query'}
+        </Button>}
       />
     )
   } else if (cards.length > 0 && shown.length === 0) {
@@ -187,21 +195,21 @@ export default function ScoutResults({ search, wishes, fromWishId, currentPath, 
         action={(
           <div className="flex flex-wrap justify-center gap-2">
             {(sizeFilter.length > 0 || storeFilter.length > 0) && (
-              <button type="button" onClick={clearFilters} className="min-h-11 rounded-xl border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700">Clear filters</button>
+              <Button variant="secondary" onClick={clearFilters}>Clear filters</Button>
             )}
             {hiddenCount > 0 && (
-              <button type="button" onClick={() => setReveal(true)} className="min-h-11 rounded-xl border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700">Show excluded</button>
+              <Button variant="secondary" onClick={() => setReveal(true)}>Show excluded</Button>
             )}
           </div>
         )}
       />
     )
   } else if (cards.length === 0) {
-    body = <p className="py-10 text-center text-sm text-gray-500">Searching {state.sources.length || ''} retailers…</p>
+    body = <EmptyState title="Searching retailers…" description="Offers appear as retailers respond." />
   } else {
     body = (
       <div className="space-y-3" onPointerDown={freeze}>
-        {state.error && <ErrorAlert message={state.error} compact />}
+        {state.error && <InlineError message={state.error} />}
         {items.slice(0, limit).map(({ key, card, excluded }) => (
           <OfferCard
             key={key}
@@ -233,17 +241,17 @@ export default function ScoutResults({ search, wishes, fromWishId, currentPath, 
                 }}
               />
             )}
-            {notice?.key === key && <p role="status" className="mt-2 text-xs font-medium text-green-700">{notice.text}</p>}
+            {notice?.key === key && <Notice role="status">{notice.text}</Notice>}
           </OfferCard>
         ))}
         {items.length > limit && (
-          <button
-            type="button"
+          <Button
+            variant="secondary"
             onClick={() => setLimit((current) => current + PAGE_SIZE)}
-            className="min-h-11 w-full rounded-xl border border-gray-300 bg-white text-sm font-semibold text-gray-700"
+            className="w-full"
           >
             Show more ({items.length - limit})
-          </button>
+          </Button>
         )}
       </div>
     )
@@ -251,10 +259,10 @@ export default function ScoutResults({ search, wishes, fromWishId, currentPath, 
 
   return (
     <section className="space-y-2" aria-label="Search results">
-      <p className="flex min-h-5 items-center gap-2 text-xs text-gray-600" aria-live="polite">
+      <p className="flex min-h-5 items-center gap-2 text-sm text-ink-muted" aria-live="polite">
         {!state.done && <Spinner />}
         <span>
-          <span className="font-semibold text-gray-900">{shown.length} {shown.length === 1 ? 'offer' : 'offers'}</span>
+          <span className="font-semibold text-ink">{shown.length} {shown.length === 1 ? 'offer' : 'offers'}</span>
           {' · '}{finished}/{state.sources.length || '…'} sources
         </span>
       </p>
@@ -268,7 +276,7 @@ export default function ScoutResults({ search, wishes, fromWishId, currentPath, 
           type="button"
           aria-expanded={panel === 'filters'}
           onClick={() => setPanel(panel === 'filters' ? null : 'filters')}
-          className={`min-h-10 rounded-xl border px-3 text-xs font-semibold ${filterCount > 0 ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-gray-300 bg-white text-gray-700'}`}
+          className={`ui-focus min-h-11 rounded-xl border px-3 text-sm font-semibold ${filterCount > 0 ? 'border-brand-line bg-brand-soft text-brand-strong' : 'border-line-strong bg-surface text-ink'}`}
         >
           Filters{filterCount > 0 ? ` · ${filterCount}` : ''}
         </button>
@@ -276,12 +284,12 @@ export default function ScoutResults({ search, wishes, fromWishId, currentPath, 
           type="button"
           aria-expanded={panel === 'sources'}
           onClick={() => setPanel(panel === 'sources' ? null : 'sources')}
-          className={`min-h-10 rounded-xl border px-3 text-xs font-semibold ${issues ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-gray-300 bg-white text-gray-700'}`}
+          className={`ui-focus min-h-11 rounded-xl border px-3 text-sm font-semibold ${issues ? 'border-amber-200 bg-warning-soft text-warning' : 'border-line-strong bg-surface text-ink'}`}
         >
           Sources{issues ? ` · ${issues}` : ''}
         </button>
         {sizeFilter.map((size) => (
-          <Chip key={size} selected label={`Remove size ${formatVolume(size)}`} onClick={() => { setSizeFilter(toggle(sizeFilter, size, sameSize)); relist() }}>
+          <Chip key={size} selected aria-label={`Remove size ${formatVolume(size)}`} onClick={() => { setSizeFilter(toggle(sizeFilter, size, sameSize)); relist() }}>
             {formatVolume(size)} ×
           </Chip>
         ))}
@@ -311,11 +319,11 @@ export default function ScoutResults({ search, wishes, fromWishId, currentPath, 
       {/* Shown only while it hides something; configured words stay listed under Filters. When every offer is
           hidden, the empty state below carries the single reveal action. */}
       {hiddenCount > 0 && shown.length > 0 && (
-        <div className="flex min-h-10 items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 text-xs text-amber-900">
-          <span>
-            {hiddenCount} hidden by {keywords.length === 1 ? `“${keywords[0].keyword}”` : `${keywords.length} excluded words`}
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-warning-soft pl-3 text-sm text-warning">
+          <span aria-live="polite">
+            {reveal ? `Showing ${hiddenCount} excluded ${hiddenCount === 1 ? 'offer' : 'offers'}` : `${excludedCountLabel} hidden`}
           </span>
-          <button type="button" onClick={() => setReveal(!reveal)} className="min-h-10 px-1 font-semibold">
+          <button type="button" onClick={() => setReveal(!reveal)} className="ui-focus min-h-11 shrink-0 rounded-lg px-3 font-semibold">
             {reveal ? 'Hide them' : 'Show them'}
           </button>
         </div>
@@ -325,13 +333,12 @@ export default function ScoutResults({ search, wishes, fromWishId, currentPath, 
 
       {pending > 0 && (
         <div className="pointer-events-none fixed inset-x-0 z-20 flex justify-center" style={{ bottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}>
-          <button
-            type="button"
+          <Button
             onClick={relist}
-            className="pointer-events-auto min-h-11 rounded-full bg-indigo-600 px-5 text-sm font-semibold text-white shadow-lg"
+            className="pointer-events-auto shadow-lg"
           >
             Show {pending} new {pending === 1 ? 'offer' : 'offers'}
-          </button>
+          </Button>
         </div>
       )}
     </section>

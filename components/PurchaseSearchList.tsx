@@ -10,6 +10,7 @@ import PurchaseCard from '@/components/PurchaseCard'
 import PurchaseTable from '@/components/PurchaseTable'
 import type { PurchaseTableSortDir, PurchaseTableSortKey } from '@/components/PurchaseTable'
 import SectionHeader from '@/components/SectionHeader'
+import PriceTierLegend from '@/components/PriceTierLegend'
 import ItemPriceReport from '@/components/ItemPriceReport'
 import { ROUTES } from '@/lib/routes'
 
@@ -176,10 +177,6 @@ export default function PurchaseSearchList({
   }, [baseHref, sortKey, sortDir])
 
   useEffect(() => {
-    if (viewMode !== 'card') {
-      return
-    }
-
     const itemIds = [...new Set(results.map((purchase) => purchase.item_id).filter(Boolean))]
 
     if (itemIds.length === 0) {
@@ -189,7 +186,7 @@ export default function PurchaseSearchList({
     let isCancelled = false
 
     const loadItemRanges = async () => {
-      const { data } = await db
+      const { data, error } = await db
         .from('purchases')
         .select('item_id, unit_price_eur, unit_volume_ml')
         .in('item_id', itemIds)
@@ -198,6 +195,7 @@ export default function PurchaseSearchList({
         return
       }
 
+      if (error) console.error('Could not load purchase price ranges', error)
       setItemPplRanges(buildItemPplRanges(data ?? []))
     }
 
@@ -206,7 +204,7 @@ export default function PurchaseSearchList({
     return () => {
       isCancelled = true
     }
-  }, [results, db, viewMode])
+  }, [results, db])
 
   const sortedResults = useMemo(() => {
     if (!sortKey) {
@@ -254,7 +252,7 @@ export default function PurchaseSearchList({
   }, [results, sortDir, sortKey])
 
   const purchasePplColorsById = useMemo(() => {
-    const colors: Record<string, string> = {}
+    const colors: Partial<Record<string, string>> = {}
     for (const purchase of sortedResults) {
       const color = getPurchasePplColor(purchase, itemPplRanges)
       if (color) {
@@ -334,9 +332,7 @@ export default function PurchaseSearchList({
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
             placeholder={placeholder}
-            className={baseHref === ROUTES.home
-              ? 'w-full border border-gray-300 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white shadow-sm'
-              : 'ui-focus min-h-11 w-full rounded-xl border border-line-strong bg-surface py-2 pr-10 pl-3 text-base text-ink placeholder:text-ink-subtle'}
+            className="ui-focus min-h-11 w-full rounded-xl border border-line-strong bg-surface py-2 pr-10 pl-3 text-base text-ink placeholder:text-ink-subtle"
             autoComplete="off"
           />
           {loading && (
@@ -360,6 +356,10 @@ export default function PurchaseSearchList({
             />
           </div>
 
+          {baseHref === ROUTES.purchases && Object.keys(purchasePplColorsById).length > 0 && (
+            <div className="mb-2"><PriceTierLegend /></div>
+          )}
+
           {results.length === 0 && !loading ? (
             hasQuery ? (
               <p className="text-sm text-gray-400 text-center py-4">
@@ -376,6 +376,7 @@ export default function PurchaseSearchList({
               sortDir={sortDir}
               onSort={handleSort}
               returnTo={returnTo}
+              pplColorsById={purchasePplColorsById}
             />
           ) : (
             <div className="space-y-3">

@@ -98,6 +98,8 @@ describe('purchase card widget', () => {
     expect(doc.querySelector('.bpc-notes script')).toBeNull()
     expect(doc.querySelector('.bpc-ppl')!.textContent).toBe('€17.57/L')
     expect(doc.querySelector('.bpc-ppl')!.classList.contains('bpc-green')).toBe(true)
+    expect(doc.querySelector('.bpc-marker[role="img"]')?.getAttribute('aria-label')).toBe("Lowest quarter of this item's €/L range")
+    expect(doc.querySelector('.bpc-marker .bpc-segment-active')).not.toBeNull()
     expect(parent.postMessage.mock.calls[3][0]).toMatchObject({method:'ui/notifications/size-changed',params:{height:76}})
     resize()
     expect(parent.postMessage.mock.calls).toHaveLength(4)
@@ -109,10 +111,10 @@ describe('purchase card widget', () => {
     expect(doc.querySelector('#card .footer')).toBeNull()
     expect(doc.getElementById('card')!.textContent).not.toContain('BOOZER DEV')
     const expectedLinks = [
-      origin + '/items/' + itemId,
-      origin + '/stores/' + storeId,
       card.purchase_url,
+      origin + '/stores/' + storeId,
       'https://www.example.com/merchant',
+      origin + '/items/' + itemId,
       'https://example.com/note',
     ]
     expectedLinks.forEach((url, index) => {

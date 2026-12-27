@@ -1,7 +1,8 @@
 'use client'
 
-import { useMemo, useState } from 'react'
-import ErrorAlert from '@/components/ErrorAlert'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Button } from '@/components/ui/Button'
+import { InlineError } from '@/components/ui/States'
 import { WishlistForm } from '@/components/WishlistPanel'
 import { createWishlistEntry, updateWishlistEntry } from '@/lib/actions/wishlist'
 import type { WishlistEntry } from '@/lib/types'
@@ -28,6 +29,10 @@ export default function WishlistAction({ offer, observedAt, query, wishes, fromW
   const [target, setTarget] = useState<WishlistEntry | null | undefined>(duplicates.length > 0 ? undefined : null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const form = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    form.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [target])
   const wishText = target?.text ?? wishTextFromQuery(query)
   const lines = useMemo(() => offerNoteLines(offer, wishText, observedAt), [offer, wishText, observedAt])
 
@@ -45,33 +50,32 @@ export default function WishlistAction({ offer, observedAt, query, wishes, fromW
   }
 
   return (
-    <div className="mt-2 rounded-xl border border-indigo-100 bg-indigo-50/40 pt-3">
+    <div ref={form} className="scroll-mt-14 scroll-mb-[calc(4.5rem+env(safe-area-inset-bottom))] rounded-xl border border-brand-line bg-brand-soft/40 pt-3">
       {target === undefined ? (
         <div className="space-y-2 px-3 pb-3">
-          <p className="text-sm font-medium text-gray-800">Already on your Wishlist?</p>
+          <p className="text-sm font-medium text-ink">Already on your Wishlist?</p>
           <ul className="space-y-1.5">
             {duplicates.map((entry) => (
               <li key={entry.id}>
-                <button
-                  type="button"
+                <Button variant="secondary"
                   onClick={() => setTarget(entry)}
-                  className="flex min-h-11 w-full items-center rounded-lg border border-gray-200 bg-white px-3 text-left text-sm text-gray-800 hover:bg-gray-50"
+                  className="w-full justify-start text-left"
                 >
                   <span className="min-w-0 truncate">Add to “{entry.text}”</span>
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
           <div className="flex justify-between gap-3 text-sm font-semibold">
-            <button type="button" onClick={() => setTarget(null)} className="min-h-11 rounded-xl border border-gray-300 bg-white px-4 text-gray-700">
+            <Button variant="secondary" onClick={() => setTarget(null)}>
               New wish
-            </button>
-            <button type="button" onClick={onClose} className="min-h-11 px-4 text-gray-600">Cancel</button>
+            </Button>
+            <Button variant="ghost" onClick={onClose}>Cancel</Button>
           </div>
         </div>
       ) : (
         <>
-          <p className="px-3 pb-2 text-xs text-gray-600">
+          <p className="px-3 pb-2 text-sm text-ink-muted wrap-anywhere">
             {target ? <>Adding this offer to “{target.text}”. Existing notes stay unchanged.</> : 'New Wishlist item'}
           </p>
           <WishlistForm
@@ -85,7 +89,7 @@ export default function WishlistAction({ offer, observedAt, query, wishes, fromW
             onSave={save}
             onCancel={onClose}
           />
-          {error && <ErrorAlert message={error} compact className="mx-3 mb-3" />}
+          {error && <InlineError message={error} className="mx-3 mb-3" />}
         </>
       )}
     </div>

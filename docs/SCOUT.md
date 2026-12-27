@@ -315,7 +315,7 @@ Sensitive variables scoped to Production only (configured for the
 ## Scout screen
 
 `/scout` (Issue #47) is the PWA's manual lookup screen. It reuses Boozer's
-`PageHeader`, `BottomNav`, `SectionHeader`, `EmptyState`, `ErrorAlert` and
+`PageHeader`, `BottomNav`, the shared headings, controls and notice states, and
 the Wishlist form; it imports none of standalone Scout's shell, styles or
 branding.
 
@@ -344,6 +344,12 @@ behaves the same. An inline × ("Clear search") aborts any streaming search,
 discards its late results, empties the field, removes the query from the URL
 (keeping `returnTo`) and returns to the idle screen; preferences and excluded
 words are kept. The browser's native search clear button is hidden.
+Submit, Enter and one-tap shortcuts all use the shared query parser before
+starting a search. Size-only, punctuation-only or non-Latin queries without
+usable product tokens show inline guidance. The text stays editable, and
+editing a Wishlist query preserves its origin. While the guidance is shown,
+earlier results stay loaded but hidden, with a note naming their query; they
+reappear once the query is edited.
 
 **Before a search.** Recent searches (three shown, "Show all" for up to 8,
 individually removable, clearable) and Wishlist entries as one-tap searches,
@@ -358,8 +364,9 @@ listings are combined; different retailers stay separate cards. While
 sources are still arriving, the first scroll or touch freezes the list
 order; newer offers wait behind a "Show N new offers" button. Results are
 paginated 20 at a time. A failed source never removes other results. Empty
-results distinguish "no matching offers" (with how many sources failed),
-"all sources failed" and "all offers hidden by filters". The last search is
+results distinguish genuine zero matches ("Edit query" focuses and selects
+the input without searching), incomplete sources and outright failures
+(retry and source details), and offers hidden by filters. The last search is
 kept in memory for 10 minutes, so returning from the Wishlist form or
 another page restores it without contacting retailers again.
 
@@ -374,7 +381,9 @@ show "Estimated shelf price", the channel and stock evidence (`reported` in
 or out of stock, "Stock not confirmed" for inferred, "Stock unknown" for
 unknown evidence and shelf estimates). Fulfilment and pickup notes for the
 chosen city follow when they add information. The footer shows the source
-(omitted when it only repeats the retailer) and observation age,
+(omitted when it only repeats the retailer) and observation age, for example
+"Pricelio · 12 h ago". The card still names the actual retailer above.
+Source failures and warnings remain available in Sources. The footer also shows
 "+ Wishlist" and one short retailer link ("View product ↗", "Search
 results ↗" or "Store website ↗") whose accessible name includes the
 retailer.
@@ -388,7 +397,8 @@ retailer.
 - Excluded words hide matching offers. As in standalone Scout they are
   scoped to the query's product words, persist between visits, show how
   many offers they hide, and can be revealed temporarily without deleting
-  them. The "hidden by" banner appears only while it hides something; the
+  them. The banner counts each affected offer once (even if multiple words
+  match) and changes to "Showing N excluded offers" when revealed; the
   words stay listed under Filters. When every offer is hidden, the empty
   state names the cause and carries the only reveal action.
 

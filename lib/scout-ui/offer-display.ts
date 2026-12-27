@@ -76,13 +76,14 @@ const LINK_TEXT = { product: 'View product', search: 'Search results', website: 
 /** A short visible label; the accessible name also says which store opens in a new tab. */
 export function linkLabels(kind: keyof typeof LINK_TEXT, storeName: string): { text: string; ariaLabel: string } {
   const text = LINK_TEXT[kind]
-  return { text: `${text} ↗`, ariaLabel: `${text} at ${storeName} (opens in a new tab)` }
+  return { text, ariaLabel: `${text} at ${storeName} (opens in a new tab)` }
 }
 
 /** The source and age of an offer, leaving out a source that only repeats the seller. */
-export function sourceLine(sourceName: string, storeName: string, age: string | null): string | null {
-  const redundant = sourceName.trim().toLocaleLowerCase() === storeName.trim().toLocaleLowerCase()
-  return [redundant ? null : sourceName, age].filter(Boolean).join(' · ') || null
+export function sourceLine(sourceId: Offer['sourceId'], sourceName: string, storeName: string, age: string | null): string | null {
+  const name = sourceId === 'pricelio' ? 'Pricelio' : sourceName.trim()
+  const redundant = name.toLocaleLowerCase() === storeName.trim().toLocaleLowerCase()
+  return [redundant ? null : name, age].filter(Boolean).join(' · ') || null
 }
 
 export function timeAgo(iso: string | null | undefined, now = Date.now()): string | null {

@@ -41,11 +41,27 @@ export function ListRow({ href, title, subtitle, action }: {
   )
 }
 
-export function SectionHeader({ title, count }: { title: string; count?: number }) {
+export function SectionHeader({ title, count, action, toggle }: {
+  title: string
+  count?: number
+  action?: ReactNode
+  toggle?: { expanded: boolean; controls: string; onClick: () => void; indicator: ReactNode }
+}) {
+  const badge = count != null ? <Badge>{count}</Badge> : null
   return (
-    <div className="flex items-center gap-2">
-      <h2 className="text-base font-semibold text-ink">{title}</h2>
-      {count != null && <Badge>{count}</Badge>}
+    <div className="flex items-center justify-between gap-2">
+      <div className="flex min-w-0 items-center gap-2">
+        <h2 className="text-base font-semibold text-ink">
+          {toggle ? (
+            <button type="button" onClick={toggle.onClick} aria-expanded={toggle.expanded} aria-controls={toggle.controls}
+              className="ui-focus flex min-h-11 items-center gap-2 rounded-lg">
+              {title}{' '}{badge}{toggle.indicator}
+            </button>
+          ) : title}
+        </h2>
+        {!toggle && badge}
+      </div>
+      {action}
     </div>
   )
 }

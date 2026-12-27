@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { Purchase } from '@/lib/types'
 import { computePricePerLiter, formatPricePerLiter } from '@/lib/types'
+import { getPriceTier, PRICE_TIERS } from '@/lib/mcp/shared/purchase-card-format'
+import PriceTierLegend from './PriceTierLegend'
 import { route } from '@/lib/routes'
 
 type Props = {
@@ -211,13 +213,7 @@ export default function ItemPriceReport({ purchases, returnTo }: Props) {
   const flatLineStartX = positionedPoints[0]?.x ?? 0
   const flatLineEndX = positionedPoints[positionedPoints.length - 1]?.x ?? 0
 
-  const pointColor = (ppl: number): string => {
-    const normalized = (ppl - minPpl) / yRange
-    if (normalized <= 0.25) return '#16a34a'
-    if (normalized <= 0.5) return '#65a30d'
-    if (normalized <= 0.75) return '#f59e0b'
-    return '#dc2626'
-  }
+  const pointColor = (ppl: number) => getPriceTier(ppl, { min: minPpl, max: maxPpl }).color
 
   const visibleLabels: PointLabel[] = useMemo(() => {
     const count = positionedPoints.length
@@ -349,7 +345,7 @@ export default function ItemPriceReport({ purchases, returnTo }: Props) {
   }
 
   if (!hasTrendPoints) {
-    return null
+    return hasChartPoints ? <div className="mb-3"><PriceTierLegend /></div> : null
   }
 
   return (
@@ -407,9 +403,9 @@ export default function ItemPriceReport({ purchases, returnTo }: Props) {
         >
           <defs>
             <linearGradient id="priceLineGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#dc2626" />
-              <stop offset="50%" stopColor="#f59e0b" />
-              <stop offset="100%" stopColor="#16a34a" />
+              <stop offset="0%" stopColor={PRICE_TIERS[3].color} />
+              <stop offset="50%" stopColor={PRICE_TIERS[2].color} />
+              <stop offset="100%" stopColor={PRICE_TIERS[0].color} />
             </linearGradient>
           </defs>
           {yTicks.map((tick, idx) => (
@@ -526,6 +522,7 @@ export default function ItemPriceReport({ purchases, returnTo }: Props) {
         <time dateTime={chartPoints[0].date}>{chartPoints[0].date}</time>
         {!isDateFlat && <time dateTime={chartPoints[chartPoints.length - 1].date}>{chartPoints[chartPoints.length - 1].date}</time>}
       </div>
+      <PriceTierLegend />
     </section>
   )
 }

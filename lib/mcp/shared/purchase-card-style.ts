@@ -1,17 +1,26 @@
-// Shared by Next.js and the MCP resource.
+import { PRICE_TIERS } from './purchase-card-format.ts'
+
+// Shared by Next.js and the MCP resource, which does not load the app's Tailwind theme.
 export const PURCHASE_CARD_CSS = `
-.bpc{box-sizing:border-box;background:#fff;color:#111827;border:1px solid #e5e7eb;border-radius:12px;padding:8px 12px;box-shadow:0 1px 2px #0000000d;font-family:ui-sans-serif,system-ui,sans-serif;font-size:14px;line-height:1.375}
+.bpc{position:relative;isolation:isolate;box-sizing:border-box;background:#fff;color:#111827;border:1px solid #e5e7eb;border-radius:12px;padding:12px 16px;font-family:ui-sans-serif,system-ui,sans-serif;font-size:16px;line-height:1.375}
 .bpc *{box-sizing:border-box}
-.bpc-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
-.bpc-title{min-width:0;overflow-wrap:anywhere}
-.bpc-name{font-weight:600;color:#4f46e5}
-.bpc-name-plain{font-weight:600;color:#111827}
-.bpc-category{color:#6b7280}
-.bpc-ppl{font:600 14px/1.375 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:nowrap;flex-shrink:0;color:#111827}
-.bpc-green{color:#16a34a}.bpc-lime{color:#65a30d}.bpc-amber{color:#f59e0b}.bpc-red{color:#dc2626}
-.bpc-line{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px;font-size:12px;line-height:1.333;color:#6b7280;overflow-wrap:anywhere}
-.bpc-meta{color:#9ca3af}
-.bpc-link{color:#6366f1}
-.bpc-notes{margin-top:4px;font-size:12px;line-height:1.333;font-style:italic;color:#9ca3af;white-space:pre-wrap;overflow-wrap:anywhere}
-.bpc a{text-decoration:none;cursor:pointer}.bpc a:hover{text-decoration:underline}.bpc a:focus-visible{outline:2px solid #4f46e5;outline-offset:2px;border-radius:2px}
+.bpc-top{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:0 8px}
+.bpc-name{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;font-weight:600;color:inherit;text-decoration:none}
+.bpc-name::after{position:absolute;inset:0;border-radius:12px;content:''}
+.bpc-name:hover{text-decoration:underline}
+.bpc-name:focus-visible{outline:none}
+.bpc-name:focus-visible::after,.bpc-link:focus-visible{outline:2px solid #4f46e5;outline-offset:2px}
+.bpc-ppl{display:inline-flex;align-items:center;gap:6px;margin-left:auto;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;flex-shrink:0;color:#111827}
+${PRICE_TIERS.map(({ key, color }) => `.bpc-${key}{color:${color}}`).join('')}
+.bpc-marker{display:inline-flex;align-items:flex-end;gap:2px;height:12px;vertical-align:middle}
+.bpc-segment{width:6px;height:6px;border-radius:1px;background:#d1d5db;forced-color-adjust:none}
+.bpc-segment-active{height:12px;background:currentColor}
+@media(forced-colors:active){.bpc-segment{background:GrayText}.bpc-segment-active{background:CanvasText}}
+.bpc-line{margin-top:2px;font-size:14px;line-height:1.4;color:#4b5563;overflow-wrap:anywhere}
+.bpc-meta{line-height:1.6}
+.bpc-link{position:relative;z-index:1;color:#4338ca;text-decoration:underline;text-underline-offset:2px}
+.bpc-meta .bpc-link{padding-block:4px}
+.bpc-nowrap{white-space:nowrap}
+.bpc-external::after{content:'↗︎';margin-left:4px;font-size:12px}
+.bpc-notes{margin-top:2px;font-size:14px;line-height:1.4;font-style:italic;color:#4b5563;white-space:pre-wrap;overflow-wrap:anywhere}
 `;

@@ -29,7 +29,9 @@ vi.mock('@/components/PurchaseCard', () => ({
 }))
 
 vi.mock('@/components/PurchaseTable', () => ({
-  default: () => <div data-testid="purchase-table" />,
+  default: ({ pplColorsById }: { pplColorsById: Partial<Record<string, string>> }) => (
+    <div data-testid="purchase-table" data-color={pplColorsById['purchase-1']} />
+  ),
 }))
 
 const purchase: Purchase = {
@@ -106,13 +108,14 @@ describe('PurchaseSearchList price ranges', () => {
     expect(screen.queryByTestId('purchase-card')).toBeNull()
   })
 
-  it('fetches ranges only for cards and refreshes them when returning from table view', async () => {
+  it('loads the same price ranges for direct Table entry and Cards without refetching on view changes', async () => {
     const user = userEvent.setup()
     window.localStorage.setItem('boozer:purchases-view-mode', 'table')
     render(<PurchaseSearchList {...props} initialPurchases={[purchase]} />)
 
-    expect(screen.getByTestId('purchase-table')).toBeTruthy()
-    expect(mocks.loadRanges).not.toHaveBeenCalled()
+    await waitFor(() => {
+      expect(screen.getByTestId('purchase-table').getAttribute('data-color')).toBe('#16a34a')
+    })
 
     await user.click(screen.getByRole('button', { name: 'Cards' }))
     await waitFor(() => {
@@ -125,26 +128,18 @@ describe('PurchaseSearchList price ranges', () => {
     expect(screen.queryByTestId('purchase-card')).toBeNull()
     expect(mocks.loadRanges).toHaveBeenCalledTimes(1)
 
-    mocks.loadRanges.mockResolvedValue({
-      data: [purchase, { ...purchase, unit_price_eur: '5.00' }],
-    })
-    await user.click(screen.getByRole('button', { name: 'Cards' }))
-    await waitFor(() => {
-      expect(screen.getByTestId('purchase-card').getAttribute('data-color')).toBe('#dc2626')
-    })
-    expect(mocks.loadRanges).toHaveBeenCalledTimes(2)
+    expect(screen.getByTestId('purchase-table').getAttribute('data-color')).toBe('#16a34a')
   })
 
-  it('ignores a cancelled range request after switching views', async () => {
-    const user = userEvent.setup()
+  it('ignores a cancelled range request after the purchase results change', async () => {
     let resolveRanges!: (value: { data: PurchasePplInput[] }) => void
     mocks.loadRanges.mockReturnValueOnce(new Promise((resolve) => {
       resolveRanges = resolve
     }))
-    render(<PurchaseSearchList {...props} initialPurchases={[purchase]} />)
+    const page = render(<PurchaseSearchList {...props} initialPurchases={[purchase]} />)
+    page.rerender(<PurchaseSearchList {...props} initialPurchases={[{ ...purchase, id: 'new-purchase' }]} />)
 
-    await user.click(screen.getByRole('button', { name: 'Table' }))
-    await user.click(screen.getByRole('button', { name: 'Cards' }))
+    await waitFor(() => expect(screen.getByText('new-purchase')).toBeTruthy())
     await waitFor(() => {
       expect(screen.getByTestId('purchase-card').getAttribute('data-color')).toBe('#16a34a')
     })

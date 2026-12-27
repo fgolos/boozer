@@ -1,6 +1,7 @@
 'use client'
 
 import type { SourceView } from '@/lib/scout-ui/stream'
+import { ListGroup } from '@/components/ui/Surfaces'
 
 const FAILURE_TEXT: Record<string, string> = {
   access: 'Blocked by the retailer',
@@ -29,24 +30,24 @@ function statusText(source: SourceView): string {
 /** One row per source, collapsed by default so status never pushes offers down. */
 export default function SourceList({ sources }: { sources: SourceView[] }) {
   return (
-    <ul className="divide-y divide-gray-100 rounded-xl border border-gray-200 bg-white text-xs shadow-sm">
+    <ListGroup>
       {sources.map((source) => (
-        <li key={source.id} className="px-3 py-2">
-          <div className="flex items-center justify-between gap-3">
-            <span className="font-medium text-gray-800">{source.name}</span>
-            <span className={source.status === 'error' ? 'text-red-700' : source.status === 'pending' ? 'text-gray-400' : 'text-gray-600'}>
+        <li key={source.id} className="px-3 py-2 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <span className="font-medium text-ink">{source.name}</span>
+            <span className={source.status === 'error' ? 'text-danger' : 'text-ink-muted'}>
               {statusText(source)}
               {source.status !== 'pending' && (
-                <span className="text-gray-400">
+                <span className="text-xs text-ink-muted">
                   {source.cached ? ' · cached' : source.durationMs != null ? ` · ${(source.durationMs / 1000).toFixed(1)} s` : ''}
                 </span>
               )}
             </span>
           </div>
-          {source.status === 'error' && source.error && <p className="mt-0.5 text-gray-500 [overflow-wrap:anywhere]">{source.error}</p>}
-          {source.warning && <p className="mt-0.5 text-amber-800 [overflow-wrap:anywhere]">{source.warning}</p>}
+          {source.status === 'error' && source.error && <p className="mt-0.5 text-ink-muted wrap-anywhere">{source.error}</p>}
+          {source.warning && <p className="mt-0.5 text-warning wrap-anywhere">{source.warning}</p>}
         </li>
       ))}
-    </ul>
+    </ListGroup>
   )
 }

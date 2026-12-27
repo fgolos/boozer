@@ -14,6 +14,16 @@ export type ItemPplRange = {
 
 export type PurchasePplInput = { item_id: string; unit_price_eur: string | number; unit_volume_ml: number | null }
 
+// Keep the existing wire colours as tier identifiers; only the displayed colours change.
+export const PRICE_TIERS = [
+  { key: 'green', legacyColor: '#16a34a', color: '#15803d', label: 'Lowest quarter' },
+  { key: 'lime', legacyColor: '#65a30d', color: '#4d7c0f', label: 'Second quarter' },
+  { key: 'amber', legacyColor: '#f59e0b', color: '#b45309', label: 'Third quarter' },
+  { key: 'red', legacyColor: '#dc2626', color: '#b91c1c', label: 'Highest quarter' },
+] as const
+
+export type PriceTier = typeof PRICE_TIERS[number]
+
 export function computePricePerLiter(
   unit_price_eur: string | number,
   unit_volume_ml: number | null
@@ -28,13 +38,17 @@ export function formatPricePerLiter(ppl: PricePerLiter): string {
   return `€${ppl.toFixed(2)}/L`
 }
 
-export function getPricePerLiterColor(ppl: number, range: ItemPplRange): string {
+export function getPriceTier(ppl: number, range: ItemPplRange): PriceTier {
   const spread = Math.max(range.max - range.min, 0.01)
   const normalized = (ppl - range.min) / spread
-  if (normalized <= 0.25) return '#16a34a'
-  if (normalized <= 0.5) return '#65a30d'
-  if (normalized <= 0.75) return '#f59e0b'
-  return '#dc2626'
+  if (normalized <= 0.25) return PRICE_TIERS[0]
+  if (normalized <= 0.5) return PRICE_TIERS[1]
+  if (normalized <= 0.75) return PRICE_TIERS[2]
+  return PRICE_TIERS[3]
+}
+
+export function getPricePerLiterColor(ppl: number, range: ItemPplRange): string {
+  return getPriceTier(ppl, range).legacyColor
 }
 
 export function buildItemPplRanges(rows: PurchasePplInput[]): Record<string, ItemPplRange> {

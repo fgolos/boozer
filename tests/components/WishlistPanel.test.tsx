@@ -249,7 +249,7 @@ it('keeps store links separate from the disclosure and expands multiple rows ind
   expect(link.closest('button')).toBeNull()
   expect(link.getAttribute('href')).toBe(url)
   expect(link.textContent).toBe('example.com')
-  expect(screen.getByText('48,99 €').tagName).toBe('STRONG')
+  expect(screen.getByText(/^48,99 € · 0,7 л/).closest('strong')).toBeNull()
   expect(screen.queryByText('Только онлайн.')).toBeNull()
   expect(screen.queryByRole('link', { name: other })).toBeNull()
   expect(screen.queryByRole('button', { name: /^Edit |^Delete / })).toBeNull()
@@ -264,7 +264,7 @@ it('keeps store links separate from the disclosure and expands multiple rows ind
   expect(first.getAttribute('aria-expanded')).toBe('true')
   expect(screen.getAllByRole('link', { name: url })).toHaveLength(1)
   expect(screen.getByText('Только онлайн.')).toBeTruthy()
-  expect(screen.getByText('51,25 €')).toBeTruthy()
+  expect(screen.getByText(/^51,25 € ·/)).toBeTruthy()
   expect(screen.getByRole('link', { name: other }).getAttribute('href')).toBe(other)
 
   await user.click(button('Second'))

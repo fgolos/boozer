@@ -176,7 +176,7 @@ describe('Scout page', () => {
     await searchFor(user, 'Nonexistent')
     await deliver(streams[0], [{ type: 'start', query: 'Nonexistent', sources: SOURCES }, ok('drinkas', []), failed('rimi', 'access')])
 
-    expect(screen.getByText('No matching offers')).toBeTruthy()
+    expect(screen.getByText('No matches from available sources')).toBeTruthy()
     expect(screen.getByText(/1 of 2 sources failed/)).toBeTruthy()
   })
 
@@ -239,16 +239,22 @@ describe('Scout page', () => {
     await user.type(screen.getByRole('textbox', { name: 'Word to exclude' }), 'spritz')
     await user.click(screen.getByRole('button', { name: 'Exclude' }))
     expect(cardTitles()).toEqual(['Aperol 0.7 l'])
-    expect(screen.getByText('1 hidden by “spritz”')).toBeTruthy()
+    await user.type(screen.getByRole('textbox', { name: 'Word to exclude' }), 'spritz 0.2')
+    await user.click(screen.getByRole('button', { name: 'Exclude' }))
+    expect(screen.getByText('1 offer hidden')).toBeTruthy()
 
     await user.click(screen.getByRole('button', { name: 'Show them' }))
     expect(cardTitles()).toHaveLength(2)
+    expect(screen.getByText('Showing 1 excluded offer')).toBeTruthy()
     expect(screen.getByText('Hidden by “spritz”')).toBeTruthy()
     unmount()
 
     excludedKeywords.reset()
-    expect(JSON.parse(window.localStorage.getItem('boozer:scout:excluded-keywords')!)).toMatchObject([{ keyword: 'spritz', scope: 'aperol' }])
-    expect(excludedKeywords.get()).toHaveLength(1)
+    expect(JSON.parse(window.localStorage.getItem('boozer:scout:excluded-keywords')!)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ keyword: 'spritz', scope: 'aperol' }),
+      expect.objectContaining({ keyword: 'spritz 0.2', scope: 'aperol' }),
+    ]))
+    expect(excludedKeywords.get()).toHaveLength(2)
   })
 
   it('tells apart offers hidden by filters from no offers at all', async () => {
@@ -276,7 +282,7 @@ describe('Scout page', () => {
     await searchFor(user, 'Aperol')
     await deliver(streams[0], [{ type: 'start', query: 'Aperol', sources: SOURCES }, ok('drinkas', [offer()])])
 
-    expect(screen.queryByText(/hidden by/)).toBeNull()
+    expect(screen.queryByText(/offers? hidden/)).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Filters · 1' }))
     expect(screen.getByText('spritz')).toBeTruthy()
   })
@@ -316,9 +322,10 @@ describe('Scout page', () => {
     ])
 
     const [maxima, drinkas] = offerCards()
-    expect(within(drinkas).getByRole('link', { name: 'View product at Drinkas (opens in a new tab)' }).textContent).toBe('View product ↗')
-    expect(within(maxima).getByRole('link', { name: 'Search results at Maxima / Barbora (opens in a new tab)' }).textContent).toBe('Search results ↗')
-    expect(within(maxima).getByText(/^Pricelio \(Maxima, Iki, …\) · /)).toBeTruthy()
+    expect(within(drinkas).getByRole('link', { name: 'View product at Drinkas (opens in a new tab)' }).textContent).toBe('View product')
+    expect(within(maxima).getByRole('link', { name: 'Search results at Maxima / Barbora (opens in a new tab)' }).textContent).toBe('Search results')
+    expect(within(maxima).getByText(/^Pricelio · /)).toBeTruthy()
+    expect(within(maxima).getByText(/Maxima \/ Barbora/)).toBeTruthy()
     expect(within(drinkas).queryByText(/^Drinkas · /)).toBeNull()
     expect(within(drinkas).getByText('just now')).toBeTruthy()
     expect(within(drinkas).getByText('per bottle')).toBeTruthy()
@@ -543,6 +550,86 @@ describe('Scout page', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3)
   })
 
+  it.each([
+    ['Бурбон для коктейлей', 'No Latin-script product words', 'button'],
+    ['0.7 l', 'Only a bottle size', 'enter'],
+    ['!', 'No product words', 'enter'],
+  ])('explains invalid query %s without starting any search', async (query, hint, via) => {
+    const user = userEvent.setup()
+    const { fetchMock } = controllableSearches()
+    render(<ScoutApp wishlist={[]} />)
+    const field = screen.getByRole<HTMLInputElement>('searchbox')
+    await user.type(field, query)
+    if (via === 'button') await user.click(screen.getByRole('button', { name: 'Search' }))
+    else await user.keyboard('{Enter}')
+    expect(screen.getByRole('alert').textContent).toContain(hint)
+    expect(field.value).toBe(query)
+    expect(document.activeElement).toBe(field)
+    expect(field.getAttribute('aria-describedby')).toBe(screen.getByRole('alert').id)
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(mocks.references).not.toHaveBeenCalled()
+    expect(recentSearches.get()).toEqual([])
+  })
+
+  it.each(['shortcut', 'arrival'])('keeps the Wishlist origin when editing an invalid %s query', async (entryPoint) => {
+    const user = userEvent.setup()
+    const { fetchMock } = controllableSearches()
+    const wish = { ...wishes[0], text: '0.7 l' }
+    if (entryPoint === 'arrival') {
+      mocks.params = new URLSearchParams({ q: wish.text, wish: wish.id, returnTo: '/' })
+      window.sessionStorage.setItem(SCOUT_SEARCH_INTENT, wish.text)
+    }
+    render(<ScoutApp wishlist={[wish]} />)
+    if (entryPoint === 'shortcut') await user.click(screen.getByRole('button', { name: wish.text }))
+    expect(screen.getByRole('alert').textContent).toContain('Only a bottle size')
+    expect(fetchMock).not.toHaveBeenCalled()
+    const field = screen.getByRole('searchbox')
+    await user.clear(field)
+    await user.type(field, 'Džinas Бурбон{Enter}')
+    expect(mocks.replace.mock.lastCall?.[0]).toContain(`wish=${wish.id}`)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('hides a previous empty result behind an invalid new query and restores it on correction', async () => {
+    const user = userEvent.setup()
+    const { fetchMock, streams } = controllableSearches()
+    render(<ScoutApp wishlist={[]} />)
+    await searchFor(user, 'Aperol')
+    await deliver(streams[0], [{ type: 'start', query: 'Aperol', sources: SOURCES }, ok('drinkas', []), ok('rimi', [])])
+    const field = screen.getByRole<HTMLInputElement>('searchbox')
+    await user.clear(field)
+    await user.type(field, 'Бурбон{Enter}')
+    expect(screen.getByRole('alert').textContent).toContain('No Latin-script product words')
+    expect(screen.queryByRole('button', { name: 'Edit query' })).toBeNull()
+    expect(screen.getByText('Results for “Aperol” are hidden until the query is fixed.')).toBeTruthy()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    await user.type(field, 'x')
+    expect(screen.getByRole('button', { name: 'Edit query' })).toBeTruthy()
+  })
+
+  it('selects the query after zero matches but keeps retry for incomplete sources', async () => {
+    const user = userEvent.setup()
+    const { fetchMock, streams } = controllableSearches()
+    render(<ScoutApp wishlist={[]} />)
+    await searchFor(user, 'Aperol')
+    const start: SearchStreamEvent = { type: 'start', query: 'Aperol', sources: SOURCES }
+    await deliver(streams[0], [start, ok('drinkas', []), ok('rimi', [])])
+    await user.click(screen.getByRole('button', { name: 'Edit query' }))
+    const field = screen.getByRole<HTMLInputElement>('searchbox')
+    expect(document.activeElement).toBe(field)
+    expect([field.selectionStart, field.selectionEnd]).toEqual([0, 'Aperol'.length])
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    await user.keyboard('{Enter}')
+    await deliver(streams[1], [start, ok('drinkas', [], { warning: 'Coverage limited' }), failed('rimi', 'timeout')])
+    expect(screen.getByText('No matches from available sources')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Edit query' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: /Sources ·/ }))
+    expect(screen.getByText('Coverage limited')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Search again' }))
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+
   it('emphasises the delivery-inclusive total that ranking uses, keeping the product price visible', async () => {
     searchPrefs.set({ city: 'Vilnius', sort: 'total', includeShipping: true })
     const user = userEvent.setup()
@@ -556,7 +643,7 @@ describe('Scout page', () => {
       ok('rimi', [offer({ storeId: 'rimi', storeName: 'Rimi', sourceId: 'rimi', channel: 'offline', price: 22, url: 'https://rimi.lt/a' })]),
     ])
 
-    const emphasised = offerCards().map((card) => card.querySelector('.font-bold')?.textContent)
+    const emphasised = offerCards().map((card) => card.querySelector('p.text-base.font-semibold')?.textContent)
     expect(emphasised).toEqual(['€22.00', '€24.99'])
     const [, delivered] = offerCards()
     expect(within(delivered).getByText('incl. delivery')).toBeTruthy()
