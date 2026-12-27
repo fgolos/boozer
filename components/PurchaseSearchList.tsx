@@ -1,6 +1,6 @@
 'use client'
 
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import type { ReactNode } from 'react'
 import { createClient } from '@/lib/neon/client'
@@ -11,12 +11,23 @@ import PurchaseTable from '@/components/PurchaseTable'
 import type { PurchaseTableSortDir, PurchaseTableSortKey } from '@/components/PurchaseTable'
 import SectionHeader from '@/components/SectionHeader'
 import ItemPriceReport from '@/components/ItemPriceReport'
+import { ROUTES } from '@/lib/routes'
 
 type PurchaseContext = 'default' | 'store' | 'item'
 type ViewMode = 'card' | 'table'
 
 const NO_INITIAL_PURCHASES: Purchase[] = []
 const VIEW_MODE_STORAGE_KEY = 'boozer:purchases-view-mode'
+const subscribe = () => () => {}
+const sorts = new Map<string, { key: PurchaseTableSortKey; dir: PurchaseTableSortDir }>()
+
+function preferredMode(key: string): ViewMode {
+  try {
+    return (sessionStorage.getItem(key) ?? localStorage.getItem(VIEW_MODE_STORAGE_KEY)) === 'table' ? 'table' : 'card'
+  } catch {
+    return 'card'
+  }
+}
 
 type Props = {
   initialPurchases?: Purchase[]
@@ -69,20 +80,13 @@ export default function PurchaseSearchList({
   const [revision, setRevision] = useState(0)
   const [searchError, setSearchError] = useState(false)
   const [itemPplRanges, setItemPplRanges] = useState<Record<string, ItemPplRange>>({})
-  const [viewMode, setViewMode] = useState<ViewMode>(() => {
-    if (typeof window === 'undefined') {
-      return 'card'
-    }
-
-    try {
-      const storedMode = window.localStorage.getItem(VIEW_MODE_STORAGE_KEY)
-      return storedMode === 'table' ? 'table' : 'card'
-    } catch {
-      return 'card'
-    }
-  })
-  const [sortKey, setSortKey] = useState<PurchaseTableSortKey | null>(null)
-  const [sortDir, setSortDir] = useState<PurchaseTableSortDir>('desc')
+  const viewKey = `${VIEW_MODE_STORAGE_KEY}:${baseHref}`
+  const lastSort = sorts.get(baseHref)
+  const preference = useSyncExternalStore(subscribe, () => preferredMode(viewKey), () => 'card' as const)
+  const [mode, setMode] = useState<ViewMode>()
+  const viewMode = mode ?? preference
+  const [sortKey, setSortKey] = useState<PurchaseTableSortKey | null>(lastSort?.key ?? null)
+  const [sortDir, setSortDir] = useState<PurchaseTableSortDir>(lastSort?.dir ?? 'desc')
 
   const lastLocalUrlQueryRef = useRef(q)
   const requestVersionRef = useRef(0)
@@ -102,6 +106,7 @@ export default function PurchaseSearchList({
     if (q === lastLocalUrlQueryRef.current) {
       return
     }
+    lastLocalUrlQueryRef.current = q
     setInputValue(q)
   }, [q])
 
@@ -167,12 +172,8 @@ export default function PurchaseSearchList({
   }, [deferredInput, initialPurchases, runSearch, db, viewMode, revision])
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(VIEW_MODE_STORAGE_KEY, viewMode)
-    } catch {
-      // Ignore storage failures (e.g. private mode restrictions).
-    }
-  }, [viewMode])
+    if (sortKey) sorts.set(baseHref, { key: sortKey, dir: sortDir })
+  }, [baseHref, sortKey, sortDir])
 
   useEffect(() => {
     if (viewMode !== 'card') {
@@ -264,7 +265,13 @@ export default function PurchaseSearchList({
   }, [itemPplRanges, sortedResults])
 
   const toggleViewMode = (nextMode: ViewMode) => {
-    setViewMode(nextMode)
+    setMode(nextMode)
+    try {
+      sessionStorage.setItem(viewKey, nextMode)
+      window.localStorage.setItem(VIEW_MODE_STORAGE_KEY, nextMode)
+    } catch {
+      // The selection still applies in this tab.
+    }
   }
 
   const handleSort = (key: PurchaseTableSortKey) => {
@@ -318,14 +325,18 @@ export default function PurchaseSearchList({
 
   return (
     <div>
+      {purchaseContext === 'item' ? <ItemPriceReport purchases={results} returnTo={returnTo} /> : null}
       {showSearch && (
         <div className="relative">
           <input
             type="search"
+            aria-label={placeholder}
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
             placeholder={placeholder}
-            className="w-full border border-gray-300 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white shadow-sm"
+            className={baseHref === ROUTES.home
+              ? 'w-full border border-gray-300 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white shadow-sm'
+              : 'ui-focus min-h-11 w-full rounded-xl border border-line-strong bg-surface py-2 pr-10 pl-3 text-base text-ink placeholder:text-ink-subtle'}
             autoComplete="off"
           />
           {loading && (
@@ -334,7 +345,6 @@ export default function PurchaseSearchList({
         </div>
       )}
 
-      {purchaseContext === 'item' ? <ItemPriceReport purchases={results} returnTo={returnTo} /> : null}
       {searchError ? <p role="alert" className="text-sm text-red-600 mt-2">Could not refresh search results. Please try again.</p> : null}
 
       {showSection && (

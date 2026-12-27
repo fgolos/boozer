@@ -62,11 +62,25 @@ const props = {
 
 beforeEach(() => {
   window.localStorage.clear()
+  window.sessionStorage.clear()
   mocks.loadRanges.mockReset()
   mocks.loadRanges.mockResolvedValue({ data: [purchase] })
 })
 
 describe('PurchaseSearchList price ranges', () => {
+  it('restores the chosen view after another list uses a different one', async () => {
+    const user = userEvent.setup()
+    const data = { ...props, initialPurchases: [purchase] }
+    const list = render(<PurchaseSearchList {...data} />)
+    await user.click(screen.getByRole('button', { name: 'Table' }))
+    list.unmount()
+    const detail = render(<PurchaseSearchList {...data} baseHref="/items/a" />)
+    await user.click(screen.getByRole('button', { name: 'Cards' }))
+    detail.unmount()
+    render(<PurchaseSearchList {...data} />)
+    expect(screen.getByTestId('purchase-table')).toBeTruthy()
+  })
+
   it('reruns an active search after a revision and ignores an older response', async () => {
     const user = userEvent.setup()
     let resolveOld!: (value: Purchase[]) => void

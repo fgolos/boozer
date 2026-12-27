@@ -32,6 +32,8 @@ export default function ScoutLink({ onClick, ...props }: ComponentProps<typeof L
     <Link
       {...props}
       onClick={(event) => {
+        onClick?.(event)
+        if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
         try {
           window.sessionStorage.setItem(SCOUT_OPENED_IN_APP, '1')
           const query = queryOf(props.href)
@@ -39,7 +41,6 @@ export default function ScoutLink({ onClick, ...props }: ComponentProps<typeof L
         } catch {
           // Without session storage, Back is an ordinary link and the search needs one more tap.
         }
-        onClick?.(event)
       }}
     />
   )

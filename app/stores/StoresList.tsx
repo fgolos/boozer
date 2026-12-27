@@ -1,9 +1,9 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { CatalogSearch, CatalogSections, useCatalogFilter } from '@/components/Catalog'
 import { Badge } from '@/components/ui/Badge'
-import { SearchField } from '@/components/ui/Field'
-import { ListGroup, ListRow, PageContainer, SectionHeader } from '@/components/ui/Surfaces'
+import { ListGroup, ListRow, PageContainer } from '@/components/ui/Surfaces'
 import { EmptyState, Notice } from '@/components/ui/States'
 import { formatDistance, formatPurchaseCount } from '@/lib/format'
 import type { Store } from '@/lib/types'
@@ -60,7 +60,7 @@ function resolveGeolocationOnce(): Promise<GeoResolution> {
 
 export default function StoresList({ stores: initialStores }: Props) {
   const stores = initialStores
-  const [filterQuery, setFilterQuery] = useState('')
+  const { filterQuery, setFilterQuery, returnTo } = useCatalogFilter(ROUTES.stores)
   const [geoResolution, setGeoResolution] = useState<GeoResolution | null>(() => geoResolutionCache)
 
   useEffect(() => {
@@ -114,12 +114,13 @@ export default function StoresList({ stores: initialStores }: Props) {
   ]
 
   return (
-    <PageContainer className="space-y-3">
+    <PageContainer size="list" className="space-y-3">
+      <CatalogSections section={ROUTES.stores} returnTo={returnTo} />
       {showSearch && (
-        <SearchField
+        <CatalogSearch
           label="Search stores by name"
-          value={filterQuery}
-          onChange={(e) => setFilterQuery(e.target.value)}
+          query={filterQuery}
+          onChange={setFilterQuery}
           placeholder="Search stores"
         />
       )}
@@ -130,7 +131,10 @@ export default function StoresList({ stores: initialStores }: Props) {
         <EmptyState title="No stores match your filter." description="Try another store name." />
       ) : (
         <div className="space-y-3">
-          <SectionHeader title="Stores" count={combinedStores.length} />
+          <p className="wrap-anywhere text-xs font-medium text-ink-muted" aria-live="polite">
+            {hasQuery ? `${combinedStores.length} of ${stores.length} stores match “${filterQuery}”` : `${stores.length} stores`}
+            {userCoords && storesWithGeo.length > 0 && ' · nearest first'}
+          </p>
           {locationState === 'idle' && storesWithGeo.length > 0 && (
             <Notice role="status">Finding your location to sort by distance…</Notice>
           )}
@@ -138,7 +142,7 @@ export default function StoresList({ stores: initialStores }: Props) {
             {combinedStores.map(({ store, distance, hasGeo }) => (
               <ListRow
                 key={store.id}
-                href={route.storeDetail(store.id, ROUTES.stores)}
+                href={route.storeDetail(store.id, returnTo)}
                 title={store.name}
                 subtitle={<>{formatPurchaseCount(store.purchase_count)}{distance != null && distance <= GEO_THRESHOLD_METRES && (
                   <Badge tone="success" className="ml-2">Nearby</Badge>

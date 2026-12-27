@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { deleteItem } from '@/lib/actions/items'
+import { deleteStore } from '@/lib/actions/stores'
 import ItemDetailHeader from '@/app/items/[id]/ItemDetailHeader'
 import StoreDetailHeader from '@/app/stores/[id]/StoreDetailHeader'
 import type { Item, Store } from '@/lib/types'
@@ -30,11 +33,22 @@ describe.each([
   { title: 'item', component: <ItemDetailHeader item={item} returnTo="/items?q=wine" />, href: '/items?q=wine' },
   { title: 'store', component: <StoreDetailHeader store={store} returnTo="/stores?q=wine" />, href: '/stores?q=wine' },
 ])('Edit $title actions', ({ component, href }) => {
-  it('docks the actions and keeps Cancel on the right', () => {
+  it('keeps Delete separate, confirms and reports a blocked deletion', async () => {
+    const user = userEvent.setup()
+    const remove = vi.mocked(href.startsWith('/items') ? deleteItem : deleteStore)
+    remove.mockResolvedValueOnce({ success: false, error: 'Still in use' })
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
     render(component)
     const cancel = screen.getByRole('link', { name: 'Cancel' })
     expect(cancel.getAttribute('href')).toBe(href)
     expect(cancel.closest('.fixed')).not.toBeNull()
-    expect(screen.getByRole('button', { name: 'Delete' }).compareDocumentPosition(cancel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const button = screen.getByRole('button', { name: /^Delete / })
+    expect(button.closest('.fixed')).toBeNull()
+    await user.click(button)
+    expect(remove).not.toHaveBeenCalled()
+    await user.click(button)
+    expect(remove).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('alert').textContent).toContain('Still in use')
+    confirm.mockRestore()
   })
 })

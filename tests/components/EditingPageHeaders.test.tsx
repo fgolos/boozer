@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import EditItemPage, { metadata as editItemMetadata } from '@/app/items/[id]/page'
-import EditStorePage, { metadata as editStoreMetadata } from '@/app/stores/[id]/page'
+import EditItemPage, { generateMetadata as itemMetadata } from '@/app/items/[id]/page'
+import EditStorePage, { generateMetadata as storeMetadata } from '@/app/stores/[id]/page'
 import EditPurchasePage, { metadata as editPurchaseMetadata } from '@/app/purchases/[id]/edit/page'
 import NewItemPage, { metadata as newItemMetadata } from '@/app/items/new/page'
 import NewStorePage, { metadata as newStoreMetadata } from '@/app/stores/new/page'
@@ -52,13 +52,40 @@ vi.mock('@/app/items/new/NewItemForm', () => ({ default: ({ returnTo }: { return
 vi.mock('@/app/stores/new/NewStoreForm', () => ({ default: ({ returnTo }: { returnTo: string | null }) => <a href={returnTo ?? '/stores'}>Cancel</a> }))
 
 const pages = [
-  { Page: EditItemPage, metadata: editItemMetadata, title: 'Edit Item', fallback: '/items' },
-  { Page: EditStorePage, metadata: editStoreMetadata, title: 'Edit Store', fallback: '/stores' },
   { Page: EditPurchasePage, metadata: editPurchaseMetadata, title: 'Edit Purchase', fallback: '/purchases' },
   { Page: NewItemPage, metadata: newItemMetadata, title: 'Add Item', fallback: '/items' },
   { Page: NewStorePage, metadata: newStoreMetadata, title: 'Add Store', fallback: '/stores' },
   { Page: NewPurchasePage, metadata: newPurchaseMetadata, title: 'Add Purchase', fallback: '/purchases' },
 ]
+
+describe.each([
+  { Page: EditItemPage, metadata: itemMetadata, title: 'Item', root: '/items' },
+  { Page: EditStorePage, metadata: storeMetadata, title: 'Store', root: '/stores' },
+])('$title detail', ({ Page, metadata, title, root }) => {
+  const params = Promise.resolve({ id: purchaseId })
+  const query = { q: 'rum', returnTo: `${root}?q=gin` }
+  const read = `${root}/${purchaseId}?q=rum&returnTo=${encodeURIComponent(query.returnTo)}`
+
+  it('opens read-first with a filtered Catalog return, navigation and explicit Edit link', async () => {
+    single.mockResolvedValueOnce({ data: { id: purchaseId, name: 'Long name' } })
+    const searchParams = Promise.resolve(query)
+    render(await Page({ params, searchParams }))
+    expect((await metadata({ searchParams })).title).toBe(title)
+    expect(screen.getByRole('heading', { name: 'Long name' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Catalog' }).getAttribute('href')).toBe(query.returnTo)
+    expect(screen.getByRole('link', { name: 'Edit' }).getAttribute('href')).toBe(`${read}&edit=1`)
+    expect(screen.queryByText('Cancel')).toBeNull()
+    expect(screen.getByRole('navigation', { name: 'Bottom navigation' })).toBeTruthy()
+  })
+
+  it('opens edit directly and cancels to the same filtered detail', async () => {
+    const searchParams = Promise.resolve({ ...query, edit: '1' })
+    render(await Page({ params, searchParams }))
+    expect((await metadata({ searchParams })).title).toBe(`Edit ${title}`)
+    expect(screen.getByRole('link', { name: 'Cancel' }).getAttribute('href')).toBe(read)
+    expect(screen.queryByRole('navigation')).toBeNull()
+  })
+})
 
 describe.each(pages)('$title header', ({ Page, metadata, title, fallback }) => {
   it('matches the browser title and provides Cancel outside the header', async () => {

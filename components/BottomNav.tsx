@@ -3,69 +3,73 @@
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { ROUTES, route } from '@/lib/routes'
+import { useCatalogSection, useTabHref, useTabMemory } from '@/lib/tab-memory'
+
+const icons = {
+  Home: 'M3 10 12 3l9 7v11h-6v-7H9v7H3Z',
+  Purchases: 'M5 3h14v18l-3.5-2-3.5 2-3.5-2L5 21ZM9 8h6M9 12h5',
+  Scout: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6',
+  Catalog: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  Add: 'M4 12h16M12 4v16',
+}
+
+function Icon({ name }: { name: keyof typeof icons }) {
+  return (
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d={icons[name]} />
+    </svg>
+  )
+}
 
 export default function BottomNav() {
-  const pathname = usePathname()
-  const searchParams = useSearchParams()
-  const currentHref = searchParams.size > 0 ? `${pathname}?${searchParams.toString()}` : pathname
+  const path = usePathname()
+  const params = useSearchParams()
+  const current = params.size ? `${path}?${params}` : path
+  useTabMemory(path, current)
+  const lastSection = useCatalogSection()
+  const catalog = /^\/(items|stores)(?:\/([^/]+))?$/.exec(path)
+  const section = catalog ? `/${catalog[1]}` : lastSection
+  const id = catalog?.[2]
+  const home = useTabHref(ROUTES.home)
+  const purchases = useTabHref(ROUTES.purchases)
+  const scout = useTabHref(ROUTES.scout)
+  const catalogHref = useTabHref(section, !catalog)
+  let add = route.purchaseNew(current)
+  if (path === ROUTES.items) add = route.itemNew(current)
+  else if (path === ROUTES.stores) add = route.storeNew(current)
+  else if (id && section === ROUTES.items) add = route.purchaseNewWithItem(id, current)
+  else if (id) add = route.purchaseNewWithStore(id, current)
 
-  // Determine [+] href based on current route
-  let addHref: string = ROUTES.purchasesNew
-  if (pathname === ROUTES.stores) {
-    addHref = route.storeNew(currentHref)
-  } else if (pathname === ROUTES.items) {
-    addHref = route.itemNew(currentHref)
-  } else {
-    addHref = route.purchaseNew(currentHref)
+  function tab(name: Exclude<keyof typeof icons, 'Add'>, href: string, active: boolean) {
+    const atRoot = active && !id
+    return (
+      <Link
+        href={atRoot ? current : href}
+        aria-current={active ? 'page' : undefined}
+        onNavigate={atRoot ? event => {
+          event.preventDefault()
+          window.scrollTo({ top: 0 })
+          if (name === 'Scout') document.querySelector<HTMLInputElement>('input[type="search"]')?.focus()
+        } : undefined}
+        className={`ui-focus flex min-h-12 flex-col items-center justify-center rounded-xl text-xs ${active ? 'font-semibold text-brand-strong' : 'text-ink-muted hover:text-brand-strong'}`}
+      >
+        <span className={`grid h-7 w-12 place-items-center rounded-full ${active ? 'bg-brand-soft' : ''}`}><Icon name={name} /></span>
+        {name}
+      </Link>
+    )
   }
 
-  const navItems = [
-    { href: ROUTES.home, label: '🏠', title: 'Home' },
-    { href: ROUTES.purchases, label: '📋', title: 'Purchases' },
-    { href: addHref, label: '+', title: 'Add', isAdd: true },
-    { href: ROUTES.stores, label: '🏪', title: 'Stores' },
-    { href: ROUTES.items, label: '🍾', title: 'Items' },
-  ]
-
   return (
-    <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 z-50 pb-[env(safe-area-inset-bottom)]">
-      <div className="max-w-lg mx-auto flex items-center justify-around h-14 px-2">
-        {navItems.map((item) => {
-          const isActive =
-            !item.isAdd &&
-            (item.href === ROUTES.home
-              ? pathname === ROUTES.home
-              : pathname.startsWith(item.href))
-
-          return (
-            <Link
-              key={item.href + item.label}
-              href={item.href}
-              title={item.title}
-              aria-label={item.isAdd ? item.title : undefined}
-              className={
-                item.isAdd
-                  ? 'flex items-center justify-center w-12 h-12 rounded-full bg-indigo-600 text-white shadow-lg active:bg-indigo-700'
-                  : `flex flex-col items-center justify-center text-xs gap-0.5 px-3 py-1 rounded-lg transition-colors ${
-                      isActive
-                        ? 'text-indigo-600'
-                        : 'text-gray-500 active:text-indigo-600'
-                    }`
-              }
-            >
-              {item.isAdd ? (
-                <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.75" strokeLinecap="round">
-                  <path d="M12 6v12M6 12h12" />
-                </svg>
-              ) : (
-                <>
-                  <span className="text-xl leading-none">{item.label}</span>
-                  <span className="leading-none">{item.title}</span>
-                </>
-              )}
-            </Link>
-          )
-        })}
+    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]">
+      <div className="mx-auto grid h-16 max-w-lg grid-cols-[1fr_1fr_3rem_1fr_1fr] items-center">
+        {tab('Home', home, path === ROUTES.home)}
+        {tab('Purchases', purchases, path === ROUTES.purchases)}
+        <Link href={add} aria-label={path === ROUTES.items ? 'Add item' : path === ROUTES.stores ? 'Add store' : 'Add purchase'}
+          className="ui-focus grid size-12 place-items-center rounded-full bg-brand text-white shadow-md active:bg-brand-strong">
+          <Icon name="Add" />
+        </Link>
+        {tab('Scout', scout, path === ROUTES.scout)}
+        {tab('Catalog', catalogHref, !!catalog)}
       </div>
     </nav>
   )

@@ -30,7 +30,7 @@ export default function ItemDetailHeader({ item: initialItem, returnTo = null }:
     const result = await deleteItem(item.id)
     setDeleting(false)
     if (result.success) {
-      router.push(ROUTES.items)
+      router.replace(ROUTES.items)
       return
     }
     setDeleteError(result.error)
@@ -58,12 +58,13 @@ export default function ItemDetailHeader({ item: initialItem, returnTo = null }:
           }, expectedUpdatedAt)
           if (result.success) {
             setItem(result.data)
-            router.push(returnTo ?? ROUTES.items)
+            router.replace(returnTo ?? ROUTES.items)
           }
           return result
         }}
         secondaryAction={{
-          label: 'Delete',
+          separate: true,
+          label: 'Delete item…',
           busyLabel: 'Deleting…',
           busy: deleting,
           onClick: handleDelete,

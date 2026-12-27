@@ -26,7 +26,9 @@ it('keeps rows, detail and map links available while location is pending and sup
     expect(screen.queryByRole('link', { name: /Open Baltic XL in maps/ })).toBeNull()
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search stores by name' }), { target: { value: 'baltic' } })
     expect(screen.queryByText('Maxima Mindaugo')).toBeNull()
-    expect(screen.getByRole('link', { name: /Baltic XL/i })).toBeTruthy()
+    expect(location.search).toBe('?q=baltic')
+    expect(screen.getByRole('link', { name: /Baltic XL/i }).getAttribute('href'))
+      .toBe('/stores/two?returnTo=%2Fstores%3Fq%3Dbaltic')
   } finally {
     if (geolocation) Object.defineProperty(navigator, 'geolocation', geolocation)
     else Reflect.deleteProperty(navigator, 'geolocation')

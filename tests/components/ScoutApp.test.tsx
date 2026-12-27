@@ -196,7 +196,7 @@ describe('Scout page', () => {
   it('applies an explicit bottle size, filters retailers and sorts by price per bottle or litre', async () => {
     const user = userEvent.setup()
     const { streams } = controllableSearches()
-    render(<ScoutApp wishlist={[]} />)
+    const page = render(<ScoutApp wishlist={[]} />)
     await searchFor(user, 'Aperol 0.7 l')
     await deliver(streams[0], [
       { type: 'start', query: 'Aperol 0.7 l', sources: SOURCES },
@@ -217,6 +217,12 @@ describe('Scout page', () => {
     await user.click(screen.getByRole('button', { name: /^Rimi/ }))
     expect(offerCards()).toHaveLength(1)
     expect(offerCards()[0].textContent).toContain('Rimi')
+    page.unmount()
+    mocks.params = new URLSearchParams({ q: 'Aperol 0.7 l' })
+    render(<ScoutApp wishlist={[]} />)
+    expect(offerCards()).toHaveLength(1)
+    expect(offerCards()[0].textContent).toContain('Rimi')
+    expect(streams).toHaveLength(1)
   })
 
   it('persists excluded words, counts hidden offers and reveals them temporarily', async () => {
@@ -399,6 +405,7 @@ describe('Scout page', () => {
     const user = userEvent.setup()
     const { fetchMock, streams } = controllableSearches()
     const { unmount } = render(<ScoutApp wishlist={[]} />)
+    expect(document.activeElement).toBe(screen.getByRole('searchbox'))
     await searchFor(user, 'Aperol')
     await deliver(streams[0], [{ type: 'start', query: 'Aperol', sources: SOURCES }, ok('drinkas', [offer()])])
     unmount()
@@ -406,6 +413,21 @@ describe('Scout page', () => {
     mocks.params = new URLSearchParams({ q: 'Aperol' })
     render(<ScoutApp wishlist={[]} />)
     expect(cardTitles()).toEqual(['Aperol 0.7 l'])
+    expect(document.activeElement).not.toBe(screen.getByRole('searchbox'))
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('returns to an interrupted search without restarting it or focusing the field', async () => {
+    const user = userEvent.setup()
+    const { fetchMock, streams } = controllableSearches()
+    const page = render(<ScoutApp wishlist={[]} />)
+    await searchFor(user, 'Aperol')
+    page.unmount()
+    expect(streams[0].signal.aborted).toBe(true)
+    mocks.params = new URLSearchParams({ q: 'Aperol' })
+    render(<ScoutApp wishlist={[]} />)
+    expect(screen.getByRole<HTMLInputElement>('searchbox').value).toBe('Aperol')
+    expect(document.activeElement).not.toBe(screen.getByRole('searchbox'))
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 

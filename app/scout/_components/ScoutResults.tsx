@@ -21,6 +21,16 @@ import WishlistAction from './WishlistAction'
 
 const PAGE_SIZE = 20
 
+// Only the last completed search can be recalled, and only in this browser tab.
+let lastView: {
+  id: number
+  sizeFilter: number[]
+  storeFilter: string[]
+  reveal: boolean
+  frozen: string[] | null
+  limit: number
+} | null = null
+
 type Props = {
   search: ScoutSearch
   wishes: WishlistEntry[]
@@ -45,11 +55,15 @@ export default function ScoutResults({ search, wishes, fromWishId, currentPath, 
   const allKeywords = excludedKeywords.useValue()
 
   // A size typed in the query is an explicit, visible and removable constraint.
-  const [sizeFilter, setSizeFilter] = useState<number[]>(() => (parsed.size ? [parsed.size.volumeL] : []))
-  const [storeFilter, setStoreFilter] = useState<string[]>([])
-  const [reveal, setReveal] = useState(false)
-  const [frozen, setFrozen] = useState<string[] | null>(null)
-  const [limit, setLimit] = useState(PAGE_SIZE)
+  const [restored] = useState(() => lastView?.id === search.id ? lastView : null)
+  const [sizeFilter, setSizeFilter] = useState<number[]>(() => restored?.sizeFilter ?? (parsed.size ? [parsed.size.volumeL] : []))
+  const [storeFilter, setStoreFilter] = useState<string[]>(restored?.storeFilter ?? [])
+  const [reveal, setReveal] = useState(restored?.reveal ?? false)
+  const [frozen, setFrozen] = useState<string[] | null>(restored?.frozen ?? null)
+  const [limit, setLimit] = useState(restored?.limit ?? PAGE_SIZE)
+  useEffect(() => {
+    if (state.done) lastView = { id: search.id, sizeFilter, storeFilter, reveal, frozen, limit }
+  }, [state.done, search.id, sizeFilter, storeFilter, reveal, frozen, limit])
   const [panel, setPanel] = useState<'filters' | 'sources' | null>(null)
   const [openWish, setOpenWish] = useState<string | null>(null)
   const [notice, setNotice] = useState<{ key: string; text: string } | null>(null)

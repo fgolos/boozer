@@ -52,9 +52,9 @@ export default async function DashboardPage() {
 
   return (
     <div className="min-h-screen pb-bottom-nav">
-      <PageHeader title="Home" scout={ROUTES.home} />
+      <PageHeader title="Home" email={user.email} />
 
-      <main className="max-w-lg mx-auto px-4 pt-4 space-y-5">
+      <main className="max-w-2xl mx-auto px-4 pt-4 space-y-5 has-[table]:max-w-6xl">
         <GeoLocator stores={stores ?? []} />
 
         <WishlistPanel entries={wishlist.data} />

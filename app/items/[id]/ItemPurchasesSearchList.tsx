@@ -35,7 +35,7 @@ export default function ItemPurchasesSearchList({
     <PurchaseSearchList
       initialPurchases={initialPurchases}
       canSearch={initialPurchases.length > 0}
-      placeholder="Search purchases by store, or notes…"
+      placeholder="Search purchases…"
       baseHref={route.itemDetail(itemId, parentReturnTo)}
       buildSearchHref={(query) => route.itemDetailWithQuery(itemId, query, parentReturnTo)}
       runSearch={runSearch}

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import PageHeader from '@/components/PageHeader'
 import { ROUTES } from '@/lib/routes'
 
@@ -19,31 +20,21 @@ describe('PageHeader', () => {
     }
   })
 
-  it.each(['Home', 'Purchases', 'Stores', 'Items'])('renders %s without a redundant home link', (title) => {
-    render(<PageHeader title={title} />)
-
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(title)
-    expect(screen.queryByRole('link')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Sign out' }).closest('form')?.getAttribute('action')).toBe(ROUTES.authSignout)
-    expect(screen.getByRole('button', { name: 'Sign out' }).closest('form')?.getAttribute('method')).toBe('POST')
-  })
-
-  it('places the title before the sign-out action', () => {
-    render(<PageHeader title="Edit Purchase" />)
-    const title = screen.getByRole('heading', { name: 'Edit Purchase' })
-    const signout = screen.getByRole('button', { name: 'Sign out' })
-
-    expect(title.compareDocumentPosition(signout) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-  })
-
-  it('offers Scout beside Sign out only where requested, returning to the page', () => {
-    render(<PageHeader title="Purchases" scout="/purchases" />)
-    const scout = screen.getByRole('link', { name: 'Scout' })
-    const signout = screen.getByRole('button', { name: 'Sign out' })
-
-    expect(scout.getAttribute('href')).toBe('/scout?returnTo=%2Fpurchases')
-    expect(scout.closest('form')).toBeNull()
-    expect(scout.compareDocumentPosition(signout) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  it('opens the Account fallback by keyboard, retains POST and returns focus on Escape', async () => {
+    const user = userEvent.setup()
+    render(<PageHeader title="Catalog" email="test@example.org" />)
+    const account = screen.getByRole('button', { name: 'Account' })
+    account.focus()
+    await user.keyboard('{Enter}')
+    expect(account.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByText('test@example.org')).toBeTruthy()
+    const signout = screen.getByText('Sign out')
+    expect(signout.closest('form')?.getAttribute('action')).toBe(ROUTES.authSignout)
+    expect(signout.closest('form')?.getAttribute('method')).toBe('POST')
+    signout.focus()
+    await user.keyboard('{Escape}')
+    expect(document.activeElement).toBe(account)
+    expect(account.getAttribute('aria-expanded')).not.toBe('true')
   })
 
   it('shows a contextual return action before the title', () => {

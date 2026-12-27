@@ -30,7 +30,7 @@ export default function StoreDetailHeader({ store: initialStore, returnTo = null
     const result = await deleteStore(store.id)
     setDeleting(false)
     if (result.success) {
-      router.push(ROUTES.stores)
+      router.replace(ROUTES.stores)
       return
     }
     setDeleteError(result.error)
@@ -56,12 +56,13 @@ export default function StoreDetailHeader({ store: initialStore, returnTo = null
           }, expectedUpdatedAt)
           if (result.success) {
             setStore(result.data)
-            router.push(returnTo ?? ROUTES.stores)
+            router.replace(returnTo ?? ROUTES.stores)
           }
           return result
         }}
         secondaryAction={{
-          label: 'Delete',
+          separate: true,
+          label: 'Delete store…',
           busyLabel: 'Deleting…',
           busy: deleting,
           onClick: handleDelete,

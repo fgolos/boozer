@@ -24,9 +24,9 @@ export default async function PurchasesPage() {
 
   return (
     <div className="min-h-screen pb-bottom-nav">
-      <PageHeader title="Purchases" scout={ROUTES.purchases} />
+      <PageHeader title="Purchases" email={user.email} />
 
-      <main className="max-w-lg mx-auto px-4 pt-4">
+      <main className="mx-auto max-w-2xl px-4 pt-4 has-[table]:max-w-6xl">
         <Suspense>
           <PurchasesSearchList initialPurchases={purchases ?? []} />
         </Suspense>
