@@ -65,12 +65,15 @@ vi.mock('@/lib/context/GeoContext', () => ({
 
 vi.mock('@/components/StoreTypeaheadInput', () => ({
   default: function MockStoreTypeaheadInput({
+    id,
     onNewName,
   }: {
+    id: string
     onNewName: (name: string) => void
   }) {
     return (
       <input
+        id={id}
         data-testid="store-input"
         onChange={(e) => onNewName(e.target.value)}
       />
@@ -80,14 +83,17 @@ vi.mock('@/components/StoreTypeaheadInput', () => ({
 
 vi.mock('@/components/ItemTypeaheadInput', () => ({
   default: function MockItemTypeaheadInput({
+    id,
     value,
     onChange,
   }: {
+    id: string
     value: string
     onChange: (value: string) => void
   }) {
     return (
       <input
+        id={id}
         data-testid="item-input"
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -98,14 +104,17 @@ vi.mock('@/components/ItemTypeaheadInput', () => ({
 
 vi.mock('@/components/CategoryTypeaheadInput', () => ({
   default: function MockCategoryTypeaheadInput({
+    id,
     value,
     onChange,
   }: {
+    id: string
     value: string
     onChange: (value: string) => void
   }) {
     return (
       <input
+        id={id}
         data-testid="category-input"
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -154,6 +163,57 @@ describe('PurchaseForm', () => {
     await user.click(screen.getByRole('button', { name: 'Save purchase' }))
 
     expect((await screen.findByRole('alert')).textContent).toContain('Item is required.')
+    expect(document.activeElement).toBe(screen.getByLabelText('Item *'))
+    expect(mocks.createPurchase).not.toHaveBeenCalled()
+  })
+
+  it('tabs through volume and quantity before price and date', async () => {
+    const user = userEvent.setup()
+    render(<PurchaseForm mode="create" cancelHref="/purchases" />)
+    await user.type(screen.getByLabelText('Item *'), 'Tonic')
+    const controls = [
+      screen.getByLabelText('Category *'),
+      screen.getByPlaceholderText('mL'),
+      ...screen.getAllByRole('button', { name: /^Quantity / }),
+      screen.getByLabelText('Quantity *'),
+      screen.getByLabelText('Price (€) *'),
+      screen.getByLabelText('Date *'),
+      screen.getByLabelText('Product URL (optional)'),
+      screen.getByLabelText('Notes (optional)'),
+    ]
+    for (const control of controls) {
+      await user.tab()
+      expect(document.activeElement).toBe(control)
+    }
+  })
+
+  it('focuses the first invalid purchase field in workflow order', async () => {
+    const user = userEvent.setup()
+    render(<PurchaseForm mode="create" cancelHref="/purchases" />)
+    const save = screen.getByRole('button', { name: 'Save purchase' })
+    const volume = screen.getByPlaceholderText('mL')
+    const quantity = screen.getByLabelText('Quantity *')
+    const price = screen.getByLabelText('Price (€) *')
+    const date = screen.getByLabelText('Date *')
+    await user.type(screen.getByLabelText('Store *'), 'Market')
+    await user.type(screen.getByLabelText('Item *'), 'Tonic')
+    await user.type(volume, '0')
+    await user.type(quantity, '0')
+    await user.clear(date)
+    await user.click(save)
+    expect(document.activeElement).toBe(screen.getByLabelText('Category *'))
+    await user.keyboard('Mixer')
+    await user.click(save)
+    expect(document.activeElement).toBe(volume)
+    await user.clear(volume)
+    await user.click(save)
+    expect(document.activeElement).toBe(quantity)
+    await user.click(screen.getByRole('button', { name: 'Quantity 6' }))
+    await user.click(save)
+    expect(document.activeElement).toBe(price)
+    await user.keyboard('2.50')
+    await user.click(save)
+    expect(document.activeElement).toBe(date)
     expect(mocks.createPurchase).not.toHaveBeenCalled()
   })
 
@@ -293,6 +353,7 @@ describe('PurchaseForm', () => {
     await user.click(screen.getByLabelText('Remove from wishlist'))
     await user.click(screen.getByRole('button', { name: 'Save purchase' }))
     expect(mocks.createPurchase).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /Campari Bitter · Aperitif/ }))
     await user.click(screen.getByRole('button', { name: /Campari Bitter · Bitters/ }))
     await user.click(screen.getByRole('button', { name: 'Save purchase' }))
     expect(mocks.createPurchase).toHaveBeenCalledWith(expect.objectContaining({ item_id: other.id }))

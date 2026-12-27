@@ -230,7 +230,7 @@ export default function PurchaseForm(props: Props) {
   const selectAllQuantityInput = (element: HTMLInputElement) => {
     // Mobile browsers often need a tick after focus/tap before selection is applied.
     window.setTimeout(() => {
-      element.focus()
+      if (document.activeElement !== element) return
       element.select()
       element.setSelectionRange(0, element.value.length)
     }, 0)
@@ -292,29 +292,35 @@ export default function PurchaseForm(props: Props) {
     const parsedPrice = parseLocalizedDecimal(price, locale)
     const parsedFxPrice = fxPrice.trim() ? parseLocalizedDecimal(fxPrice, locale) : null
 
-    if (!selectedStore && !pendingStoreName?.trim()) { setError('Store is required.'); return }
-    if (!itemName.trim()) { setError('Item is required.'); return }
-    if (choices.length) { setError('Select an existing item before saving.'); return }
-    if (!quantity.trim()) { setError('Quantity is required.'); return }
-    if (!/^\d+$/.test(quantity.trim()) || parseInt(quantity.trim(), 10) <= 0) { setError('Quantity must be a positive whole number.'); return }
-    if (!date.trim()) { setError('Date is required.'); return }
-    if (!price.trim()) { setError('Price is required.'); return }
-    if (!parsedPrice || parsedPrice.value <= 0) { setError('Price must be a valid number greater than 0.'); return }
-    if (volume.trim() && (!/^\d+$/.test(volume.trim()) || parseInt(volume.trim(), 10) <= 0)) { setError('Volume must be a positive whole number.'); return }
-    if (fxPrice.trim() && (!parsedFxPrice || parsedFxPrice.value < 0)) {
-      if (moreDetails.current) moreDetails.current.open = true
-      setError('FX Price must be a valid non-negative decimal number.')
-      return
-    }
-    if (!selectedItem && !newItemCategory.trim()) {
-      setError('Category is required for new items.')
-      return
+    const invalid = (field: string, message: string) => {
+      setError(message)
+      const control = document.getElementById(`${id}-${field}`)
+      control?.focus()
+      control?.scrollIntoView?.({ block: 'center' })
     }
 
+    if (!selectedStore && !pendingStoreName?.trim()) return invalid('store', 'Store is required.')
     let newStoreGeo: { geo_lat: number; geo_lng: number } | null = null
     if (!selectedStore && newStoreCoords.trim()) {
       newStoreGeo = parseCoords(newStoreCoords)
-      if (!newStoreGeo) { setError('Invalid store coordinates. Use format: lat,lng (e.g. 48.8566,2.3522)'); return }
+      if (!newStoreGeo) return invalid('coords', 'Invalid store coordinates. Use format: lat,lng (e.g. 48.8566,2.3522)')
+    }
+    if (!itemName.trim()) return invalid('item', 'Item is required.')
+    if (choices.length) return invalid('choice', 'Select an existing item before saving.')
+    if (!selectedItem && !newItemCategory.trim()) return invalid('category', 'Category is required for new items.')
+    if (volume.trim() && (!/^\d+$/.test(volume.trim()) || parseInt(volume.trim(), 10) <= 0)) {
+      return invalid('volume', 'Volume must be a positive whole number.')
+    }
+    if (!quantity.trim()) return invalid('quantity', 'Quantity is required.')
+    if (!/^\d+$/.test(quantity.trim()) || parseInt(quantity.trim(), 10) <= 0) {
+      return invalid('quantity', 'Quantity must be a positive whole number.')
+    }
+    if (!price.trim()) return invalid('price', 'Price is required.')
+    if (!parsedPrice || parsedPrice.value <= 0) return invalid('price', 'Price must be a valid number greater than 0.')
+    if (!date.trim()) return invalid('date', 'Date is required.')
+    if (fxPrice.trim() && (!parsedFxPrice || parsedFxPrice.value < 0)) {
+      if (moreDetails.current) moreDetails.current.open = true
+      return invalid('fx-price', 'FX Price must be a valid non-negative decimal number.')
     }
 
     const parsedQuantity = parseInt(quantity.trim(), 10)
@@ -501,8 +507,8 @@ export default function PurchaseForm(props: Props) {
       {choices.length > 0 ? (
         <div className="space-y-1">
           <Notice tone="warning">Select the matching item before saving.</Notice>
-          {choices.map(item => (
-            <Button key={item.id} variant="secondary" className="w-full" onClick={() => handleItemSelect(item)}>
+          {choices.map((item, index) => (
+            <Button key={item.id} id={index === 0 ? `${id}-choice` : undefined} variant="secondary" className="w-full" onClick={() => handleItemSelect(item)}>
               {item.name} · {item.category}
             </Button>
           ))}
@@ -521,39 +527,38 @@ export default function PurchaseForm(props: Props) {
         </Field>
       ) : null}
 
-      {wishlist?.priceHint && (
-        <Notice id={`${id}-price-hint`} tone="brand">Previous Wishlist price: <strong>{wishlist.priceHint}</strong>. Enter the price you paid.</Notice>
-      )}
-      <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
-        <Field id={`${id}-price`} label="Price (€) *">
-          <Input
-            id={`${id}-price`}
-            type="text"
-            inputMode="decimal"
-            required
-            aria-describedby={wishlist?.priceHint ? `${id}-price-hint` : undefined}
-            value={price}
-            onChange={(e) => {
-              setPrice(e.target.value)
-            }}
-            placeholder="0.00"
-          />
-        </Field>
-        <Field id={`${id}-date`} label="Date *">
-          <Input
-            id={`${id}-date`}
-            type="date"
-            className="block box-border max-w-full [@supports(-webkit-touch-callout:none)]:appearance-none"
-            required
-            value={date}
-            onChange={(e) => {
-              setDate(e.target.value)
-            }}
-          />
-        </Field>
-      </div>
-
       <div className="grid grid-cols-1 gap-3">
+        <Field id={`${id}-volume`} label={<>Volume (mL) <span className="font-normal">(optional)</span></>}>
+          <div className="flex flex-wrap gap-1">
+            {volumeChips.map((chip) => {
+              const selected = volume === String(chip)
+              return (
+                <Chip
+                  key={chip}
+                  selected={selected}
+                  aria-label={`Volume ${chip} mL`}
+                  onClick={() => {
+                    setDirty(true)
+                    setVolume(selected ? '' : String(chip))
+                  }}
+                >
+                  {formatVolumeDisplay(chip)}
+                </Chip>
+              )
+            })}
+            <div className="min-w-16 flex-1">
+              <Input
+                id={`${id}-volume`}
+                type="text"
+                inputMode="numeric"
+                value={volumeChips.some((chip) => volume === String(chip)) ? '' : volume}
+                onChange={(e) => setVolume(e.target.value)}
+                placeholder="mL"
+              />
+            </div>
+          </div>
+          {volumeChipsLoading && <p role="status" className="text-xs text-ink-subtle">Loading previous volumes…</p>}
+        </Field>
         <Field id={`${id}-quantity`} label="Quantity *">
           <div className="flex flex-wrap gap-1">
             {QUANTITY_PRESETS.map((num) => (
@@ -614,36 +619,37 @@ export default function PurchaseForm(props: Props) {
             </div>
           </div>
         </Field>
-        <Field id={`${id}-volume`} label={<>Volume (mL) <span className="font-normal">(optional)</span></>}>
-          <div className="flex flex-wrap gap-1">
-            {volumeChips.map((chip) => {
-              const selected = volume === String(chip)
-              return (
-                <Chip
-                  key={chip}
-                  selected={selected}
-                  aria-label={`Volume ${chip} mL`}
-                  onClick={() => {
-                    setDirty(true)
-                    setVolume(selected ? '' : String(chip))
-                  }}
-                >
-                  {formatVolumeDisplay(chip)}
-                </Chip>
-              )
-            })}
-            <div className="min-w-16 flex-1">
-              <Input
-                id={`${id}-volume`}
-                type="text"
-                inputMode="numeric"
-                value={volumeChips.some((chip) => volume === String(chip)) ? '' : volume}
-                onChange={(e) => setVolume(e.target.value)}
-                placeholder="mL"
-              />
-            </div>
-          </div>
-          {volumeChipsLoading && <p role="status" className="text-xs text-ink-subtle">Loading previous volumes…</p>}
+      </div>
+
+      {wishlist?.priceHint && (
+        <Notice id={`${id}-price-hint`} tone="brand">Previous Wishlist price: <strong>{wishlist.priceHint}</strong>. Enter the price you paid.</Notice>
+      )}
+      <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+        <Field id={`${id}-price`} label="Price (€) *">
+          <Input
+            id={`${id}-price`}
+            type="text"
+            inputMode="decimal"
+            required
+            aria-describedby={wishlist?.priceHint ? `${id}-price-hint` : undefined}
+            value={price}
+            onChange={(e) => {
+              setPrice(e.target.value)
+            }}
+            placeholder="0.00"
+          />
+        </Field>
+        <Field id={`${id}-date`} label="Date *">
+          <Input
+            id={`${id}-date`}
+            type="date"
+            className="block box-border max-w-full [@supports(-webkit-touch-callout:none)]:appearance-none"
+            required
+            value={date}
+            onChange={(e) => {
+              setDate(e.target.value)
+            }}
+          />
         </Field>
       </div>
 
