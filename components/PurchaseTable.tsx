@@ -4,7 +4,8 @@ import { useState } from 'react'
 import Link from 'next/link'
 import LinkifiedText from '@/components/LinkifiedText'
 import type { Purchase } from '@/lib/types'
-import { computePricePerLiter, formatDate, formatPrice, formatPricePerLiter, getPurchaseDisplayName } from '@/lib/types'
+import { computePricePerLiter, formatDate, formatPrice, getPurchaseDisplayName } from '@/lib/types'
+import { PurchasePricePerLiter } from '@/lib/mcp/shared/purchase-card-view'
 import { route } from '@/lib/routes'
 
 type PurchaseContext = 'default' | 'store' | 'item'
@@ -28,6 +29,7 @@ type Props = {
   sortDir: PurchaseTableSortDir
   onSort: (key: PurchaseTableSortKey) => void
   returnTo?: string
+  pplColorsById: Readonly<Partial<Record<string, string>>>
 }
 
 const NOTES_PREVIEW_LENGTH = 60
@@ -50,6 +52,7 @@ export default function PurchaseTable({
   sortDir,
   onSort,
   returnTo,
+  pplColorsById,
 }: Props) {
   const [expandedNotesIds, setExpandedNotesIds] = useState<Set<string>>(new Set())
 
@@ -178,7 +181,9 @@ export default function PurchaseTable({
                   <td className="px-3 py-2 text-right text-gray-700 whitespace-nowrap">{purchase.unit_volume_ml ?? '—'}</td>
                   <td className="px-3 py-2 text-right text-gray-700 whitespace-nowrap">{formatPrice(purchase.unit_price_eur)}</td>
                   <td className="px-3 py-2 text-right text-gray-700 whitespace-nowrap">{purchase.quantity}</td>
-                  <td className="px-3 py-2 text-right text-gray-700 whitespace-nowrap">{formatPricePerLiter(pricePerLiter)}</td>
+                  <td className="px-3 py-2 text-right">
+                    <PurchasePricePerLiter value={pricePerLiter} pplColor={pplColorsById[purchase.id]} markerLast />
+                  </td>
                   <td className="px-3 py-2 text-gray-600 max-w-[320px]">
                     {!hasNotes ? (
                       ''

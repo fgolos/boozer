@@ -18,7 +18,7 @@ export default function SearchResults({ canSearch }: Props) {
   return (
     <PurchaseSearchList
       canSearch={canSearch}
-      placeholder="Search purchases by item name, item category, store, or notes…"
+      placeholder="Search purchases…"
       baseHref={ROUTES.home}
       buildSearchHref={route.homeWithQuery}
       runSearch={searchAllPurchases}

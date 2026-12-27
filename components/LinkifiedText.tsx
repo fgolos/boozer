@@ -1,9 +1,11 @@
+import type { ReactNode } from 'react'
+import { splitLinkifiedText } from '@/lib/linkified-text'
+
 type Props = {
   text: string
   linkClassName?: string
-  linkText?: (url: string) => string
+  linkText?: (url: string) => ReactNode
 }
-
 export default function LinkifiedText({ text, linkClassName, linkText }: Props) {
   return (
     <>
@@ -27,4 +29,3 @@ export default function LinkifiedText({ text, linkClassName, linkText }: Props) 
     </>
   )
 }
-import { splitLinkifiedText } from '@/lib/linkified-text'

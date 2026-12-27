@@ -3,8 +3,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import LinkifiedText from '@/components/LinkifiedText'
-import { Badge } from '@/components/ui/Badge'
 import { Button, ButtonLink } from '@/components/ui/Button'
+import ExternalLinkIcon from '@/components/ui/ExternalLinkIcon'
 import { Input, Label, Textarea } from '@/components/ui/Field'
 import { InlineError } from '@/components/ui/States'
 import ScoutLink from '@/components/ScoutLink'
@@ -12,7 +12,7 @@ import { createWishlistEntry, deleteWishlistEntry, updateWishlistEntry } from '@
 import type { WishlistEntry } from '@/lib/types'
 import { route } from '@/lib/routes'
 import { splitLinkifiedText } from '@/lib/linkified-text'
-import { getLeadingWishlistPrice } from '@/lib/wishlist-prefill'
+import { SectionHeader } from '@/components/ui/Surfaces'
 
 type Props = {
   entries: WishlistEntry[]
@@ -22,7 +22,7 @@ function Chevron({ expanded }: { expanded: boolean }) {
   return (
     <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
       strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
-      className={`pointer-events-none shrink-0 ${expanded ? 'rotate-180 text-indigo-600' : 'text-gray-500'}`}
+      className={`pointer-events-none shrink-0 text-ink-muted ${expanded ? 'rotate-180' : ''}`}
     >
       <path d="m6 9 6 6 6-6" />
     </svg>
@@ -108,12 +108,10 @@ function wishlistLinkText(url: string) {
   }
 }
 
-const linkStyle = "ui-focus relative z-10 text-brand-strong underline underline-offset-2 after:content-['↗'] after:ml-0.5 after:text-xs"
+const linkStyle = 'ui-focus relative z-10 text-brand-strong underline underline-offset-2 [&>svg]:ml-1'
 
 function WishlistNoteLine({ line, preview = false }: { line: string; preview?: boolean }) {
-  // Only emphasize a price already at the start. Never infer an offer from the rest of the note.
-  const price = getLeadingWishlistPrice(line)
-  let text = line.slice(price?.length ?? 0)
+  let text = line
   if (preview) {
     const parts = splitLinkifiedText(text)
     const firstLink = parts.findIndex((part) => part.isUrl)
@@ -123,14 +121,13 @@ function WishlistNoteLine({ line, preview = false }: { line: string; preview?: b
   }
 
   return (
-    <div className={`min-h-5 text-sm leading-5 text-gray-600 ${preview
+    <div className={`min-h-5 text-sm leading-5 text-ink-muted ${preview
       ? 'flex items-center whitespace-pre [&>span]:overflow-hidden [&>span]:text-ellipsis [&>a+span]:flex-1'
       : 'whitespace-pre-wrap [overflow-wrap:anywhere]'}`}
     >
-      {price && <strong className="shrink-0 max-w-1/2 overflow-hidden font-semibold text-gray-800">{price}</strong>}
       <LinkifiedText
         text={text}
-        linkText={wishlistLinkText}
+        linkText={(url) => <>{wishlistLinkText(url)}<ExternalLinkIcon /></>}
         linkClassName={`${linkStyle} ${preview
           ? '-mt-1 -mb-3 min-h-11 min-w-0 max-w-1/2 shrink-0 truncate pt-2 pb-4'
           : 'inline-block max-w-full align-bottom leading-6'}`}
@@ -252,7 +249,7 @@ function WishlistRow({ entry, canEdit, busy, onEdit, onDelete, error, children }
   const detailsId = `wishlist-details-${entry.id}`
 
   return (
-    <li className={`border-t border-gray-100 last:rounded-b-xl ${expanded ? 'bg-indigo-50/50' : ''}`}>
+    <li className={`border-t border-line first:rounded-t-xl first:border-t-0 last:rounded-b-xl ${expanded ? 'bg-brand-soft/50' : ''}`}>
       {children ? <div className="pt-3">{children}</div> : (
         <>
           <div className="relative flex min-h-13 items-center justify-between gap-2 px-3.5 py-3">
@@ -266,7 +263,7 @@ function WishlistRow({ entry, canEdit, busy, onEdit, onDelete, error, children }
               className="ui-focus absolute inset-0 cursor-pointer"
             />
             <div className="min-w-0 flex-1 space-y-1">
-              <div id={titleId} aria-hidden="true" className="text-base leading-5 font-medium [overflow-wrap:anywhere]">
+              <div id={titleId} aria-hidden="true" className="text-base leading-snug font-medium text-ink wrap-anywhere">
                 {entry.text}
               </div>
               {summary && <WishlistNoteLine line={summary} preview={!expanded} />}
@@ -390,25 +387,12 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
   )
 
   return (
-    <section className="rounded-xl border border-gray-200 bg-white shadow-sm">
-      <div className="flex items-center">
-        <h2 className="flex-1">
-          <button
-            type="button"
-            className="ui-focus flex min-h-12 w-full items-center gap-2 rounded-xl px-3.5 text-base font-semibold"
-            aria-expanded={expanded}
-            aria-controls="wishlist-content"
-            onClick={() => setExpanded(!expanded)}
-          >
-            Wishlist{' '}
-            <Badge>{visible.length}</Badge>
-            <Chevron expanded={expanded} />
-          </button>
-        </h2>
-        <button
+    <section className="space-y-3">
+      <SectionHeader title="Wishlist" count={visible.length}
+        toggle={{ expanded, controls: 'wishlist-content', onClick: () => setExpanded(!expanded), indicator: <Chevron expanded={expanded} /> }}
+        action={<Button
+          variant="ghost"
           ref={addButton}
-          type="button"
-          className="ui-focus min-h-12 rounded-xl px-3.5 text-sm font-semibold text-brand-strong disabled:opacity-50"
           aria-label={expanded && showAdd ? 'Cancel adding wishlist item' : 'Add wishlist item'}
           aria-expanded={expanded && showAdd}
           disabled={pending === 'add'}
@@ -421,26 +405,29 @@ export default function WishlistPanel({ entries: initialEntries }: Props) {
           }}
         >
           {expanded && showAdd ? 'Cancel' : '+ Add'}
-        </button>
-      </div>
-      <div id="wishlist-content" hidden={!expanded}>
-        {showAdd && form()}
+        </Button>}
+      />
+      <div id="wishlist-content" hidden={!expanded}
+        className={showAdd || visible.length > 0 || (error && !error.id) ? 'rounded-xl border border-line bg-surface' : undefined}>
+        {showAdd && <div className="pt-3">{form()}</div>}
         {error && !error.id && <InlineError message={error.message} className="mx-3 mb-3" />}
-        <ul>
-          {visible.map((entry) => (
-            <WishlistRow
-              key={entry.id}
-              entry={entry}
-              canEdit={!editing && pending !== 'delete'}
-              busy={pending !== null}
-              onEdit={() => { setEditing(entry); setError(null) }}
-              onDelete={() => remove(entry)}
-              error={error?.id === entry.id ? error.message : undefined}
-            >
-              {editing?.id === entry.id && form(editing)}
-            </WishlistRow>
-          ))}
-        </ul>
+        {visible.length > 0 && (
+          <ul>
+            {visible.map((entry) => (
+              <WishlistRow
+                key={entry.id}
+                entry={entry}
+                canEdit={!editing && pending !== 'delete'}
+                busy={pending !== null}
+                onEdit={() => { setEditing(entry); setError(null) }}
+                onDelete={() => remove(entry)}
+                error={error?.id === entry.id ? error.message : undefined}
+              >
+                {editing?.id === entry.id && form(editing)}
+              </WishlistRow>
+            ))}
+          </ul>
+        )}
       </div>
     </section>
   )

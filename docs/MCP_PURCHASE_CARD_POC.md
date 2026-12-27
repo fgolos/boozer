@@ -30,3 +30,9 @@ Owner accepted DEV shared-card UAT and explicitly authorized release of #24/#28.
 ## Multi-card candidate (#31)
 
 MCP 0.2.5 / resource v6 / canonical protocol 0.4.4. `show_purchase_card` accepts exactly one of `id` or `ids` (1–10 unique verified UUIDs). One owner-bound query for all selected purchases; all requested rows must match exactly, with no truncation, and are restored to requested order. The existing shared view renders each row; iframe sanitizes each card independently and provides count and total from integer cents. Single-card result shape remains unchanged. Missing/foreign/duplicate IDs, inconsistent totals, excessive markup or cross-channel results fail closed. Existing bounded item-history reads remain read-only; no DB migration or new dependency. DEV host UAT required for 1/2/5/10 cards, mobile, links and overflow; no Production rollout authorized yet.
+
+## Shared visual polish (resource v7)
+
+Both environment-specific resources use the 16/14 px shared card with a stretched purchase title link, separate Item details, store and merchant links, and an accessible four-position €/L marker. The iframe allowlist preserves only the new classes and the label on the marker and allowed links. Tool payloads, tier calculation and `ppl_color`, host bridge, MCP server version and protocol version do not change.
+
+After the reviewed commit reaches the permanent DEV host, verify resource v7 in the existing ChatGPT DEV app with 1, 2, 5 and 10 cards. Check markers, totals, narrow layouts, host resizing and separate purchase/Item/Store/merchant links. The local fixture tests the resource but does not substitute for real host UAT or authorize a plugin release.

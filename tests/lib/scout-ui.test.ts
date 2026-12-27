@@ -118,14 +118,14 @@ describe('Scout offer display', () => {
   })
 
   it('omits a source that only repeats the seller', () => {
-    expect(sourceLine('Drinkas', 'Drinkas', '5 min ago')).toBe('5 min ago')
-    expect(sourceLine('Pricelio (Maxima, Iki, …)', 'Maxima / Barbora', '5 min ago')).toBe('Pricelio (Maxima, Iki, …) · 5 min ago')
-    expect(sourceLine('SmartAkcija', 'Rimi', null)).toBe('SmartAkcija')
-    expect(sourceLine('Rimi', 'Rimi', null)).toBeNull()
+    expect(sourceLine('drinkas', 'Drinkas', 'Drinkas', '5 min ago')).toBe('5 min ago')
+    expect(sourceLine('pricelio', 'Pricelio (Maxima, Iki, …)', 'Maxima / Barbora', '5 min ago')).toBe('Pricelio · 5 min ago')
+    expect(sourceLine('smartakcija', 'SmartAkcija (evaluation only)', 'Rimi', null)).toBe('SmartAkcija (evaluation only)')
+    expect(sourceLine('rimi', 'Rimi', 'Rimi', null)).toBeNull()
   })
 
   it('names the retailer in short link labels for assistive technology', () => {
-    expect(linkLabels('website', 'Iki')).toEqual({ text: 'Store website ↗', ariaLabel: 'Store website at Iki (opens in a new tab)' })
+    expect(linkLabels('website', 'Iki')).toEqual({ text: 'Store website', ariaLabel: 'Store website at Iki (opens in a new tab)' })
   })
 
   it('shows the total ranking compares, naming the fee and keeping the product price', () => {

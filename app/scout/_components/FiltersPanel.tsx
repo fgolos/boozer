@@ -1,37 +1,25 @@
 'use client'
 
 import { useState, type ReactNode } from 'react'
+import { Button } from '@/components/ui/Button'
+import { Chip } from '@/components/ui/Chip'
+import { Input, inputTextClass } from '@/components/ui/Field'
+import { Card } from '@/components/ui/Surfaces'
 import { formatVolume } from '@/lib/scout/normalize'
 import { CITIES, type ExcludedKeyword } from '@/lib/scout-ui/preferences'
 
-export function Chip({ selected, onClick, children, label }: { selected: boolean; onClick: () => void; children: ReactNode; label?: string }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      aria-label={label}
-      onClick={onClick}
-      className={`min-h-10 rounded-full border px-3 text-xs font-medium ${selected ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'}`}
-    >
-      {children}
-    </button>
-  )
-}
-
 function Group({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <fieldset className="space-y-2">
-      <div className="flex min-h-6 items-center justify-between">
-        <legend className="text-xs font-semibold text-gray-600">{title}</legend>
-        {action}
-      </div>
+    <fieldset className="min-w-0 space-y-2">
+      <legend className="mb-1 text-sm font-semibold text-ink">{title}</legend>
       {children}
+      {action}
     </fieldset>
   )
 }
 
 const ClearButton = ({ onClick }: { onClick: () => void }) => (
-  <button type="button" onClick={onClick} className="text-xs font-medium text-indigo-700">Any</button>
+  <Button variant="ghost" onClick={onClick}>Any</Button>
 )
 
 type Props = {
@@ -56,7 +44,7 @@ export default function FiltersPanel(props: Props) {
   const [keyword, setKeyword] = useState('')
 
   return (
-    <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
+    <Card className="space-y-4">
       {props.sizes.length > 0 && (
         <Group title="Bottle size" action={props.sizeFilter.length > 0 ? <ClearButton onClick={props.onClearSizes} /> : null}>
           <div className="flex flex-wrap gap-1.5">
@@ -82,24 +70,24 @@ export default function FiltersPanel(props: Props) {
       )}
 
       <Group title="Delivery and pickup">
-        <label className="flex items-center justify-between gap-3 text-sm text-gray-700">
+        <label className="flex flex-wrap items-center justify-between gap-2 text-sm text-ink-muted">
           <span>My city</span>
           <select
             value={props.city ?? ''}
             onChange={(event) => props.onCity(event.target.value || null)}
-            className="min-h-10 rounded-lg border border-gray-300 bg-white px-2 text-sm"
+            className={`ui-focus max-w-full rounded-xl border border-line-strong px-2 ${inputTextClass}`}
           >
             {CITIES.map((city) => <option key={city} value={city}>{city}</option>)}
             <option value="">Elsewhere in Lithuania</option>
           </select>
         </label>
-        <label className="flex min-h-10 items-center justify-between gap-3 text-sm text-gray-700">
+        <label className="flex min-h-11 items-center justify-between gap-3 text-sm text-ink-muted">
           <span>Include delivery or pickup fee in prices per litre</span>
           <input
             type="checkbox"
             checked={props.includeShipping}
             onChange={(event) => props.onIncludeShipping(event.target.checked)}
-            className="h-5 w-5 accent-indigo-600"
+            className="ui-focus size-5 shrink-0 accent-brand"
           />
         </label>
       </Group>
@@ -114,17 +102,17 @@ export default function FiltersPanel(props: Props) {
             setKeyword('')
           }}
         >
-          <input
+          <Input
             value={keyword}
             onChange={(event) => setKeyword(event.target.value)}
             placeholder="e.g. spritz, gift box"
             aria-label="Word to exclude"
             enterKeyHint="done"
-            className="min-h-10 min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-3 text-base sm:text-sm"
+            className="flex-1"
           />
-          <button type="submit" disabled={!keyword.trim()} className="min-h-10 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 disabled:opacity-40">
+          <Button type="submit" variant="secondary" disabled={!keyword.trim()}>
             Exclude
-          </button>
+          </Button>
         </form>
         {props.keywords.length > 0 ? (
           <ul className="flex flex-wrap gap-1.5">
@@ -134,7 +122,7 @@ export default function FiltersPanel(props: Props) {
                   type="button"
                   onClick={() => props.onRemoveKeyword(entry.id)}
                   aria-label={`Stop excluding ${entry.keyword}`}
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 text-xs font-medium text-amber-900"
+                  className="ui-focus inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-amber-200 bg-warning-soft px-3 text-sm font-medium text-warning"
                 >
                   {entry.keyword} <span className="opacity-70">{hidden}</span> <span aria-hidden="true">×</span>
                 </button>
@@ -142,9 +130,9 @@ export default function FiltersPanel(props: Props) {
             ))}
           </ul>
         ) : (
-          <p className="text-xs text-gray-500">Offers containing an excluded word are hidden for this product, also on later visits.</p>
+          <p className="text-xs text-ink-muted">Offers containing an excluded word are hidden for this product, also on later visits.</p>
         )}
       </Group>
-    </div>
+    </Card>
   )
 }

@@ -2,7 +2,7 @@ import { PURCHASE_APP_ORIGINS, type PurchaseEnvironment } from "./purchase-links
 import { MAX_PURCHASE_CARDS } from "./purchase-card-model.ts";
 import { PURCHASE_CARD_CSS } from "./shared/purchase-card-style.ts";
 
-export const purchaseCardUri = (environment: PurchaseEnvironment) => "ui://boozer/purchase-card/" + environment + "/v6.html";
+export const purchaseCardUri = (environment: PurchaseEnvironment) => "ui://boozer/purchase-card/" + environment + "/v7.html";
 export const PURCHASE_CARD_MIME = "text/html;profile=mcp-app";
 export const PURCHASE_CARD_META = { ui: { prefersBorder: false, csp: {
   connectDomains: [], resourceDomains: [], frameDomains: [], baseUriDomains: []
@@ -46,7 +46,7 @@ ${PURCHASE_CARD_CSS}
     if(typeof value!=="string")return null;
     try{const u=new URL(value);return (u.protocol==="https:"||u.protocol==="http:")&&!u.username&&!u.password?u.href:null;}catch{return null;}
   }
-  const classes=new Set("bpc bpc-top bpc-title bpc-name bpc-name-plain bpc-category bpc-ppl bpc-green bpc-lime bpc-amber bpc-red bpc-line bpc-meta bpc-link bpc-notes".split(" "));
+  const classes=new Set("bpc bpc-top bpc-name bpc-ppl bpc-green bpc-lime bpc-amber bpc-red bpc-marker bpc-segment bpc-segment-active bpc-line bpc-meta bpc-link bpc-external bpc-nowrap bpc-notes".split(" "));
   // Never attach raw HTML to the document. Template contents are inert.
   // Reconstruct only text, div, span and anchors with known CSS classes.
   function safeTree(html, links){
@@ -59,9 +59,16 @@ ${PURCHASE_CARD_CSS}
       const child=document.createElement(node.tagName.toLowerCase());
       const c=(node.getAttribute("class")||"").split(/\\s+/).filter(x=>classes.has(x));
       if(c.length)child.className=c.join(" ");
+      const label=node.getAttribute("aria-label");
+      if(node.tagName==="SPAN"&&c.includes("bpc-marker")&&label){
+        child.setAttribute("role","img");child.setAttribute("aria-label",label);
+      }
       if(node.tagName==="A"){
         const href=node.getAttribute("href");
-        if(links.has(href)){child.setAttribute("href",href);child.setAttribute("target","_blank");child.setAttribute("rel","noopener noreferrer");}
+        if(links.has(href)){
+          child.setAttribute("href",href);child.setAttribute("target","_blank");child.setAttribute("rel","noopener noreferrer");
+          if(label&&c.includes("bpc-link"))child.setAttribute("aria-label",label);
+        }
       }
       for(const n of node.childNodes)copy(n,child,depth+1);
       parent.appendChild(child);

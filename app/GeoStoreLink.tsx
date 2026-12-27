@@ -1,9 +1,10 @@
 'use client'
 
 import { ListGroup, ListRow, SectionHeader } from '@/components/ui/Surfaces'
+import { ButtonLink } from '@/components/ui/Button'
 import { useGeo } from '@/lib/context/GeoContext'
 import { formatDistance } from '@/lib/format'
-import { route } from '@/lib/routes'
+import { ROUTES, route } from '@/lib/routes'
 
 export default function GeoStoreLink() {
   const { nearbyStores, loading, keepNearbyWhileRefreshing } = useGeo()
@@ -14,7 +15,8 @@ export default function GeoStoreLink() {
 
   return (
     <section className="space-y-3">
-      <SectionHeader title="Nearby Stores" count={nearbyStores.length} />
+      <SectionHeader title="Nearby Stores" count={nearbyStores.length}
+        action={<ButtonLink href={ROUTES.stores} variant="ghost">All stores</ButtonLink>} />
       <ListGroup>
         {nearbyStores.map(({ store, distanceMetres }) => (
           <ListRow

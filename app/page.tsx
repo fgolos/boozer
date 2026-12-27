@@ -1,14 +1,14 @@
 import { redirect } from 'next/navigation'
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { createClient, getUser } from '@/lib/neon/server'
 import PageHeader from '@/components/PageHeader'
 import BottomNav from '@/components/BottomNav'
 import WishlistPanel from '@/components/WishlistPanel'
 import GeoLocator from '@/components/GeoLocator'
 import PurchaseCard from '@/components/PurchaseCard'
-import EmptyState from '@/components/EmptyState'
-import SectionHeader from '@/components/SectionHeader'
+import { EmptyState } from '@/components/ui/States'
+import { ButtonLink } from '@/components/ui/Button'
+import { SectionHeader } from '@/components/ui/Surfaces'
 import GeoStoreLink from './GeoStoreLink'
 import { Suspense } from 'react'
 import SearchResults from './SearchResults'
@@ -43,10 +43,11 @@ export default async function DashboardPage() {
 
   let itemPplRanges = {}
   if (itemIds.length > 0) {
-    const { data: rangeRows } = await db
+    const { data: rangeRows, error } = await db
       .from('purchases')
       .select('item_id, unit_price_eur, unit_volume_ml')
       .in('item_id', itemIds)
+    if (error) console.error('Could not load purchase price ranges', error)
     itemPplRanges = buildItemPplRanges(rangeRows ?? [])
   }
 
@@ -72,6 +73,7 @@ export default async function DashboardPage() {
                 <SectionHeader
                   title="Recent Purchases"
                   count={purchases.length}
+                  action={<ButtonLink href={ROUTES.purchases} variant="ghost">All purchases</ButtonLink>}
                 />
 
                 {purchases.length === 0 ? (
@@ -79,12 +81,7 @@ export default async function DashboardPage() {
                     title="No purchases yet"
                     description="Start tracking your purchases."
                     action={
-                      <Link
-                        href={route.purchaseNew(ROUTES.home)}
-                        className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-sm"
-                      >
-                        Add purchase
-                      </Link>
+                      <ButtonLink href={route.purchaseNew(ROUTES.home)}>Add purchase</ButtonLink>
                     }
                   />
                 ) : (

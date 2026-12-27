@@ -6,7 +6,7 @@ import PurchaseCardView, { AnchorLink, type CardLinkProps } from '@/lib/mcp/shar
 
 type Props = { purchase: Purchase; context?: 'default' | 'store' | 'item'; returnTo?: string; pplColor?: string }
 function PwaLink(p: CardLinkProps) {
-  return p.external ? <AnchorLink {...p}/> : <Link href={p.href} className={p.className}>{p.children}</Link>
+  return p.external ? <AnchorLink {...p}/> : <Link href={p.href} className={p.className} aria-label={p['aria-label']}>{p.children}</Link>
 }
 export default function PurchaseCard({purchase,context='default',returnTo,pplColor}: Props) {
   return <PurchaseCardView
