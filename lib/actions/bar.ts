@@ -87,6 +87,18 @@ export async function updateBottle(id: string, changes: BottleChanges, expectedU
   return { success: true, data }
 }
 
+/** The bottle as saved, to reconcile a change whose response never arrived. */
+export async function getBottle(id: string): Promise<ActionResult<BarBottle>> {
+  const db = await createClient()
+  const user = await getUser()
+  if (!user) return { success: false, error: 'Not authenticated' }
+
+  const { data, error } = await db.from('bar_bottles').select(BAR_BOTTLE_SELECT).eq('id', id).maybeSingle()
+  if (error) return { success: false, error: error.message }
+  if (!data) return { success: false, error: 'This bottle no longer exists.' }
+  return { success: true, data }
+}
+
 /** Purchases of an Item, newest first, with how many bottles already link to each. */
 export async function getPurchaseOptions(itemId: string): Promise<ActionResult<PurchaseOption[]>> {
   const db = await createClient()

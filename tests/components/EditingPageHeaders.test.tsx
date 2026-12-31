@@ -30,6 +30,7 @@ vi.mock('@/lib/neon/server', () => ({
         ilike: readItems,
         order: () => query,
         limit: () => query,
+        range: () => query,
         single,
         maybeSingle: table === 'wishlist_entries' ? readWishlist : async () => ({ data: null }),
         then: (resolve: (value: { data: [] }) => void) => resolve({ data: [] }),

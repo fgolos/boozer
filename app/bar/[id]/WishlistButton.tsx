@@ -12,7 +12,12 @@ export default function WishlistButton({ name, listed }: { name: string; listed:
   const [error, setError] = useState<string | null>(null)
 
   if (done) {
-    return <p className="flex min-h-11 items-center justify-center text-sm font-semibold text-ink-muted">✓ On Wishlist</p>
+    return (
+      <p role="status" className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-success-soft px-2 text-sm font-semibold text-success">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="m5 12 5 5 9-10" /></svg>
+        On Wishlist
+      </p>
+    )
   }
 
   return (

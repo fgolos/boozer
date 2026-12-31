@@ -2,6 +2,7 @@ import { ListGroup, ListRow, SectionHeader } from '@/components/ui/Surfaces'
 import { ButtonLink } from '@/components/ui/Button'
 import { STATUS_LABEL, bottleFacts, compareBottles, isActive, type BarBottle } from '@/lib/bar'
 import { route } from '@/lib/routes'
+import { BottleFacts } from '@/app/bar/BottleLabels'
 
 /** The Item's physical bottles, including finished and removed history. */
 export default function ItemBar({ itemId, bottles, returnTo }: { itemId: string; bottles: BarBottle[]; returnTo: string }) {
@@ -20,7 +21,7 @@ export default function ItemBar({ itemId, bottles, returnTo }: { itemId: string;
               key={bottle.id}
               href={route.bottle(bottle.id, returnTo)}
               title={STATUS_LABEL[bottle.status]}
-              subtitle={bottleFacts(bottle) || 'No details'}
+              subtitle={bottleFacts(bottle).length ? <BottleFacts bottle={bottle} /> : 'No details'}
             />
           ))}
         </ListGroup>

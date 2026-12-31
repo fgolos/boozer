@@ -741,15 +741,17 @@ export default function PurchaseForm(props: Props) {
           {addToBar && (quantityValue > 1 || barCount !== null) && (
             <div className="flex items-center gap-2 pl-6 text-sm text-ink-muted">
               <Label htmlFor={`${id}-bar-count`}>Sealed bottles</Label>
-              <Input
-                id={`${id}-bar-count`}
-                type="text"
-                inputMode="numeric"
-                value={barCount ?? String(quantityValue)}
-                onChange={(e) => setBarCount(e.target.value)}
-                className="w-16 text-center"
-              />
-              <span>of {quantityValue || '?'}</span>
+              <div className="w-16 shrink-0">
+                <Input
+                  id={`${id}-bar-count`}
+                  type="text"
+                  inputMode="numeric"
+                  value={barCount ?? String(quantityValue)}
+                  onChange={(e) => setBarCount(e.target.value)}
+                  className="text-center"
+                />
+              </div>
+              <span className="whitespace-nowrap">of {quantityValue || '?'}</span>
             </div>
           )}
         </div>

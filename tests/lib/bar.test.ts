@@ -35,6 +35,13 @@ describe('statusChange', () => {
     expect(statusChange({ ...empty, status: 'low', opened_at: '2026-06-01' }, 'finished', '2026-05-10').finished_at).toBe('2026-06-01')
   })
 
+  it('keeps an unknown opening date unknown when correcting a bottle back to Open', () => {
+    for (const status of ['low', 'finished', 'removed'] as const) {
+      expect(statusChange({ ...empty, status }, 'open', '2026-05-10').opened_at).toBeNull()
+      expect(statusChange({ ...empty, status, opened_at: '2026-04-01' }, 'open', '2026-05-10').opened_at).toBe('2026-04-01')
+    }
+  })
+
   it('clears dates on Sealed and stores a trimmed optional removal reason', () => {
     const open = { status: 'finished' as const, opened_at: '2026-04-01', finished_at: '2026-05-01', removal_note: null }
     expect(statusChange(open, 'sealed', '2026-05-10')).toEqual(empty)

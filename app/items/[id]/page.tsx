@@ -10,6 +10,8 @@ import { formatPurchaseCount } from '@/lib/format'
 import { buildItemPplRanges, formatPricePerLiter, getProductUrlLink } from '@/lib/types'
 import ItemPurchasesSearchList from './ItemPurchasesSearchList'
 import ItemBar from './ItemBar'
+import { loadBarBottles } from '@/lib/bar-server'
+import { isPurchaseId as isUuid } from '@/lib/mcp/purchase-links'
 import { ROUTES, route } from '@/lib/routes'
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<DetailParams> }): Promise<Metadata> {
@@ -29,8 +31,9 @@ export default async function ItemDetailPage({
   const db = await createClient()
   const user = await getUser()
   if (!user) redirect(ROUTES.login)
+  if (!isUuid(id)) notFound()
 
-  const [{ data: item }, { data: purchases }, { data: bottles }] = await Promise.all([
+  const [{ data: item }, { data: purchases }, bottles] = await Promise.all([
     db.from('items').select('*').eq('id', id).single(),
     db
       .from('purchases')
@@ -38,7 +41,7 @@ export default async function ItemDetailPage({
       .eq('item_id', id)
       .order('purchased_at', { ascending: false })
       .order('created_at', { ascending: false }),
-    db.from('bar_bottles').select('*').eq('item_id', id),
+    loadBarBottles(db, id),
   ])
 
   if (!item) notFound()
@@ -71,7 +74,7 @@ export default async function ItemDetailPage({
         Find current offers in Scout
       </ScoutLink>
     </>}>
-      <ItemBar itemId={id} bottles={bottles ?? []} returnTo={links.read} />
+      <ItemBar itemId={id} bottles={bottles} returnTo={links.read} />
       <ItemPurchasesSearchList itemId={id} initialPurchases={purchases ?? []} />
     </CatalogDetail>
   )

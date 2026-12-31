@@ -388,13 +388,14 @@ My Bar is the physical home-bar inventory: one `bar_bottles` row per bottle, sep
 
 States and dates:
 - Active states are Sealed, Open and Low; Finished and Removed are history. Volume is the nominal bottle size, not a remaining amount.
-- Dates follow the action (`statusChange` in `lib/bar.ts`, mirrored by the MCP rules): Open records today unless an opening date is known, Finish records today, Sealed clears both dates and an unknown opening date is never invented. Removed takes an optional reason that is never required.
+- Dates follow the action (`statusChange` in `lib/bar.ts`, mirrored by the MCP rules): opening a Sealed bottle records today, Finish records today and Sealed clears both dates. Correcting a Low, Finished or Removed bottle back to Open keeps its known opening date, or leaves it unknown: an unknown opening date is never invented. Removed takes an optional reason that is never required.
 - Sources are Initial stock, Gift and Purchase. Only Purchase bottles may link a purchase of the same Item, within its quantity.
 
 List (`/bar`):
-- Groups active bottles by category, then Item A–Z. A single bottle is one row; several bottles collapse to the Item name with status counts (`1 open · 2 sealed`) and expand in place (remembered for the session; a search with one matching Item opens it).
-- Filters: All (active), Open, Sealed, Low and Out of stock (tracked Items with no active bottle). Search matches every word against the Item name and category, ignoring case and accents. Both live in the URL for Back navigation.
-- Each bottle row has one quick action (Sealed → Open, Open → Mark low, Low → Finish) and a state menu for any other state; Remove asks for the optional reason inline. Changes save immediately and show a 10-second Undo toast. Changed bottles stay visible until the filter or search changes. Saves are guarded by `updated_at`, so a stale change reports a conflict instead of overwriting.
+- Groups active bottles by category, then Item A–Z. A single bottle is one row; several bottles collapse to the Item name with status counts (`1 open · 2 sealed`) and expand in place (remembered for the session; a search with one matching Item opens it, even if it was collapsed before).
+- Filters: All (active), Open, Sealed, Low and Out of stock (tracked Items with no active bottle). Search matches every word against the Item name and category, ignoring case and accents. Both live in the URL for Back navigation. The summary line counts bottles in stock, how many of them a search or filter shows (`3 of 6 bottles in stock`), or the Items out of stock.
+- Each bottle row has one quick action (Sealed → Open, Open → Mark low, Low → Finish) and a `…` state menu for any other state, with Remove set apart at the end; Remove asks for the optional reason inline. Changes save immediately and show a 10-second Undo toast. Changed bottles stay visible until the filter or search changes. Saves are guarded by `updated_at`, so a stale change reports a conflict instead of overwriting.
+- A failed or interrupted change releases the row and reloads that bottle (`getBottle`): if the change was saved after all, it shows with Undo as usual; otherwise an error appears and the row shows the stored state, so a retry starts from it.
 
 Add Bottle (`/bar/new`):
 - Item type-ahead (or a new Item with category), number of bottles (1–6 presets, custom up to 50), volume (previous sizes; a single known size is prefilled), state, opening date for non-sealed bottles, source and notes.
@@ -416,6 +417,7 @@ Main actions:
 - `lib/actions/bar.ts`
   - `addBottles`
   - `updateBottle` (optimistic `updated_at` check)
+  - `getBottle` (reloads one bottle after a failed list change)
   - `getPurchaseOptions`
 - `lib/actions/stores.ts`
   - `createStore`

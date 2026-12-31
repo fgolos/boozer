@@ -70,16 +70,16 @@ export function isActive(status: BottleStatus): status is ActiveStatus {
 export type BottleState = Pick<BarBottle, 'status' | 'opened_at' | 'finished_at' | 'removal_note'>
 
 /**
- * Dates follow the action, matching the ChatGPT management rules: Open records today unless
- * an opening date is already known, Finish records today, and an unknown opening date is
- * never invented for Low, Finished or Removed.
+ * Dates follow the action, matching the ChatGPT management rules: opening a sealed bottle
+ * records today, Finish records today, and an unknown opening date is never invented, so
+ * correcting a Low, Finished or Removed bottle back to Open keeps it unknown.
  */
 export function statusChange(bottle: BottleState, status: BottleStatus, today: string, removalNote?: string | null): BottleState {
   switch (status) {
     case 'sealed':
       return { status, opened_at: null, finished_at: null, removal_note: null }
     case 'open':
-      return { status, opened_at: bottle.opened_at ?? today, finished_at: null, removal_note: null }
+      return { status, opened_at: bottle.status === 'sealed' ? today : bottle.opened_at, finished_at: null, removal_note: null }
     case 'low':
       return { status, opened_at: bottle.opened_at, finished_at: null, removal_note: null }
     case 'finished':
@@ -110,7 +110,7 @@ export function bottleFacts(bottle: Pick<BarBottle, 'volume_ml' | 'opened_at' | 
     bottle.finished_at && `Finished ${formatDate(bottle.finished_at)}`,
     bottle.source === 'gift' && 'Gift',
     bottle.removal_note,
-  ].filter(Boolean).join(' · ')
+  ].filter((fact): fact is string => !!fact)
 }
 
 export type BarFilter = 'active' | 'open' | 'sealed' | 'low' | 'out'

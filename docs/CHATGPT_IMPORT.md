@@ -46,8 +46,9 @@ but not yet published to a plugin channel.
   Item, or a new Item created once per batch) with a source and optional
   state, volume, purchase link, opening date and notes. `update_bottle`
   changes state, dates, removal reason, notes, volume, source, purchase link or
-  Item of one bottle. The server fills dates from the state change (Open: today
-  unless known; Finish: today; Sealed clears them) unless the user states a
+  Item of one bottle. The server fills dates from the state change (opening a
+  sealed bottle: today, reopening keeps a known opening date or leaves it
+  unknown; Finish: today; Sealed clears them) unless the user states a
   date. Gifts never link a purchase; links stay within the purchase quantity,
   including bottles planned in the same draft. There is no bottle delete:
   mistakes are marked Removed, with an optional reason that is never required.

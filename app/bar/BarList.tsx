@@ -1,8 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import { useRouter, useSearchParams } from 'next/navigation'
-import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { CatalogSearch } from '@/components/Catalog'
 import { Badge } from '@/components/ui/Badge'
 import { Button, ButtonLink } from '@/components/ui/Button'
@@ -10,15 +10,19 @@ import { Chip } from '@/components/ui/Chip'
 import { Input, Label } from '@/components/ui/Field'
 import { EmptyState } from '@/components/ui/States'
 import { PageContainer } from '@/components/ui/Surfaces'
-import { updateBottle } from '@/lib/actions/bar'
+import { getBottle, updateBottle } from '@/lib/actions/bar'
 import {
   BAR_FILTERS, BOTTLE_STATUSES, QUICK_ACTION, STATUS_LABEL, bottleFacts, groupBar, isActive, localDate,
   parseBarFilter, statusChange, statusSummary, type BarBottle, type BarFilter, type BottleState, type BottleStatus,
 } from '@/lib/bar'
 import { ROUTES, route } from '@/lib/routes'
+import { BottleFacts, StatusBadge } from './BottleLabels'
 
 /** Expanded or collapsed Items, kept for the session like list scroll positions. */
 const remembered = new Map<string, boolean>()
+
+/** Room the state menu needs below its button, including the bottom navigation, before it opens upwards. */
+const MENU_SPACE = 300
 
 type Toast =
   | { kind: 'undo'; text: string; bottle: BarBottle; previous: BottleState }
@@ -34,9 +38,8 @@ function barHref(query: string, filter: BarFilter) {
 const stateOf = ({ status, opened_at, finished_at, removal_note }: BarBottle): BottleState =>
   ({ status, opened_at, finished_at, removal_note })
 
-export function StatusBadge({ status }: { status: BottleStatus }) {
-  return <Badge tone={status === 'low' ? 'warning' : 'neutral'}>{STATUS_LABEL[status]}</Badge>
-}
+const sameState = (a: BottleState, b: BottleState) =>
+  a.status === b.status && a.opened_at === b.opened_at && a.finished_at === b.finished_at && a.removal_note === b.removal_note
 
 function Chevron({ open }: { open: boolean }) {
   return (
@@ -47,8 +50,106 @@ function Chevron({ open }: { open: boolean }) {
   )
 }
 
+const MENU_ITEM = 'flex min-h-11 w-full items-center px-4 text-left text-sm font-medium outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand'
+
+/** The "…" menu for every state change besides the quick action; Remove comes last, set apart. */
+function StateMenu({ bottleId, status, label, disabled, onSelect }: {
+  bottleId: string
+  status: BottleStatus
+  label: string
+  disabled: boolean
+  onSelect: (status: BottleStatus) => void
+}) {
+  const wrapper = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const [open, setOpen] = useState<'below' | 'above' | null>(null)
+  const triggerId = `state-${bottleId}`
+  const menuId = `state-menu-${bottleId}`
+  const choices = BOTTLE_STATUSES.filter((choice) => choice !== status && choice !== 'removed')
+
+  useEffect(() => {
+    if (!open) return
+    wrapper.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
+    function dismiss(event: Event) {
+      if (event.target instanceof Node && !wrapper.current?.contains(event.target)) setOpen(null)
+    }
+    document.addEventListener('pointerdown', dismiss)
+    document.addEventListener('focusin', dismiss)
+    return () => {
+      document.removeEventListener('pointerdown', dismiss)
+      document.removeEventListener('focusin', dismiss)
+    }
+  }, [open])
+
+  function toggle() {
+    if (open || !trigger.current) return setOpen(null)
+    setOpen(window.innerHeight - trigger.current.getBoundingClientRect().bottom < MENU_SPACE ? 'above' : 'below')
+  }
+
+  function select(choice: BottleStatus) {
+    setOpen(null)
+    if (choice !== 'removed') trigger.current?.focus()
+    onSelect(choice)
+  }
+
+  function keyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const items = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+    const index = items.findIndex((item) => item === document.activeElement)
+    let next: number
+    switch (event.key) {
+      case 'ArrowDown': next = (index + 1) % items.length; break
+      case 'ArrowUp': next = (index - 1 + items.length) % items.length; break
+      case 'Home': next = 0; break
+      case 'End': next = items.length - 1; break
+      case 'Escape':
+        event.preventDefault()
+        setOpen(null)
+        trigger.current?.focus()
+        return
+      case 'Tab':
+        setOpen(null)
+        return
+      default:
+        return
+    }
+    event.preventDefault()
+    items[next]?.focus()
+  }
+
+  return (
+    <div ref={wrapper} className="relative shrink-0">
+      <Button ref={trigger} id={triggerId} variant="secondary" className="px-0 aria-expanded:bg-canvas" disabled={disabled}
+        aria-label={label} aria-haspopup="menu" aria-expanded={!!open} aria-controls={open ? menuId : undefined} onClick={toggle}>
+        <svg aria-hidden="true" className="text-ink-muted" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+          <circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />
+        </svg>
+      </Button>
+      {open && (
+        <div id={menuId} role="menu" aria-labelledby={triggerId} onKeyDown={keyDown}
+          className={`absolute right-0 z-30 w-44 rounded-xl border border-line bg-surface py-1 shadow-lg ${open === 'above' ? 'bottom-full mb-1' : 'top-full mt-1'}`}>
+          <p aria-hidden="true" className="px-4 pt-1.5 pb-1 text-xs font-medium text-ink-subtle">Change state</p>
+          {choices.map((choice) => (
+            <button key={choice} type="button" role="menuitem" tabIndex={-1} onClick={() => select(choice)}
+              className={`${MENU_ITEM} text-ink hover:bg-canvas focus-visible:bg-brand-soft`}>
+              {STATUS_LABEL[choice]}
+            </button>
+          ))}
+          {status !== 'removed' && (
+            <>
+              <div role="separator" className="my-1 border-t border-line" />
+              <button type="button" role="menuitem" tabIndex={-1} onClick={() => select('removed')}
+                className={`${MENU_ITEM} text-danger hover:bg-danger-soft focus-visible:bg-danger-soft`}>
+                Remove…
+              </button>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function BarList({ bottles: loaded }: { bottles: BarBottle[] }) {
-  const router = useRouter()
   const params = useSearchParams()
   const [query, setQuery] = useState(params.get('q') ?? '')
   const [filter, setFilter] = useState(() => parseBarFilter(params.get('filter')))
@@ -60,6 +161,7 @@ export default function BarList({ bottles: loaded }: { bottles: BarBottle[] }) {
   }
   const [keep, setKeep] = useState<ReadonlySet<string>>(() => new Set())
   const [expanded, setExpanded] = useState(() => new Map(remembered))
+  const [autoClosed, setAutoClosed] = useState<string | null>(null)
   const [pending, setPending] = useState<ReadonlySet<string>>(() => new Set())
   const inFlight = useRef(new Set<string>())
   const [removing, setRemoving] = useState<{ id: string; reason: string } | null>(null)
@@ -71,20 +173,33 @@ export default function BarList({ bottles: loaded }: { bottles: BarBottle[] }) {
     return () => clearTimeout(timer)
   }, [toast])
 
+  // Keep the whole Remove panel, including its buttons, clear of the bottom navigation.
+  const removingId = removing?.id
+  useEffect(() => {
+    if (removingId) document.getElementById(`remove-form-${removingId}`)?.scrollIntoView?.({ block: 'nearest' })
+  }, [removingId])
+
   const returnTo = barHref(query, filter)
   const categories = groupBar(bottles, filter, query, keep)
   const items = categories.flatMap((category) => category.items)
   const autoOpen = query.trim() && items.length === 1 && items[0].bottles.length > 1 ? items[0].item.id : null
   const activeCount = bottles.filter((bottle) => isActive(bottle.status)).length
+  const inStock = `${activeCount} ${activeCount === 1 ? 'bottle' : 'bottles'} in stock`
+  const shownCount = items.reduce((count, group) => count + group.bottles.length, 0)
 
   function navigate(nextQuery: string, nextFilter: BarFilter) {
     setQuery(nextQuery)
     setFilter(nextFilter)
     setKeep(new Set())
+    setAutoClosed(null)
     window.history.replaceState(null, '', barHref(nextQuery, nextFilter))
   }
 
+  // A single search match opens even if it was collapsed before; collapsing it lasts for this search.
+  const isOpen = (itemId: string) => itemId === autoOpen ? autoClosed !== itemId : expanded.get(itemId) ?? false
+
   function toggle(itemId: string, open: boolean) {
+    if (itemId === autoOpen) return setAutoClosed(open ? itemId : null)
     remembered.set(itemId, !open)
     setExpanded(new Map(remembered))
   }
@@ -95,25 +210,46 @@ export default function BarList({ bottles: loaded }: { bottles: BarBottle[] }) {
     setPending(new Set(inFlight.current))
   }
 
+  function show(bottle: BarBottle) {
+    setBottles((list) => list.map((b) => b.id === bottle.id ? bottle : b))
+    setKeep((ids) => new Set(ids).add(bottle.id))
+  }
+
   async function save(bottle: BarBottle, next: BottleState, expectedUpdatedAt: string) {
     if (inFlight.current.has(bottle.id)) return null
     busy(bottle.id, true)
-    const result = await updateBottle(bottle.id, next, expectedUpdatedAt)
-    busy(bottle.id, false)
-    if (!result.success) {
+    try {
+      const result = await updateBottle(bottle.id, next, expectedUpdatedAt).catch((error: unknown) => {
+        console.error('Could not confirm the bottle change', error)
+        return { success: false as const, error: 'Could not confirm the change. Check your connection and try again.' }
+      })
+      if (result.success) {
+        show(result.data)
+        return result.data
+      }
+      // The change may have saved before the response was lost, or the bottle changed elsewhere:
+      // show the saved bottle so a retry starts from it.
+      const saved = await getBottle(bottle.id).catch((error: unknown) => {
+        console.error('Could not reload the bottle', error)
+        return null
+      })
+      if (saved?.success) {
+        show(saved.data)
+        if (sameState(stateOf(saved.data), next)) return saved.data
+      }
       setToast({ kind: 'error', text: result.error })
-      router.refresh()
       return null
+    } finally {
+      busy(bottle.id, false)
     }
-    setBottles((list) => list.map((b) => b.id === bottle.id ? result.data : b))
-    setKeep((ids) => new Set(ids).add(bottle.id))
-    return result.data
   }
 
   async function change(bottle: BarBottle, status: BottleStatus, removalNote?: string) {
-    setRemoving(null)
+    if (status !== 'removed') setRemoving(null)
     const saved = await save(bottle, statusChange(bottle, status, localDate(), removalNote), bottle.updated_at)
-    if (saved) setToast({ kind: 'undo', text: `${bottle.item.name}: ${STATUS_LABEL[status]}`, bottle: saved, previous: stateOf(bottle) })
+    if (!saved) return
+    if (status === 'removed') setRemoving((current) => current?.id === bottle.id ? null : current)
+    setToast({ kind: 'undo', text: `${bottle.item.name}: ${STATUS_LABEL[status]}`, bottle: saved, previous: stateOf(bottle) })
   }
 
   async function undo(current: Extract<Toast, { kind: 'undo' }>) {
@@ -121,20 +257,25 @@ export default function BarList({ bottles: loaded }: { bottles: BarBottle[] }) {
     await save(current.bottle, current.previous, current.bottle.updated_at)
   }
 
+  function cancelRemove(bottleId: string) {
+    setRemoving(null)
+    document.getElementById(`state-${bottleId}`)?.focus()
+  }
+
   function bottleRow(bottle: BarBottle, nested: boolean) {
     const quick = QUICK_ACTION[bottle.status]
-    const facts = bottleFacts(bottle)
+    const facts = bottleFacts(bottle).join(', ')
     const name = nested ? `${bottle.item.name}, ${STATUS_LABEL[bottle.status]}${facts ? `, ${facts}` : ''}` : bottle.item.name
     const disabled = pending.has(bottle.id)
     const indent = nested ? 'pl-6' : 'pl-4'
+    const remove = removing?.id === bottle.id ? removing : null
     return (
       <li key={bottle.id}>
         <div className={`flex items-center gap-2 py-1.5 pr-3 ${indent}`}>
-          <Link href={route.bottle(bottle.id, returnTo)} className="ui-focus min-w-0 flex-1 rounded-lg py-1">
-            {!nested && <span className="block font-medium leading-snug text-ink wrap-anywhere">{bottle.item.name}</span>}
-            <span className="flex flex-wrap items-center gap-x-2 text-sm text-ink-muted">
-              <StatusBadge status={bottle.status} />
-              {facts && <span>{facts}</span>}
+          <Link href={route.bottle(bottle.id, returnTo)} className="ui-focus min-w-0 flex-1 rounded-lg py-1 wrap-anywhere">
+            {!nested && <span className="block font-medium leading-snug text-ink">{bottle.item.name}</span>}
+            <span className="block text-sm text-ink-muted">
+              <StatusBadge status={bottle.status} className="mr-1" /> <BottleFacts bottle={bottle} />
             </span>
           </Link>
           {quick && (
@@ -143,43 +284,31 @@ export default function BarList({ bottles: loaded }: { bottles: BarBottle[] }) {
               {quick.label}
             </Button>
           )}
-          <div className="relative shrink-0">
-            <select
-              aria-label={`Change state: ${name}`}
-              value=""
-              disabled={disabled}
-              onChange={(event) => {
-                const status = event.target.value as BottleStatus
-                if (status === 'removed') setRemoving({ id: bottle.id, reason: '' })
-                else if (status) change(bottle, status)
-              }}
-              className="ui-focus size-11 cursor-pointer appearance-none rounded-xl border border-line-strong bg-surface text-transparent disabled:opacity-50 [&>option]:text-ink"
-            >
-              <option value="" disabled hidden>Change state</option>
-              {BOTTLE_STATUSES.filter((status) => status !== bottle.status).map((status) => (
-                <option key={status} value={status}>{status === 'removed' ? 'Remove…' : STATUS_LABEL[status]}</option>
-              ))}
-            </select>
-            <svg aria-hidden="true" className="pointer-events-none absolute inset-0 m-auto text-ink-muted" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-              <circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />
-            </svg>
-          </div>
+          <StateMenu bottleId={bottle.id} status={bottle.status} label={`Change state: ${name}`} disabled={disabled}
+            onSelect={(status) => status === 'removed' ? setRemoving({ id: bottle.id, reason: '' }) : change(bottle, status)} />
         </div>
-        {removing?.id === bottle.id && (
+        {remove && (
           <form
+            id={`remove-form-${bottle.id}`}
+            aria-label={`Remove ${name}`}
             data-unsaved-edit="true"
-            className={`space-y-2 pr-3 pb-3 ${indent}`}
+            className={`scroll-mt-14 scroll-mb-[calc(4.5rem+env(safe-area-inset-bottom))] space-y-2 pr-3 pb-3 ${indent}`}
             onSubmit={(event) => {
               event.preventDefault()
-              change(bottle, 'removed', removing.reason)
+              change(bottle, 'removed', remove.reason)
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== 'Escape' || disabled) return
+              event.preventDefault()
+              cancelRemove(bottle.id)
             }}
           >
-            <Label htmlFor={`remove-${bottle.id}`}>Reason for removing (optional)</Label>
-            <Input id={`remove-${bottle.id}`} value={removing.reason} maxLength={1000} autoFocus
-              placeholder="Broken, given away, sold…" onChange={(event) => setRemoving({ id: bottle.id, reason: event.target.value })} />
+            <Label htmlFor={`remove-${bottle.id}`}>Reason for removing <span className="font-normal">(optional)</span></Label>
+            <Input id={`remove-${bottle.id}`} value={remove.reason} maxLength={1000} autoFocus
+              placeholder="e.g. Broken, given away" onChange={(event) => setRemoving({ id: bottle.id, reason: event.target.value })} />
             <div className="flex gap-2">
-              <Button type="submit" variant="danger" disabled={disabled}>Remove</Button>
-              <Button variant="ghost" onClick={() => setRemoving(null)}>Cancel</Button>
+              <Button type="submit" variant="danger" className="flex-1" disabled={disabled}>{disabled ? 'Removing…' : 'Remove'}</Button>
+              <Button variant="secondary" disabled={disabled} onClick={() => cancelRemove(bottle.id)}>Cancel</Button>
             </div>
           </form>
         )}
@@ -207,7 +336,8 @@ export default function BarList({ bottles: loaded }: { bottles: BarBottle[] }) {
           <p className="text-xs font-medium text-ink-muted" aria-live="polite">
             {items.length === 0
               ? (filter === 'out' && !query.trim() ? 'Nothing is out of stock.' : 'No bottles match your search or filter.')
-              : `${activeCount} ${activeCount === 1 ? 'bottle' : 'bottles'} in stock`}
+              : filter === 'out' ? `${items.length} ${items.length === 1 ? 'item' : 'items'} out of stock`
+                : query.trim() || filter !== 'active' ? `${shownCount} of ${inStock}` : inStock}
           </p>
           {categories.map(({ category, items }) => (
             <section key={category} aria-label={category} className="space-y-1.5">
@@ -215,14 +345,14 @@ export default function BarList({ bottles: loaded }: { bottles: BarBottle[] }) {
               <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
                 {items.map(({ item, bottles }) => {
                   if (bottles.length === 1) return bottleRow(bottles[0], false)
-                  const open = expanded.get(item.id) ?? item.id === autoOpen
+                  const open = isOpen(item.id)
                   return (
                     <li key={item.id}>
                       <button type="button" aria-expanded={open} aria-controls={`bar-${item.id}`} onClick={() => toggle(item.id, open)}
                         className="ui-focus flex min-h-14 w-full items-center justify-between gap-2 rounded-xl px-4 py-2 text-left hover:bg-canvas">
                         <span className="min-w-0">
                           <span className="block font-medium leading-snug text-ink wrap-anywhere">{item.name}</span>
-                          <span className="flex flex-wrap gap-1.5">
+                          <span className="mt-0.5 flex flex-wrap gap-1.5">
                             {statusSummary(bottles).map(({ status, count }) => (
                               <Badge key={status} tone={status === 'low' ? 'warning' : 'neutral'}>{count} {STATUS_LABEL[status].toLowerCase()}</Badge>
                             ))}

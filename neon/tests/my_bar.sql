@@ -124,6 +124,12 @@ begin
  exception when raise_exception then
   if sqlerrm<>'Revise the draft for the current management contract' then raise; end if;
  end;
+ -- Correcting Low back to Open keeps an unknown opening date unknown.
+ update public.bar_bottles set status='low' where id=b3;
+ d:=boozer_import.prepare_import('dev',jsonb_build_object('changes',jsonb_build_array(
+   jsonb_build_object('op','update_bottle','id',b3,'set',jsonb_build_object('status','open')))));
+ if d->'preview'->'changes'->0->'after'->'opened_at'<>'null'::jsonb then raise exception 'Low to Open invented an opening date'; end if;
+ update public.bar_bottles set status='sealed' where id=b3;
 
  for bad in select value from jsonb_array_elements(jsonb_build_array(
    jsonb_build_array(jsonb_build_object('op','update_bottle','id',b3,'set',jsonb_build_object('status','sealed'))),

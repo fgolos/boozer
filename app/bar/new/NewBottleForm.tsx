@@ -190,7 +190,7 @@ export default function NewBottleForm({ itemId, purchaseId, returnTo }: Props) {
       }} />
 
       {status !== 'sealed' && (
-        <Field id={`${id}-opened`} label={<>Opened <span className="font-normal">(optional, leave empty if unknown)</span></>}>
+        <Field id={`${id}-opened`} label={<>Opened <span className="font-normal">(empty if unknown)</span></>}>
           <Input id={`${id}-opened`} type="date" value={openedAt} onChange={(e) => setOpenedAt(e.target.value)}
             className="block box-border max-w-full [@supports(-webkit-touch-callout:none)]:appearance-none" />
         </Field>
