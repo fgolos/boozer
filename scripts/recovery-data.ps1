@@ -7,7 +7,8 @@ $boozerAuthTables = @(
 )
 $boozerAppTables = @(
   'public.profiles','public.stores','public.items','public.purchases','public.wishlist_entries',
-  'boozer_import.owner_binding','boozer_import.drafts','boozer_import.aliases','boozer_mcp.binding'
+  'boozer_import.owner_binding','boozer_import.drafts','boozer_import.aliases','boozer_mcp.binding',
+  'public.bar_bottles'
 )
 $boozerRevisionTable = 'public.data_revisions'
 
@@ -163,7 +164,9 @@ BEGIN
      OR EXISTS (SELECT FROM source_3 WHERE user_id IS DISTINCT FROM source_owner)
      OR EXISTS (SELECT FROM source_4 WHERE user_id IS DISTINCT FROM source_owner)
      OR EXISTS (SELECT FROM source_7 WHERE owner_id IS DISTINCT FROM source_owner)
+     OR EXISTS (SELECT FROM source_9 WHERE user_id IS DISTINCT FROM source_owner)
   THEN RAISE EXCEPTION 'Source or target ownership mismatch'; END IF;
+  DELETE FROM public.bar_bottles;
   DELETE FROM boozer_import.aliases;
   DELETE FROM boozer_import.drafts;
   DELETE FROM public.purchases;
@@ -174,11 +177,12 @@ BEGIN
   INSERT INTO public.items SELECT (jsonb_populate_record(NULL::public.items, to_jsonb(s) || jsonb_build_object('user_id',target_owner))).* FROM source_2 s;
   INSERT INTO public.purchases SELECT (jsonb_populate_record(NULL::public.purchases, to_jsonb(s) || jsonb_build_object('user_id',target_owner))).* FROM source_3 s;
   INSERT INTO public.wishlist_entries SELECT (jsonb_populate_record(NULL::public.wishlist_entries, to_jsonb(s) || jsonb_build_object('user_id',target_owner))).* FROM source_4 s;
+  INSERT INTO public.bar_bottles SELECT (jsonb_populate_record(NULL::public.bar_bottles, to_jsonb(s) || jsonb_build_object('user_id',target_owner))).* FROM source_9 s;
   INSERT INTO boozer_import.aliases SELECT (jsonb_populate_record(NULL::boozer_import.aliases, to_jsonb(s) || jsonb_build_object('owner_id',target_owner))).* FROM source_7 s;
   IF boozer_import.bound_owner('dev') IS DISTINCT FROM target_owner THEN RAISE EXCEPTION 'DEV binding changed'; END IF;
 END $refresh$;
 '@)
-      foreach ($index in @(1,2,3,4,7)) {
+      foreach ($index in @(1,2,3,4,7,9)) {
         $ownerField = if ($index -eq 7) { 'owner_id' } else { 'user_id' }
         $after.Add("DO `$check`$ BEGIN IF EXISTS ((SELECT to_jsonb(t)-'$ownerField' FROM $($names[$index]) t EXCEPT ALL SELECT to_jsonb(s)-'$ownerField' FROM pg_temp.source_$index s) UNION ALL (SELECT to_jsonb(s)-'$ownerField' FROM pg_temp.source_$index s EXCEPT ALL SELECT to_jsonb(t)-'$ownerField' FROM $($names[$index]) t)) THEN RAISE EXCEPTION 'Refresh verification failed: $($tables[$index])'; END IF; END `$check`$;")
       }

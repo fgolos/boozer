@@ -15,6 +15,8 @@ export function returnLabel(returnTo: string | null, fromWish = false): string |
   if (path.startsWith('/purchases')) return 'Purchases'
   if (path.startsWith('/items')) return 'Items'
   if (path.startsWith('/stores')) return 'Stores'
+  if (path === '/bar') return 'My Bar'
+  if (path.startsWith('/bar/')) return 'Bottle'
   return 'Back'
 }
 

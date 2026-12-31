@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/Badge'
 import { formatPurchaseCount } from '@/lib/format'
 import { buildItemPplRanges, formatPricePerLiter, getProductUrlLink } from '@/lib/types'
 import ItemPurchasesSearchList from './ItemPurchasesSearchList'
+import ItemBar from './ItemBar'
 import { ROUTES, route } from '@/lib/routes'
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<DetailParams> }): Promise<Metadata> {
@@ -29,7 +30,7 @@ export default async function ItemDetailPage({
   const user = await getUser()
   if (!user) redirect(ROUTES.login)
 
-  const [{ data: item }, { data: purchases }] = await Promise.all([
+  const [{ data: item }, { data: purchases }, { data: bottles }] = await Promise.all([
     db.from('items').select('*').eq('id', id).single(),
     db
       .from('purchases')
@@ -37,6 +38,7 @@ export default async function ItemDetailPage({
       .eq('item_id', id)
       .order('purchased_at', { ascending: false })
       .order('created_at', { ascending: false }),
+    db.from('bar_bottles').select('*').eq('item_id', id),
   ])
 
   if (!item) notFound()
@@ -69,6 +71,7 @@ export default async function ItemDetailPage({
         Find current offers in Scout
       </ScoutLink>
     </>}>
+      <ItemBar itemId={id} bottles={bottles ?? []} returnTo={links.read} />
       <ItemPurchasesSearchList itemId={id} initialPurchases={purchases ?? []} />
     </CatalogDetail>
   )

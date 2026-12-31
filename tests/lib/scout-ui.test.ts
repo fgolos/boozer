@@ -330,6 +330,8 @@ describe('Scout navigation', () => {
     expect(returnLabel('/purchases?q=gin')).toBe('Purchases')
     expect(returnLabel('/items')).toBe('Items')
     expect(returnLabel('/stores')).toBe('Stores')
+    expect(returnLabel('/bar?filter=low')).toBe('My Bar')
+    expect(returnLabel('/bar/b1?returnTo=%2Fbar')).toBe('Bottle')
   })
 
   it('refreshes only the unedited query of a finished search', () => {

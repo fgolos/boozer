@@ -3,6 +3,7 @@ import type { Metadata } from 'next'
 import { createClient, getUser } from '@/lib/neon/server'
 import PageHeader from '@/components/PageHeader'
 import BottomNav from '@/components/BottomNav'
+import HeaderAdd from '@/components/HeaderAdd'
 import ItemsList from './ItemsList'
 import type { Item } from '@/lib/types'
 import { ROUTES } from '@/lib/routes'
@@ -56,7 +57,7 @@ export default async function ItemsPage() {
 
   return (
     <div className="min-h-screen pb-bottom-nav">
-      <PageHeader title="Catalog" email={user.email} />
+      <PageHeader title="Catalog" email={user.email} action={<HeaderAdd kind="item" />} />
 
       <ItemsList items={itemsWithCounts} />
 

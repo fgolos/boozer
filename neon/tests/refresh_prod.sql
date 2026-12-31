@@ -27,6 +27,7 @@ insert into safety_stores select * from public.stores;
 insert into safety_items select * from public.items;
 insert into safety_purchases select * from public.purchases;
 insert into safety_wishlist_entries select * from public.wishlist_entries;
+insert into safety_bar_bottles select * from public.bar_bottles;
 insert into safety_owner_binding select * from boozer_import.owner_binding;
 insert into safety_drafts select * from boozer_import.drafts;
 insert into safety_aliases select * from boozer_import.aliases;

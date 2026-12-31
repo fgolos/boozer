@@ -1,14 +1,15 @@
-# Boozer - Product and Technical Specification (v1.3)
+# Boozer - Product and Technical Specification (v1.4)
 
 ## 1. Overview
 
-Boozer is a mobile-first PWA for tracking personal alcohol purchases, comparing prices, and managing a shopping wishlist.
+Boozer is a mobile-first PWA for tracking personal alcohol purchases, comparing prices, managing a shopping wishlist and keeping a home-bar inventory (My Bar).
 
 Core goals:
 - Fast in-store lookup of historical prices.
 - Store-aware browsing with optional geolocation convenience.
 - Low-friction purchase capture with type-ahead and inline entity creation.
 - Item-centric data model for cleaner history and analytics.
+- Physical bottle inventory kept separate from purchase history.
 - Consistent, predictable UX patterns across pages.
 
 ## 2. Current Product Behavior (Source of Truth)
@@ -104,6 +105,23 @@ create table public.wishlist_entries (
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
 );
+
+-- One row per physical bottle (migration 20261231_my_bar.sql; abridged).
+create table public.bar_bottles (
+  id            uuid primary key default gen_random_uuid(),
+  user_id       uuid not null references public.profiles(id) on delete cascade,
+  item_id       uuid not null references public.items(id),
+  purchase_id   uuid references public.purchases(id) on delete set null,
+  volume_ml     integer check (volume_ml > 0),          -- nominal size, not remaining volume
+  status        text not null default 'sealed',         -- sealed | open | low | finished | removed
+  source        text not null,                          -- purchase | gift | initial
+  opened_at     date,                                   -- never on sealed
+  finished_at   date,                                   -- finished only, not before opened_at
+  notes         text,
+  removal_note  text,                                   -- removed only
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now()
+);
 ```
 
 Indexes in use:
@@ -112,17 +130,23 @@ Indexes in use:
 - `purchases_user_purchased_at_idx`
 - `stores_user_name_idx`
 - `items_user_name_idx`
+- `bar_bottles_user_status_idx`, `bar_bottles_item_id_idx`, `bar_bottles_purchase_id_idx`
 
 Functions in use:
 - `handle_new_user()` trigger helper for profile bootstrap
 - `set_updated_at()` trigger helper
 - `search_item_categories(p_query text, p_limit integer default 10)` for category type-ahead
+- `create_purchase_atomic(p_id, p_purchase, p_bar_quantity)` saves a purchase, any inline store or item and its sealed My Bar bottles in one transaction; replaying the same client-generated purchase ID with the same details returns the saved purchase without new bottles, and a replay with changed details is refused (only an explicit edit changes a saved purchase)
+- `add_bar_bottles(p_ids, p_bottle)` adds 1–50 identical bottles (optionally creating the Item) with client-generated IDs, so a retried save is idempotent; a retry must repeat exactly the saved batch, otherwise it is refused
+- `check_bar_bottle()` and `check_purchase_bar_links()` triggers enforce owner-scoped Items, same-Item purchase links within the purchase quantity, and block purchase edits that would change the Item or drop the quantity below its linked bottles
 
 Implications:
 - A purchase cannot exist without an item.
-- Deleting a referenced item/store is blocked by FK restrictions.
+- Deleting a referenced item/store is blocked by FK restrictions; an Item with any bottle (including finished or removed ones) cannot be deleted.
 - `legacy_name` is optional and primarily backward-compatibility metadata.
 - Categories are not nullable at the database layer.
+- Bottles are never physically deleted by the app (no delete grant); a mistaken bottle is marked Removed. Deleting a purchase keeps its bottles and clears their link.
+- A gift bottle cannot link a purchase. Stock is never inferred from purchase history.
 
 ## 5. Routes and Page Titles
 
@@ -132,6 +156,9 @@ Root metadata title template:
 Route metadata currently implemented:
 - `/` -> Home
 - `/login` -> Sign In to Boozer (UI heading; route has no explicit metadata export)
+- `/bar` -> My Bar (optional `?q=` search and `?filter=open|sealed|low|out`)
+- `/bar/new` -> Add Bottle (optional `item_id`, `purchase_id` and `returnTo`)
+- `/bar/[id]` -> Bottle details and corrections (optional `returnTo`)
 - `/purchases` -> Purchases
 - `/purchases/new` -> Add Purchase
 - `/purchases/[id]/edit` -> Edit Purchase (canonical permanent purchase URL, without returnTo)
@@ -150,8 +177,9 @@ Route metadata currently implemented:
 - Keep the system font, light surfaces and indigo identity. Tailwind `@theme` aliases in `app/globals.css` define brand, text, surfaces, borders and status roles. Use `ink`, `ink-muted` and `ink-subtle` for text; placeholders also use `ink-subtle`. Purchase cards share standalone CSS with the ChatGPT widget; price tiers use green, lime, amber and red at shade 700.
 - On migrated surfaces, use Tailwind's 18/28 page, 16/24 section, 16/22 row, 14/20 secondary and 12/16 caption roles. Keep captions at 12 px or larger. Section counts use an inline `Badge`. Use 4, 8, 12, 16 and 24 px spacing; keep mobile gutters at 16 px.
 - Use the shared `components/ui` buttons and labelled fields. Inputs are 16 px and at least 44 px high. Primary actions, list links and preset chips have 44 px targets; secondary inline links target 24 px rather than the size of a button. Use `ui-focus` for visible keyboard focus and leave pinch zoom enabled.
-- Items, Stores and Nearby Stores use `ListGroup` / `ListRow`: each row is at least 58 px high, with wrapping names, a whole-row detail link and a trailing chevron. Map, distance and Directions links are independent secondary-line targets, never nested. Stores show immediately and re-sort by distance when location resolves.
-- Home keeps Wishlist, Nearby Stores and Recent Purchases in that order, with a shared section heading, count badge and right-hand action. Wishlist still collapses without losing expanded rows or drafts; its notes are secondary text, not prices promoted to headings. Scout uses the same controls, surfaces, badges and feedback roles.
+- Items and Stores use `ListGroup` / `ListRow`: each row is at least 58 px high, with wrapping names, a whole-row detail link and a trailing chevron. Map, distance and Directions links are independent secondary-line targets, never nested. Stores show immediately and re-sort by distance when location resolves.
+- Home has exactly two sections, Wishlist then Recent Shopping, with a shared section heading and right-hand action. Wishlist still collapses without losing expanded rows or drafts; its notes are secondary text, not prices promoted to headings. Scout uses the same controls, surfaces, badges and feedback roles.
+- Recent Shopping summarizes the five most recent shopping groups (or fewer): purchases at the same store on the same date form one group. It shows the combined total of those groups, then per group the store (linking to the store), date, item count and total, and each purchase's name, quantity and known volume linking to the purchase. Groups with more than five lines show four and a Show more toggle. Groups sort by date, then the newest creation time; totals use every purchase of the group, computed in cents. All purchases opens the full history.
 
 ### 6.2 Purchase card
 
@@ -183,7 +211,7 @@ Type-ahead/select inputs use aligned action-language placeholders:
 ### 6.5 Header and navigation behavior
 
 - The 52 px sticky header and bottom navigation stay centered at a maximum of 512 px. Forms use 512 px, lists 672 px and tables up to 1152 px. Tab headers offer Account (identity, environment and POST Sign out) via a native popover with keyboard and light-dismiss fallback.
-- Main navigation: Home, Purchases, context-sensitive Add, Scout, Catalog. SVG icons, 12 px labels, an active pill and `aria-current` distinguish tabs. Reserve the iPhone bottom inset.
+- Main navigation has five equal tabs: Home, My Bar, Purchases, Scout, Catalog. SVG icons, 12 px labels, an active pill and `aria-current` distinguish tabs. There is no central Add button. Reserve the iPhone bottom inset.
 - Catalog links to Items and Stores. Remember the section in local storage and tab URLs in session storage. Filters replace the URL rather than adding history entries. Re-selecting the active tab scrolls to the top (from detail, opens its Catalog list). Re-selecting Scout also focuses search.
 - Remember scroll positions in memory by URL, including delayed purchase results. Preserve the selected view per list, using the last global preference for a new list. Scout tab returns never trigger a retailer request or focus a populated field.
 - A DEV badge appears in page headers and sign-in only for Vercel Preview deployments built from the trusted `dev` branch. Production and feature previews do not show it.
@@ -193,8 +221,7 @@ Type-ahead/select inputs use aligned action-language placeholders:
 - Item/store details show a contextual Back link and Edit. Back from edit leaves edit mode. Cancel and Save return to the same read view, retaining its search and origin.
 - The redundant header home icon is removed; Home remains available in bottom navigation.
 - Forms replace bottom navigation with docked actions. Item/store Delete is separate from Save and only appears in edit mode. Related purchases appear in read mode with Catalog active.
-- The bottom navigation FAB is route-aware but not geo-aware.
-- Default FAB destination is `/purchases/new`; field prefill is resolved by the destination form.
+- Contextual Add actions sit in page headers (`HeaderAdd`), with a plus icon whose label collapses to an accessible name below 380 px: Add purchase on Home and Purchases, Add bottle on My Bar, Add item on Items and Add store on Stores. Item and Store details keep their prefilled Add purchase links. Each passes the current URL as `returnTo`; field prefill is resolved by the destination form.
 
 ## 7. Purchase Flows
 
@@ -222,6 +249,7 @@ Behavior:
 - Add, Edit and Wishlist purchases share this field and tab order: Store, Item (Category when needed), Volume, Quantity, Price, Date, Product URL, Notes, More details. Validation focuses the first invalid field in that order.
 - Keep the native date picker. Price and Date each fill a separate row below `sm` (640 CSS px) and share a row from that breakpoint up.
 - Quantity (1–6) and Volume (previous sizes) each use a full-width row. Custom inputs fill the remaining space; controls wrap rather than shrink below 44 × 44 px.
+- New purchases show a checked-by-default **Add to My Bar** option below Quantity. For quantities above one, a Sealed bottles count follows the quantity until the owner lowers it (for example a bottle bought as a gift). Saving calls `create_purchase_atomic` with a client-generated purchase ID, so the purchase, any inline store or item and the sealed `purchase` bottles are written in one transaction and a retried submit never duplicates them.
 
 <details>
 <summary>Price and Date regression check (run in the DEV Add Purchase browser console at each test width)</summary>
@@ -256,14 +284,15 @@ Capabilities:
 - Re-link to existing item or create a new item from typed value.
 - Edit all numeric/date/notes/URL fields.
 - Edit optional `legacy_name` and FX fields under **More details**. It starts open if any of those fields already has a value.
-- Delete purchase.
+- Delete purchase. Its linked My Bar bottles stay in My Bar without a purchase link; the confirmation says how many.
+- A My Bar box shows how many of the purchase's bottles are linked and, while fewer than the quantity, an **Add to My Bar** link that opens Add Bottle prefilled with the Item and purchase. Editing a purchase never creates bottles by itself, and the database rejects changing the Item or lowering the quantity below the linked bottle count.
 - Purchase dates link directly to the purchase edit route; browser copy-link is available without an extra button. MCP returns the canonical environment-specific HTTPS URL without transient returnTo. The existing edit route checks authenticated ownership and returns not found for missing or inaccessible IDs. Google authentication preserves validated same-origin destinations.
 
 ## 8. Search Behavior
 
-### 8.1 Dashboard search (`/`)
+### 8.1 Purchases search (`/purchases`)
 
-Search matches purchases by:
+Home has no search. The Purchases page searches all purchases by:
 - `legacy_name`
 - linked `item.name`
 - linked `item.category`
@@ -274,7 +303,8 @@ Results:
 - Deduplicated merge of query branches.
 - Sorted by `purchased_at` descending.
 - Section includes count badge.
-- Dashboard section order is: Wishlist -> Nearby Stores -> Search purchases -> Recent purchases.
+
+My Bar has its own client-side search (section 12).
 
 ### 8.2 Store detail search (`/stores/[id]`)
 
@@ -299,6 +329,7 @@ Cards render in `item` context.
 ### 9.1 Item detail enhancements
 
 - Show the wrapping name, category, purchase count, available €/L range, manufacturer and Difford's links, and an explicit Scout search. Price history maintains its aspect ratio and date axis. Edit opens `ItemForm` at `?edit=1`.
+- An **In My Bar** section lists the Item's bottles, including finished and removed history, with the active count and an Add bottle link prefilled with the Item.
 - Category entry supports type-ahead suggestions from existing categories via `CategoryTypeaheadInput`.
 - Users can pick a suggested category or enter a new free-form category.
 
@@ -315,26 +346,25 @@ Store deletion:
 
 Item deletion:
 - Same pre-check and descriptive message with count.
+- Also blocked while any My Bar bottle (including finished or removed) references the Item.
 
 UI:
 - Delete errors are shown next to the docked actions without navigating away.
 - Store and item delete actions require explicit `window.confirm(...)` acknowledgement in the detail headers.
 
-## 10. Geolocation and Add-button Context
+## 10. Geolocation and Add Actions
 
-Bottom navigation is persistent on tab and read-first detail pages, not forms.
-
-Add button context priority:
-1. Store page context (`/stores/[id]`) -> prefill that store.
-2. Item page context (`/items/[id]`) -> prefill that item.
-3. Store list context (`/stores`) -> go to `/stores/new`.
-4. Item list context (`/items`) -> go to `/items/new`.
-5. Any other page -> go to `/purchases/new` with no URL prefill.
+Bottom navigation is persistent on tab and read-first detail pages, not forms. Add actions are page-header buttons (section 6.5), not a navigation button:
+1. Item detail (`/items/[id]`) -> Add purchase prefilled with that item; Add bottle in its In My Bar section.
+2. Store detail (`/stores/[id]`) -> Add purchase prefilled with that store.
+3. Items and Stores lists -> `/items/new` and `/stores/new`.
+4. My Bar -> `/bar/new`.
+5. Home and Purchases -> `/purchases/new` with no URL prefill.
 
 Geolocation:
 - Optional convenience only.
 - App remains fully usable without location match.
-- Nearby-store prefill is resolved in `PurchaseForm`, not in `BottomNav`.
+- Nearby-store prefill is resolved in `PurchaseForm`; Home no longer lists nearby stores.
 
 ## 11. Wishlist
 
@@ -347,13 +377,41 @@ Geolocation:
 - ChatGPT's [wishlist note convention](../plugins/boozer-protocol/skills/boozer-protocol/SKILL.md#wishlist-notes-formatting) puts a comparable single-unit offer first, conditions and alternatives below, and the verification date last when known. It is not a schema: handwritten notes still work and existing data is not rewritten.
 - Wishlist CRUD actions live in `lib/actions/wishlist.ts`.
 
-## 12. Server Actions
+## 12. My Bar (Issue #90)
+
+My Bar is the physical home-bar inventory: one `bar_bottles` row per bottle, separate from purchase history. Purchases record buying; bottles record what is at home.
+
+States and dates:
+- Active states are Sealed, Open and Low; Finished and Removed are history. Volume is the nominal bottle size, not a remaining amount.
+- Dates follow the action (`statusChange` in `lib/bar.ts`, mirrored by the MCP rules): Open records today unless an opening date is known, Finish records today, Sealed clears both dates and an unknown opening date is never invented. Removed takes an optional reason that is never required.
+- Sources are Initial stock, Gift and Purchase. Only Purchase bottles may link a purchase of the same Item, within its quantity.
+
+List (`/bar`):
+- Groups active bottles by category, then Item A–Z. A single bottle is one row; several bottles collapse to the Item name with status counts (`1 open · 2 sealed`) and expand in place (remembered for the session; a search with one matching Item opens it).
+- Filters: All (active), Open, Sealed, Low and Out of stock (tracked Items with no active bottle). Search matches every word against the Item name and category, ignoring case and accents. Both live in the URL for Back navigation.
+- Each bottle row has one quick action (Sealed → Open, Open → Mark low, Low → Finish) and a state menu for any other state; Remove asks for the optional reason inline. Changes save immediately and show a 10-second Undo toast. Changed bottles stay visible until the filter or search changes. Saves are guarded by `updated_at`, so a stale change reports a conflict instead of overwriting.
+
+Add Bottle (`/bar/new`):
+- Item type-ahead (or a new Item with category), number of bottles (1–6 presets, custom up to 50), volume (previous sizes; a single known size is prefilled), state, opening date for non-sealed bottles, source and notes.
+- The purchase selector appears only for the Purchase source and lists the Item's latest 50 purchases with their linked counts; a purchase without room for the bottles is disabled. Item detail and the purchase Add to My Bar link prefill the Item and purchase.
+
+Bottle details (`/bar/[id]`):
+- The Item name links to the Item. A linked purchase links to its edit page. **Find prices** opens Scout for the Item and **Add to Wishlist** adds the Item name once (an existing same-name wish shows as already listed).
+- The form corrects state, dates, removal reason, volume, source, purchase link and notes. The Item cannot be changed in the PWA; there is no delete.
+
+ChatGPT reads My Bar with `get_bar_inventory` and changes it through management drafts (`add_bottles`, `update_bottle`); purchase imports can add their bottles with a per-line `bar_quantity`. See [CHATGPT_IMPORT.md](CHATGPT_IMPORT.md#my-bar-boozer-protocol-060).
+
+## 13. Server Actions
 
 Main actions:
 - `lib/actions/purchases.ts`
-  - `createPurchase`
+  - `createPurchase` (atomic with its My Bar bottles via `create_purchase_atomic`)
   - `updatePurchase`
   - `deletePurchase`
+- `lib/actions/bar.ts`
+  - `addBottles`
+  - `updateBottle` (optimistic `updated_at` check)
+  - `getPurchaseOptions`
 - `lib/actions/stores.ts`
   - `createStore`
   - `updateStore`
@@ -372,7 +430,7 @@ Write-path behavior:
 - Return typed success/error result.
 - Revalidate relevant routes.
 
-## 13. RLS
+## 14. RLS
 
 RLS policy model remains straightforward:
 - All user-scoped tables enforce ownership via `user_id = auth.uid()`.
@@ -380,7 +438,7 @@ RLS policy model remains straightforward:
 
 Policies are defined in `neon/schema.sql` and `neon/migrations/`.
 
-## 14. Project Structure (Current)
+## 15. Project Structure (Current)
 
 ```text
 app/
@@ -388,14 +446,23 @@ app/
   layout.tsx
   not-found.tsx
   page.tsx
-  SearchResults.tsx
-  GeoStoreLink.tsx
   login/
     layout.tsx
     page.tsx
   auth/
     callback/route.ts
     signout/route.ts
+  bar/
+    page.tsx
+    BarList.tsx
+    BottleFields.tsx
+    new/
+      page.tsx
+      NewBottleForm.tsx
+    [id]/
+      page.tsx
+      BottleForm.tsx
+      WishlistButton.tsx
   purchases/
     page.tsx
     _components/PurchaseForm.tsx
@@ -416,12 +483,13 @@ app/
     [id]/
       page.tsx
       ItemDetailHeader.tsx
+      ItemBar.tsx
       ItemPurchasesSearchList.tsx
 
 components/
   BottomNav.tsx
   ErrorAlert.tsx
-  GeoLocator.tsx
+  HeaderAdd.tsx
   PurchaseCard.tsx
   PurchaseNameInput.tsx
   SectionHeader.tsx
@@ -433,10 +501,12 @@ components/
 lib/
   routes.ts
   actions/
+  bar.ts          My Bar types, state/date rules, grouping and search
   context/GeoContext.tsx
   format.ts
   geo.ts
   neon/
+  recent-shopping.ts  Home Recent Shopping groups and totals
   scout/          retailer search engine (see SCOUT.md)
   scout-ui/       Scout screen helpers (browser storage, stream client, display, purchase matching)
   types.ts
@@ -447,7 +517,7 @@ neon/
   tests/
 ```
 
-## 15. Acceptance Checklist
+## 16. Acceptance Checklist
 
 Authentication and session:
 - [ ] Google sign-in works end-to-end.
@@ -463,9 +533,15 @@ Purchase workflow:
 - [ ] On Add Purchase at 320, 375, 390, 414 and 430 CSS px, compare both inputs' `getBoundingClientRect()` edges to the form's inner edges (excluding padding, 1 px tolerance). Date must sit below Price and fit its own field wrapper. At 1280 px verify the inputs share one row without overlap. Repeat in WebKit and tap Date on iPhone to confirm the native picker opens.
 - [ ] New purchase auto-creates item when no item selected.
 - [ ] Edit purchase supports relink/create item and legacy name edits.
+- [ ] New purchase with Add to My Bar creates exactly the chosen number of sealed bottles, once, even after a retried submit.
+
+My Bar:
+- [ ] Filters, search and grouping match section 12; changing a bottle's state keeps it visible and Undo restores the previous state and dates.
+- [ ] Add Bottle supports several identical bottles, new Items, purchase links within the purchase quantity and gift/initial sources.
+- [ ] Deleting a linked purchase keeps its bottles unlinked; deleting an Item with bottles is refused.
 
 Search:
-- [ ] Dashboard search covers item/store/category/notes/legacy name.
+- [ ] Purchases search covers item/store/category/notes/legacy name.
 - [ ] Store and item detail searches are correctly scoped.
 
 UI consistency:
@@ -476,8 +552,8 @@ UI consistency:
 
 Navigation and routing:
 - [ ] `lib/routes.ts` remains the primary source of truth for route strings and builders.
-- [ ] Dashboard order remains Wishlist -> Nearby Stores -> Search -> Recent purchases.
-- [ ] FAB route behavior matches current page context and defers nearby-store prefill to the purchase form.
+- [ ] Home order is Wishlist -> Recent Shopping; the five bottom tabs are Home, My Bar, Purchases, Scout, Catalog.
+- [ ] Header Add actions match the page and defer nearby-store prefill to the purchase form.
 
 Wishlist:
 - [ ] Toggle the Wishlist and multiple rows independently, including one with no notes. Add a name with and without notes; inline edit and confirmed deletion still work.
@@ -496,7 +572,7 @@ Metadata and titles:
 - [ ] Route titles map correctly to page intent.
 - [ ] Root title template applies on all routes.
 
-## 16. ChatGPT purchase import (Issue #12)
+## 17. ChatGPT purchase import (Issue #12)
 
 ChatGPT handles extraction, enrichment and review through the Boozer MCP app and private `boozer_import` schema. Persistent drafts, explicit revision/hash approval, atomic commit, exact replay receipts, confirmed aliases and optional wishlist removal are supported. See [MCP deployment](BOOZER_MCP.md) and [plugin release channels](BOOZER_PLUGIN_RELEASE.md) for the current transport and contract. Ordinary use is Production-only; synthetic tests stay in DEV.
 

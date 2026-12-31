@@ -24,6 +24,10 @@ export function Textarea({ className = '', ...props }: ComponentProps<'textarea'
   return <textarea {...props} className={`block ${fieldClass} ${className}`} />
 }
 
+export function Select({ className = '', ...props }: ComponentProps<'select'>) {
+  return <select {...props} className={`${fieldClass} ${className}`} />
+}
+
 export function SearchField({ label, ...props }: ComponentProps<'input'> & { label: string }) {
   const id = useId()
 

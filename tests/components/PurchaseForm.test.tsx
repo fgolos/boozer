@@ -298,6 +298,55 @@ describe('PurchaseForm', () => {
     })
   })
 
+  it('adds the purchased quantity to My Bar by default, fewer bottles or none, retrying with the same purchase ID', async () => {
+    const user = userEvent.setup()
+    mocks.createPurchase.mockResolvedValue({ success: false, error: 'Database failed' })
+    render(<PurchaseForm mode="create" cancelHref="/purchases" />)
+    await user.type(screen.getByTestId('store-input'), 'My Store')
+    await user.type(screen.getByTestId('item-input'), 'Jameson')
+    await user.type(screen.getByTestId('category-input'), 'Whiskey')
+    await user.type(screen.getByLabelText('Price (€) *'), '12.50')
+    expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Add to My Bar' }).checked).toBe(true)
+    expect(screen.queryByLabelText('Sealed bottles')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Quantity 3' }))
+    const count = screen.getByLabelText<HTMLInputElement>('Sealed bottles')
+    expect(count.value).toBe('3')
+
+    const save = () => user.click(screen.getByRole('button', { name: 'Save purchase' }))
+    await save()
+    expect(mocks.createPurchase).toHaveBeenLastCalledWith(expect.objectContaining({ quantity: 3, bar_quantity: 3 }))
+    const id = mocks.createPurchase.mock.calls[0][0].id
+    expect(id).toMatch(/^[0-9a-f-]{36}$/)
+
+    await user.clear(count)
+    await user.type(count, '2')
+    await save()
+    expect(mocks.createPurchase).toHaveBeenLastCalledWith(expect.objectContaining({ id, bar_quantity: 2 }))
+
+    await user.clear(count)
+    await user.type(count, '4')
+    await save()
+    expect(screen.getByRole('alert').textContent).toBe('My Bar bottles must be a whole number from 0 to 3.')
+    expect(mocks.createPurchase).toHaveBeenCalledTimes(2)
+
+    await user.click(screen.getByRole('checkbox', { name: 'Add to My Bar' }))
+    await save()
+    expect(mocks.createPurchase).toHaveBeenLastCalledWith(expect.objectContaining({ id, bar_quantity: 0 }))
+  })
+
+  it('never adds stock while editing and warns that deleting keeps linked bottles', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    try {
+      render(<PurchaseForm mode="edit" purchase={purchase} linkedBottles={2} cancelHref="/purchases" />)
+      expect(screen.queryByRole('checkbox', { name: 'Add to My Bar' })).toBeNull()
+      await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+      expect(confirm).toHaveBeenCalledWith('Delete this purchase? Its 2 My Bar bottles will stay in My Bar without a purchase link.')
+      expect(mocks.deletePurchase).not.toHaveBeenCalled()
+    } finally {
+      confirm.mockRestore()
+    }
+  })
+
   it('recognizes six on edit and switches between custom quantities and presets', async () => {
     const user = userEvent.setup()
     render(<PurchaseForm mode="edit" purchase={{ ...purchase, quantity: 6 }} cancelHref="/purchases" />)

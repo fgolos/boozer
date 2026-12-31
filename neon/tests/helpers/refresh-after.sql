@@ -7,7 +7,7 @@ begin
   for source_schema, source_table in
     select * from (values
       ('public','profiles'), ('public','stores'), ('public','items'), ('public','purchases'),
-      ('public','wishlist_entries'), ('boozer_import','owner_binding'),
+      ('public','wishlist_entries'), ('public','bar_bottles'), ('boozer_import','owner_binding'),
       ('boozer_import','drafts'), ('boozer_import','aliases')
     ) as tables(schema_name, table_name)
   loop
@@ -41,6 +41,7 @@ begin
      or exists (select from refresh_items where user_id is distinct from source_owner)
      or exists (select from refresh_purchases where user_id is distinct from source_owner)
      or exists (select from refresh_wishlist_entries where user_id is distinct from source_owner)
+     or exists (select from refresh_bar_bottles where user_id is distinct from source_owner)
      or exists (select from refresh_drafts where owner_id is distinct from source_owner)
      or exists (select from refresh_aliases where owner_id is distinct from source_owner) then
     raise exception 'Source ownership or environment mismatch';
@@ -54,7 +55,7 @@ begin
   end if;
 
   truncate table public.stores, public.items, public.purchases, public.wishlist_entries,
-    boozer_import.drafts, boozer_import.aliases;
+    public.bar_bottles, boozer_import.drafts, boozer_import.aliases;
 
   insert into public.stores
     select (jsonb_populate_record(null::public.stores, to_jsonb(s) || jsonb_build_object('user_id', target_owner))).*
@@ -68,6 +69,9 @@ begin
   insert into public.wishlist_entries
     select (jsonb_populate_record(null::public.wishlist_entries, to_jsonb(w) || jsonb_build_object('user_id', target_owner))).*
     from refresh_wishlist_entries w;
+  insert into public.bar_bottles
+    select (jsonb_populate_record(null::public.bar_bottles, to_jsonb(b) || jsonb_build_object('user_id', target_owner))).*
+    from refresh_bar_bottles b;
   insert into boozer_import.aliases
     select (jsonb_populate_record(null::boozer_import.aliases, to_jsonb(a) || jsonb_build_object('owner_id', target_owner))).*
     from refresh_aliases a;
@@ -90,6 +94,7 @@ create temporary table refresh_expected on commit drop as
   union all select 'items', count(*), md5(coalesce(string_agg((to_jsonb(t)-'user_id')::text, '|' order by id), '')) from refresh_items t
   union all select 'purchases', count(*), md5(coalesce(string_agg((to_jsonb(t)-'user_id')::text, '|' order by id), '')) from refresh_purchases t
   union all select 'wishlist', count(*), md5(coalesce(string_agg((to_jsonb(t)-'user_id')::text, '|' order by id), '')) from refresh_wishlist_entries t
+  union all select 'bar bottles', count(*), md5(coalesce(string_agg((to_jsonb(t)-'user_id')::text, '|' order by id), '')) from refresh_bar_bottles t
   union all select 'aliases', count(*), md5(coalesce(string_agg((to_jsonb(t)-'owner_id')::text, '|' order by store_id, alias_key), '')) from refresh_aliases t
   union all select 'closed drafts', count(*), md5(coalesce(string_agg((to_jsonb(t)-'owner_id')::text, '|' order by id), '')) from refresh_drafts t where status <> 'open';
 
@@ -98,6 +103,7 @@ create temporary table refresh_actual on commit drop as
   union all select 'items', count(*), md5(coalesce(string_agg((to_jsonb(t)-'user_id')::text, '|' order by id), '')) from public.items t
   union all select 'purchases', count(*), md5(coalesce(string_agg((to_jsonb(t)-'user_id')::text, '|' order by id), '')) from public.purchases t
   union all select 'wishlist', count(*), md5(coalesce(string_agg((to_jsonb(t)-'user_id')::text, '|' order by id), '')) from public.wishlist_entries t
+  union all select 'bar bottles', count(*), md5(coalesce(string_agg((to_jsonb(t)-'user_id')::text, '|' order by id), '')) from public.bar_bottles t
   union all select 'aliases', count(*), md5(coalesce(string_agg((to_jsonb(t)-'owner_id')::text, '|' order by store_id, alias_key), '')) from boozer_import.aliases t
   union all select 'closed drafts', count(*), md5(coalesce(string_agg((to_jsonb(t)-'owner_id')::text, '|' order by id), '')) from boozer_import.drafts t
     where id in (select id from refresh_drafts where status <> 'open');

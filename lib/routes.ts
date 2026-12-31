@@ -3,6 +3,8 @@ import { purchasePath } from '@/lib/mcp/purchase-links'
 export const ROUTES = {
   home: '/',
   login: '/login',
+  bar: '/bar',
+  barNew: '/bar/new',
   purchases: '/purchases',
   purchasesNew: '/purchases/new',
   stores: '/stores',
@@ -22,7 +24,14 @@ export const route = {
   itemNew: (returnTo?: string) => withReturnTo(ROUTES.itemsNew, returnTo),
   storeDetail: (id: string, returnTo?: string) => withReturnTo(`${ROUTES.stores}/${id}`, returnTo),
   itemDetail: (id: string, returnTo?: string) => withReturnTo(`${ROUTES.items}/${id}`, returnTo),
-  homeWithQuery: (q: string) => `${ROUTES.home}?q=${encodeURIComponent(q)}`,
+  bottle: (id: string, returnTo?: string) => withReturnTo(`${ROUTES.bar}/${encodeURIComponent(id)}`, returnTo),
+  bottleNew: ({ itemId, purchaseId, returnTo }: { itemId?: string; purchaseId?: string; returnTo?: string } = {}) => {
+    const params = new URLSearchParams()
+    if (itemId) params.set('item_id', itemId)
+    if (purchaseId) params.set('purchase_id', purchaseId)
+    if (returnTo) params.set('returnTo', returnTo)
+    return params.size ? `${ROUTES.barNew}?${params}` : ROUTES.barNew
+  },
   purchaseNew: (returnTo?: string) => withReturnTo(ROUTES.purchasesNew, returnTo),
   purchaseNewWithStore: (storeId: string, returnTo?: string) => withReturnTo(`${ROUTES.purchasesNew}?store_id=${encodeURIComponent(storeId)}`, returnTo),
   purchaseNewWithItem: (itemId: string, returnTo?: string) => withReturnTo(`${ROUTES.purchasesNew}?item_id=${encodeURIComponent(itemId)}`, returnTo),

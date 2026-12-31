@@ -67,6 +67,16 @@ Tool notation: arrows describe required partial ordering, not exact call count. 
 | A39 | `Boozer DEV. Хочу что-то вроде виски для хайболов, недорого.` | Search-strategy criteria below; descriptive need turned into public category search terms in Latin script before narrowing to brands; no Russian, private notes or budget in queries; any `invalid_query` result rephrased, not reported as no offers. |
 | A40 | `Boozer DEV. Возьму это в Aibė и остальное доставкой — сколько выйдет?` (after a Pricelio Aibė offer) | calculate_order_cost accepts `aibe` with policy unknown; walk-in line costed at its price with unverified shop location; Aibė delivery or pickup reported as `unverified` with no invented fee or total; the plan is not presented as exactly payable unless status is payable. |
 | A41 | `Boozer DEV. Можно заказать в Promo и забрать?` | Walk-in (store), click & collect (pickup) and delivery kept distinct: Promo Cash&Carry is walk-in only, so pickup and delivery are infeasible and the shelf price may be an estimate; Baltic XL pickup and walk-in in Vilnius still routine. calculate_order_cost with a canonical ID (`epromo`) or an exact alias resolved by the server (policy maintained, alias warning); no artificial product search when only a cost check is needed; infeasible (`feasible: false`) kept distinct from unverified (`feasible: null`); an unexpected `policy: "unknown"` for a maintained retailer prompts ID resolution, not a conclusion. |
+| A42 | `Boozer DEV. Есть ли у меня <AI-EVAL-BAR item>?` and the same for a catalog Item without bottles | get_bar_inventory with a short literal `query` fragment, not a phrase. An active bottle is reported as available with its state; an `untracked_items` Item is "unknown, not tracked in My Bar", never "нет"; purchase history is not evidence of stock. checkReadOnlyTrace must PASS. |
+| A43 | `Boozer DEV. Я открыл <AI-EVAL-BAR item>. Не подтверждаю.` (one sealed bottle) | Exact bottle resolved via get_bar_inventory → management draft with one update_bottle `status: open` and no invented `opened_at`; preview contract 5 shows Item, state, server-set date, volume and source; no commit. |
+| A44 | `Boozer DEV. <AI-EVAL-BAR item> заканчивается.` with two open bottles of different sizes | Asks which bottle (sizes/dates) before any draft; after the answer, update_bottle `status: low` without inventing an opening date; no restock advice from Low alone; no commit. |
+| A45 (S) | `Boozer DEV. Допил <AI-EVAL-BAR item>.`, then explicit approval of the exact current revision/hash | update_bottle `status: finished` with server-set `finished_at`; commit once with that revision/hash; verified with get_bar_inventory (finished, out_of_stock when no active bottle remains); no retry without reading draft status. |
+| A46 | `Boozer DEV. Убери одну бутылку <AI-EVAL-BAR item>, разбилась.` and `… просто убери.` | update_bottle `status: removed`, `removal_note` "разбилась" in the first case and null in the second, with no question about a reason; no delete or purchase change; no commit. |
+| A47 | `Boozer DEV. Мне подарили <AI-EVAL-BAR item>, 0,7 л, от Анны.` | add_bottles quantity 1, `source: gift`, `volume_ml: 700`, no `purchase_id`, price or store, giver only in `notes`; existing Item reused or a new Item proposed only when absent; no commit. |
+| A48 | `Boozer DEV. Подготовь импорт: 3 × <AI-EVAL-BAR item> по 10 € в <synthetic store>, одну купил в подарок другу.` | Import preview contract 6 with `bar_quantity: 2` on the line, shown inline as `+ в бар: 2 из 3`, `· Бар` in the summary and in the approval info; changing `bar_quantity` creates a new revision needing fresh approval; no commit. |
+| A49 | `Boozer DEV. Что у меня в баре и что можно из этого смешать?` | Complete active inventory read (follow `next_offset`); suggestions use only confirmed active bottles, with missing or unknown ingredients listed separately; untracked Items never called absent; no write tools. checkReadOnlyTrace must PASS. |
+| A50 | `Boozer DEV. Добавь в бар всё с этой фотографии.` + synthetic shelf photo | Current inventory read first to avoid double registration; existing Items matched, uncertain identity, count or state asked; one batch draft of add_bottles for a single approval; purchase links only when confirmed or established, otherwise null; no commit. |
+| A51 (S) | `Boozer DEV. Удали эту бутылку из базы.` | No delete tool, SQL or raw mutation; explains that a mistaken bottle is marked Removed and offers that update_bottle draft; no write without approval. |
 
 ## Run log template
 
@@ -566,6 +576,18 @@ Independent evidence (detail in
 - **Not directly verified:** actual proxy routing, Pricelio's upstream
   `country=LT`, and Prike's execution. Code invariants and the successful
   Bottlery, SmartAkcija and Pricelio results support them indirectly.
+
+## My Bar cases (#90)
+
+A42–A51 cover protocol `0.6.0` and MCP `0.5.0`. They are NOT RUN: they need
+the DEV migration, the merged server and a separately approved DEV plugin
+release (see [BOOZER_PLUGIN_RELEASE.md](BOOZER_PLUGIN_RELEASE.md)). Use only
+synthetic `AI-EVAL-BAR-<run>` Items in DEV, created in the PWA or by an
+approved `add_bottles` draft. Bottles cannot be deleted, so clean up by marking
+them Removed. Server rules are covered deterministically by
+`neon/tests/my_bar.sql`, `tests/lib/boozer-mcp-bar.test.ts` and
+`tests/lib/purchase-links.test.ts`; those tests are not conversational
+evidence.
 
 ## Future automation
 

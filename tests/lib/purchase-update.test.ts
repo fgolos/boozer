@@ -13,20 +13,54 @@ vi.mock('@/lib/neon/server', () => ({
 }))
 vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath }))
 
-it('rejects a duplicate inline item before creating even the store', async () => {
-  mocks.getUser.mockResolvedValue({ id: 'owner' })
-  const query = {
-    select: () => query,
-    eq: () => query,
+function catalogQueries(saved: unknown) {
+  const items = {
+    select: () => items,
+    eq: () => items,
     ilike: async () => ({ data: [{ id: 'one', name: 'Campari Bitter' }] }),
   }
-  mocks.from.mockReturnValue(query)
-  const result = await createPurchase({
-    purchased_at: '2026-12-27', quantity: 1, unit_price_eur: 20,
-    new_item_name: ' campari   BITTER ', new_item_category: 'Aperitif', new_store_name: 'New Store',
-  })
+  const purchases = { select: () => purchases, eq: () => purchases, maybeSingle: async () => ({ data: saved, error: null }) }
+  mocks.from.mockImplementation((table: string) => (table === 'items' ? items : purchases))
+}
+
+const newItemPurchase = {
+  id: 'purchase', purchased_at: '2026-12-27', quantity: 1, unit_price_eur: 20,
+  new_item_name: ' campari   BITTER ', new_item_category: 'Aperitif', new_store_name: 'New Store',
+}
+
+it('rejects a duplicate inline item before creating even the store', async () => {
+  mocks.getUser.mockResolvedValue({ id: 'owner' })
+  catalogQueries(null)
+  const result = await createPurchase(newItemPurchase)
   expect(result).toMatchObject({ success: false, error: expect.stringContaining('already exists') })
-  expect(mocks.from.mock.calls).toEqual([['items']])
+  expect(mocks.from.mock.calls).toEqual([['purchases'], ['items']])
+  expect(mocks.rpc).not.toHaveBeenCalled()
+})
+
+it('replays a saved new-item purchase instead of rejecting the Item it created', async () => {
+  vi.resetAllMocks()
+  mocks.getUser.mockResolvedValue({ id: 'owner' })
+  catalogQueries({ id: 'purchase' })
+  mocks.rpc.mockResolvedValue({ data: { id: 'purchase', store_id: 'store', item_id: 'item', bar_bottle_count: 0 }, error: null })
+  expect(await createPurchase(newItemPurchase)).toMatchObject({ success: true })
+  expect(mocks.from.mock.calls).toEqual([['purchases']])
+  expect(mocks.rpc).toHaveBeenCalledOnce()
+})
+
+it('creates the purchase and its My Bar bottles in one atomic request', async () => {
+  vi.resetAllMocks()
+  mocks.getUser.mockResolvedValue({ id: 'owner' })
+  mocks.rpc.mockResolvedValue({ data: { id: 'purchase', store_id: 'store', item_id: 'item', bar_bottle_count: 2 }, error: null })
+  const result = await createPurchase({
+    id: 'purchase', bar_quantity: 2, store_id: 'store', item_id: 'item', purchased_at: '2026-12-27', quantity: 3, unit_price_eur: 20,
+  })
+  expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith('create_purchase_atomic', {
+    p_id: 'purchase',
+    p_purchase: { store_id: 'store', item_id: 'item', purchased_at: '2026-12-27', quantity: 3, unit_price_eur: 20, user_id: 'owner' },
+    p_bar_quantity: 2,
+  })
+  expect(result).toMatchObject({ success: true, data: { bar_bottle_count: 2 } })
+  expect(mocks.revalidatePath).toHaveBeenCalledWith('/bar')
 })
 
 describe('updatePurchase', () => {

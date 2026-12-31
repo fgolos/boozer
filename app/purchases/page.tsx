@@ -3,6 +3,7 @@ import type { Metadata } from 'next'
 import { createClient, getUser } from '@/lib/neon/server'
 import PageHeader from '@/components/PageHeader'
 import BottomNav from '@/components/BottomNav'
+import HeaderAdd from '@/components/HeaderAdd'
 import { Suspense } from 'react'
 import PurchasesSearchList from './PurchasesSearchList'
 import { ROUTES } from '@/lib/routes'
@@ -24,7 +25,7 @@ export default async function PurchasesPage() {
 
   return (
     <div className="min-h-screen pb-bottom-nav">
-      <PageHeader title="Purchases" email={user.email} />
+      <PageHeader title="Purchases" email={user.email} action={<HeaderAdd kind="purchase" />} />
 
       <main className="mx-auto max-w-2xl px-4 pt-4 has-[table]:max-w-6xl">
         <Suspense>

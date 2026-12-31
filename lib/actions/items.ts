@@ -160,6 +160,20 @@ export async function deleteItem(id: string): Promise<ActionResult> {
     }
   }
 
+  const { count: bottles, error: bottleError } = await db
+    .from('bar_bottles')
+    .select('id', { count: 'exact', head: true })
+    .eq('item_id', id)
+
+  if (bottleError) return { success: false, error: bottleError.message }
+
+  if (bottles && bottles > 0) {
+    return {
+      success: false,
+      error: `Cannot delete: this item is tracked in My Bar (${bottles} bottle(s), including finished or removed ones).`,
+    }
+  }
+
   const { error } = await db
     .from('items')
     .delete()
@@ -173,7 +187,7 @@ export async function deleteItem(id: string): Promise<ActionResult> {
     if (isReferenceError) {
       return {
         success: false,
-        error: 'Cannot delete: this item is still referenced by purchases. Delete or reassign those purchases first.',
+        error: 'Cannot delete: this item is still referenced by purchases or My Bar bottles.',
       }
     }
     return { success: false, error: error.message }

@@ -37,6 +37,8 @@ type CreateProps = BaseProps & {
 type EditProps = BaseProps & {
   mode: 'edit'
   purchase: Purchase
+  /** My Bar bottles linked to this purchase; deleting the purchase keeps them, unlinked. */
+  linkedBottles?: number
 }
 
 type Props = CreateProps | EditProps
@@ -94,6 +96,10 @@ export default function PurchaseForm(props: Props) {
   const [error, setError] = useState<string | null>(null)
   const [wishlistRemovalError, setWishlistRemovalError] = useState<string | null>(null)
   const [removeFromWishlist, setRemoveFromWishlist] = useState(true)
+  const [addToBar, setAddToBar] = useState(true)
+  // Follows the purchase quantity until the owner sets a smaller number of bottles.
+  const [barCount, setBarCount] = useState<string | null>(null)
+  const purchaseId = useRef<string | null>(null)
 
   const effectiveNearbyStore =
     !isEdit && useNearbyStorePrefill && !preStoreId && !store && !pendingStoreName?.trim()
@@ -284,6 +290,7 @@ export default function PurchaseForm(props: Props) {
     ? (selectedItem ? (selectedItem.category || 'Existing') : 'New')
     : null
   const itemStatusTone = selectedItem ? 'muted' as const : 'new' as const
+  const quantityValue = /^\d+$/.test(quantity.trim()) ? parseInt(quantity.trim(), 10) : 0
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -324,12 +331,19 @@ export default function PurchaseForm(props: Props) {
     }
 
     const parsedQuantity = parseInt(quantity.trim(), 10)
+    const barQuantity = !isEdit && addToBar ? Number(barCount ?? parsedQuantity) : 0
+    if (!isEdit && addToBar && (!/^\d+$/.test(String(barCount ?? parsedQuantity).trim()) || barQuantity > parsedQuantity)) {
+      return invalid('bar-count', `My Bar bottles must be a whole number from 0 to ${parsedQuantity}.`)
+    }
 
     setSaving(true)
     setError(null)
 
     if (!isEdit) {
+      purchaseId.current ??= crypto.randomUUID()
       const result = await createPurchase({
+        id: purchaseId.current,
+        bar_quantity: barQuantity,
         ...(selectedStore ? { store_id: selectedStore.id } : {
           new_store_name: pendingStoreName!.trim(),
           new_store_geo_lat: newStoreGeo?.geo_lat ?? null,
@@ -350,6 +364,9 @@ export default function PurchaseForm(props: Props) {
               new_item_category: newItemCategory.trim(),
             }
           : {}),
+      }).catch((error: unknown) => {
+        console.error('Could not confirm purchase save', error)
+        return { success: false as const, error: 'Could not confirm the save. Saving again will not create a duplicate.' }
       })
 
       if (!result.success) {
@@ -410,7 +427,10 @@ export default function PurchaseForm(props: Props) {
 
   const handleDelete = async () => {
     if (!isEdit || !purchase || saving || deleting) return
-    if (!confirm('Delete this purchase?')) return
+    const linked = props.mode === 'edit' ? props.linkedBottles ?? 0 : 0
+    if (!confirm(linked
+      ? `Delete this purchase? Its ${linked} My Bar bottle${linked === 1 ? '' : 's'} will stay in My Bar without a purchase link.`
+      : 'Delete this purchase?')) return
     setError(null)
     setDeleting(true)
     const result = await deletePurchase(purchase.id).catch((error: unknown) => {
@@ -705,6 +725,35 @@ export default function PurchaseForm(props: Props) {
           )}
         </div>
       </details>
+
+      {!isEdit && (
+        <div>
+          <label htmlFor={`${id}-bar`} className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-ink-muted">
+            <input
+              id={`${id}-bar`}
+              type="checkbox"
+              checked={addToBar}
+              onChange={(e) => setAddToBar(e.target.checked)}
+              className="ui-focus size-4 accent-brand"
+            />
+            Add to My Bar
+          </label>
+          {addToBar && (quantityValue > 1 || barCount !== null) && (
+            <div className="flex items-center gap-2 pl-6 text-sm text-ink-muted">
+              <Label htmlFor={`${id}-bar-count`}>Sealed bottles</Label>
+              <Input
+                id={`${id}-bar-count`}
+                type="text"
+                inputMode="numeric"
+                value={barCount ?? String(quantityValue)}
+                onChange={(e) => setBarCount(e.target.value)}
+                className="w-16 text-center"
+              />
+              <span>of {quantityValue || '?'}</span>
+            </div>
+          )}
+        </div>
+      )}
 
       {wishlist && (
         <label htmlFor={`${id}-remove-wish`} className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-ink-muted">

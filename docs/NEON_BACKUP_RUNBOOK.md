@@ -194,7 +194,7 @@ npm run db:restore -- -RefreshDev -ConfirmRestore
 ```
 
 The command backs up PROD and DEV locally, then replaces DEV stores, items,
-purchases, wishlist and aliases with the PROD backup, remapping ownership to
+purchases, wishlist, aliases and My Bar bottles with the PROD backup, remapping ownership to
 the existing DEV owner. DEV drafts are deleted; PROD drafts, approvals, Auth
 data and MCP bindings are not imported. DEV Auth, owner and MCP binding remain
 in place. PROD is read only. The command aborts if the DEV data changed after
@@ -203,6 +203,17 @@ counters are advanced transactionally rather than copied from PROD. On a
 disposable DEV child, 425 PROD purchases were imported while the DEV owner
 was retained; stale safety and schema mismatch cases were rejected. A synthetic
 PostgreSQL test also checks DEV MCP binding and Auth isolation.
+
+### My Bar table (#90)
+
+Since migration `20261231_my_bar.sql`, archive restore and PROD-to-DEV refresh
+also cover `public.bar_bottles`, with owner remapping and row-fingerprint
+verification like the other application tables. Both sides must have the
+migration: until Production is migrated, a refresh stops with "Backup is
+missing table public.bar_bottles" before changing DEV, so migrate Production
+first. An archive taken before the migration can only be restored into a
+database without the migration, using the recovery scripts from before #90.
+Full-database backups need no change.
 
 ### Diagnostic restore into an empty database
 
