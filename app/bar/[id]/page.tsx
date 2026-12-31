@@ -6,14 +6,13 @@ import PageHeader from '@/components/PageHeader'
 import ScoutLink from '@/components/ScoutLink'
 import { Badge } from '@/components/ui/Badge'
 import { ButtonLink } from '@/components/ui/Button'
-import { PageContainer } from '@/components/ui/Surfaces'
 import { BAR_BOTTLE_SELECT, purchaseLabel, type BarBottle } from '@/lib/bar'
 import { ROUTES, route } from '@/lib/routes'
 import { loginPath, safeNext } from '@/lib/auth-next'
 import { isPurchaseId as isUuid } from '@/lib/mcp/purchase-links'
 import { itemNameKey } from '@/lib/purchase-item'
 import { loadWishlistEntries } from '@/lib/wishlist-server'
-import { StatusBadge } from '../BarList'
+import { StatusBadge } from '../BottleLabels'
 import BottleForm from './BottleForm'
 import WishlistButton from './WishlistButton'
 
@@ -63,33 +62,31 @@ export default async function BottlePage({
           {backLabel(back)}
         </ButtonLink>
       )} />
-      <PageContainer className="space-y-4">
-        <div className="space-y-2">
-          <h1 className="wrap-anywhere text-xl font-bold">
-            <Link href={route.itemDetail(item.id, self)} className="ui-focus rounded hover:underline">{item.name}</Link>
-          </h1>
-          <div className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
-            <StatusBadge status={bottle.status} />
-            <Badge tone="brand" className="wrap-anywhere">{item.category}</Badge>
-          </div>
-          {purchase && (
-            <p className="text-sm text-ink-muted">
-              Purchase:{' '}
-              <Link href={route.purchaseEdit(purchase.id, self)} className="ui-focus rounded font-medium text-brand-strong underline underline-offset-2">
-                {purchaseLabel(purchase)}
-              </Link>
-            </p>
-          )}
-          <div className="grid grid-cols-2 gap-2">
-            <ScoutLink href={route.scout(item.name, { returnTo: self })}
-              className="ui-focus flex min-h-11 items-center justify-center rounded-xl bg-brand-soft px-2 text-center text-sm font-semibold text-brand-strong">
-              Find prices
-            </ScoutLink>
-            <WishlistButton name={item.name} listed={listed} />
-          </div>
+      <div className="mx-auto max-w-lg space-y-2 px-4 pt-4">
+        <h1 className="wrap-anywhere text-xl font-bold">
+          <Link href={route.itemDetail(item.id, self)} className="ui-focus rounded hover:underline">{item.name}</Link>
+        </h1>
+        <div className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
+          <StatusBadge status={bottle.status} />
+          <Badge tone="brand" className="wrap-anywhere">{item.category}</Badge>
         </div>
-        <BottleForm key={bottle.updated_at} bottle={bottle} back={back} />
-      </PageContainer>
+        {purchase && (
+          <p className="text-sm text-ink-muted">
+            Purchase:{' '}
+            <Link href={route.purchaseEdit(purchase.id, self)} className="ui-focus rounded font-medium text-brand-strong underline underline-offset-2">
+              {purchaseLabel(purchase)}
+            </Link>
+          </p>
+        )}
+        <div className="grid grid-cols-2 gap-2 pt-1">
+          <ScoutLink href={route.scout(item.name, { returnTo: self })}
+            className="ui-focus flex min-h-11 items-center justify-center rounded-xl bg-brand-soft px-2 text-center text-sm font-semibold text-brand-strong">
+            Find prices
+          </ScoutLink>
+          <WishlistButton name={item.name} listed={listed} />
+        </div>
+      </div>
+      <BottleForm key={bottle.updated_at} bottle={bottle} back={back} />
     </div>
   )
 }

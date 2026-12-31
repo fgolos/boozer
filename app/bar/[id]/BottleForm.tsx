@@ -115,7 +115,7 @@ export default function BottleForm({ bottle, back }: { bottle: BarBottle; back: 
       {state.status === 'removed' && (
         <Field id={`${id}-reason`} label={<>Reason <span className="font-normal">(optional)</span></>}>
           <Textarea id={`${id}-reason`} rows={2} maxLength={1000} value={state.removal_note ?? ''}
-            placeholder="e.g. Gave it away, broken"
+            placeholder="e.g. Broken, given away"
             onChange={(e) => setState({ ...state, removal_note: e.target.value })} />
         </Field>
       )}

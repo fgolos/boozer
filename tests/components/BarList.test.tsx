@@ -2,15 +2,14 @@ import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import BarList from '@/app/bar/BarList'
-import type { BarBottle } from '@/lib/bar'
+import { localDate, type BarBottle } from '@/lib/bar'
 
-const mocks = vi.hoisted(() => ({ updateBottle: vi.fn(), refresh: vi.fn() }))
+const mocks = vi.hoisted(() => ({ updateBottle: vi.fn(), getBottle: vi.fn() }))
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ refresh: mocks.refresh }),
   useSearchParams: () => new URLSearchParams(),
 }))
-vi.mock('@/lib/actions/bar', () => ({ updateBottle: mocks.updateBottle }))
+vi.mock('@/lib/actions/bar', () => ({ updateBottle: mocks.updateBottle, getBottle: mocks.getBottle }))
 
 const jameson = { id: 'item-j', name: 'Jameson', category: 'Whiskey' }
 const campari = { id: 'item-c', name: 'Campari', category: 'Aperitif' }
@@ -32,7 +31,9 @@ const bottles = [
 
 beforeEach(() => {
   mocks.updateBottle.mockReset()
-  mocks.refresh.mockReset()
+  mocks.getBottle.mockReset()
+  vi.restoreAllMocks()
+  window.history.replaceState(null, '', '/bar')
 })
 
 describe('My Bar list', () => {
@@ -52,6 +53,7 @@ describe('My Bar list', () => {
     await user.click(screen.getByRole('button', { name: 'Out of stock' }))
     expect(screen.queryByText('Campari')).toBeNull()
     expect(screen.getByText('Tanqueray')).toBeTruthy()
+    expect(screen.getByText('1 item out of stock')).toBeTruthy()
     expect(window.location.search).toBe('?filter=out')
   })
 
@@ -76,17 +78,95 @@ describe('My Bar list', () => {
     expect(mocks.updateBottle).toHaveBeenLastCalledWith('b3', { status: 'sealed', opened_at: null, finished_at: null, removal_note: null }, 'v-b3-2')
   })
 
-  it('asks for an optional reason before removing and reports a conflict', async () => {
+  it('changes any other state from an accessible menu that returns focus to its button', async () => {
+    const user = userEvent.setup()
+    mocks.updateBottle.mockResolvedValueOnce({ success: true, data: { ...bottles[2], status: 'low', updated_at: 'v-b3-2' } })
+    render(<BarList bottles={bottles} />)
+    const trigger = screen.getByRole('button', { name: 'Change state: Campari' })
+    expect(trigger.getAttribute('aria-haspopup')).toBe('menu')
+
+    await user.click(trigger)
+    const menu = screen.getByRole('menu', { name: 'Change state: Campari' })
+    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Open', 'Low', 'Finished', 'Remove…'])
+    expect(document.activeElement?.textContent).toBe('Open')
+    await user.keyboard('{ArrowUp}')
+    expect(document.activeElement?.textContent).toBe('Remove…')
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(document.activeElement).toBe(trigger)
+
+    await user.keyboard('{Enter}')
+    await user.keyboard('{ArrowDown}{Enter}')
+    expect(mocks.updateBottle).toHaveBeenCalledWith('b3', { status: 'low', opened_at: null, finished_at: null, removal_note: null }, 'v-b3')
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect((await screen.findByRole('status')).textContent).toContain('Campari: Low')
+  })
+
+  it('opens a single search match even after its group was collapsed', async () => {
+    const user = userEvent.setup()
+    render(<BarList bottles={bottles} />)
+    const group = screen.getByRole('button', { name: /^Jameson/ })
+    if (group.getAttribute('aria-expanded') === 'true') await user.click(group)
+    expect(group.getAttribute('aria-expanded')).toBe('false')
+
+    await user.type(screen.getByRole('searchbox', { name: 'Search My Bar by name or category' }), 'jame')
+    expect(group.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByText('2 of 3 bottles in stock')).toBeTruthy()
+    await user.click(group)
+    expect(group.getAttribute('aria-expanded')).toBe('false')
+    await user.type(screen.getByRole('searchbox'), 's')
+    expect(group.getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('asks for an optional reason before removing, and retries a conflict from the stored bottle', async () => {
     const user = userEvent.setup()
     mocks.updateBottle.mockResolvedValueOnce({ success: false, error: 'This bottle changed elsewhere. Check its current state and try again.' })
+    mocks.getBottle.mockResolvedValueOnce({ success: true, data: { ...bottles[2], status: 'open', opened_at: '2026-02-01', updated_at: 'v-b3-9' } })
     render(<BarList bottles={bottles} />)
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Change state: Campari' }), 'removed')
+    await user.click(screen.getByRole('button', { name: 'Change state: Campari' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Remove…' }))
     expect(mocks.updateBottle).not.toHaveBeenCalled()
     await user.type(screen.getByLabelText('Reason for removing (optional)'), ' Broken ')
     await user.click(screen.getByRole('button', { name: 'Remove' }))
     expect(mocks.updateBottle).toHaveBeenCalledWith('b3', { status: 'removed', opened_at: null, finished_at: null, removal_note: 'Broken' }, 'v-b3')
     expect((await screen.findByRole('alert')).textContent).toContain('This bottle changed elsewhere')
-    expect(mocks.refresh).toHaveBeenCalled()
+    expect(mocks.getBottle).toHaveBeenCalledWith('b3')
+    expect(screen.getByRole('button', { name: 'Mark low: Campari' })).toBeTruthy()
+
+    mocks.updateBottle.mockResolvedValueOnce({ success: true, data: { ...bottles[2], status: 'removed', removal_note: 'Broken', updated_at: 'v-b3-10' } })
+    await user.click(screen.getByRole('button', { name: 'Remove' }))
+    expect(mocks.updateBottle).toHaveBeenLastCalledWith('b3', { status: 'removed', opened_at: '2026-02-01', finished_at: null, removal_note: 'Broken' }, 'v-b3-9')
+    expect((await screen.findByRole('status')).textContent).toContain('Campari: Removed')
+    expect(screen.queryByLabelText('Reason for removing (optional)')).toBeNull()
+  })
+
+  it('keeps a change that saved before its response was lost', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    mocks.updateBottle.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    mocks.getBottle.mockResolvedValueOnce({ success: true, data: { ...bottles[2], status: 'open', opened_at: localDate(), updated_at: 'v-b3-2' } })
+    render(<BarList bottles={bottles} />)
+    await user.click(screen.getByRole('button', { name: 'Open: Campari' }))
+    expect((await screen.findByRole('status')).textContent).toContain('Campari: Open')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Mark low: Campari' }).disabled).toBe(false)
+  })
+
+  it('reports an interrupted change that did not save and lets the owner retry', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    mocks.updateBottle.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    mocks.getBottle.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    render(<BarList bottles={bottles} />)
+    const open = screen.getByRole<HTMLButtonElement>('button', { name: 'Open: Campari' })
+    await user.click(open)
+    expect((await screen.findByRole('alert')).textContent).toContain('Could not confirm the change')
+    expect(open.disabled).toBe(false)
+
+    mocks.updateBottle.mockResolvedValueOnce({ success: true, data: { ...bottles[2], status: 'open', opened_at: '2026-02-01', updated_at: 'v-b3-2' } })
+    await user.click(open)
+    expect(mocks.updateBottle).toHaveBeenCalledTimes(2)
+    expect(mocks.updateBottle).toHaveBeenLastCalledWith('b3', expect.objectContaining({ status: 'open' }), 'v-b3')
   })
 
   it('offers a first bottle when My Bar is empty', () => {

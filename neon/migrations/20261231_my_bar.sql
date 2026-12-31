@@ -323,11 +323,12 @@ begin
    if u ? 'status' then
     v_status:=u->>'status';
     if v_status is null or v_status not in ('sealed','open','low','finished','removed') then raise exception 'Invalid bottle status'; end if;
-    -- Automatic dates follow the action; an unknown opening date is never invented for Low.
+    -- Automatic dates follow the action: opening a sealed bottle stamps today, while reopening
+    -- keeps its known opening date or leaves it unknown; an unknown date is never invented.
     if v_status is distinct from b->>'status' then
      a:=a||case v_status
       when 'sealed' then jsonb_build_object('status',v_status,'opened_at',null,'finished_at',null,'removal_note',null)
-      when 'open' then jsonb_build_object('status',v_status,'opened_at',coalesce(nullif(b->'opened_at','null'::jsonb),to_jsonb(current_date)),'finished_at',null,'removal_note',null)
+      when 'open' then jsonb_build_object('status',v_status,'opened_at',case when b->>'status'='sealed' then to_jsonb(current_date) else b->'opened_at' end,'finished_at',null,'removal_note',null)
       when 'low' then jsonb_build_object('status',v_status,'finished_at',null,'removal_note',null)
       when 'finished' then jsonb_build_object('status',v_status,'finished_at',to_jsonb(current_date),'removal_note',null)
       else jsonb_build_object('status',v_status,'finished_at',null) end;
