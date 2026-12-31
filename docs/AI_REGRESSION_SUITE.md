@@ -579,9 +579,9 @@ Independent evidence (detail in
 
 ## My Bar cases (#90)
 
-A42–A51 cover protocol `0.6.0` and MCP `0.5.0`. They are NOT RUN: they need
-the DEV migration, the merged server and a separately approved DEV plugin
-release (see [BOOZER_PLUGIN_RELEASE.md](BOOZER_PLUGIN_RELEASE.md)). Use only
+A42–A51 cover protocol `0.6.0` and MCP `0.5.0`. The DEV database migration
+and server deployment (#91) are complete. These cases are NOT RUN pending
+a separately approved DEV plugin release (see [BOOZER_PLUGIN_RELEASE.md](BOOZER_PLUGIN_RELEASE.md)). Use only
 synthetic `AI-EVAL-BAR-<run>` Items in DEV, created in the PWA or by an
 approved `add_bottles` draft. Bottles cannot be deleted, so clean up by marking
 them Removed. Server rules are covered deterministically by

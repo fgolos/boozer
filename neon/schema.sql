@@ -57,6 +57,28 @@ create table public.wishlist_entries (
   updated_at timestamptz not null default now()
 );
 
+-- Keep this definition in sync with the upgrade in 20261231_my_bar.sql.
+create table public.bar_bottles (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  -- No cascade: an Item still referenced by bottles cannot be deleted.
+  item_id uuid not null references public.items(id),
+  purchase_id uuid references public.purchases(id) on delete set null,
+  volume_ml integer check (volume_ml > 0),
+  status text not null default 'sealed' check (status in ('sealed', 'open', 'low', 'finished', 'removed')),
+  source text not null check (source in ('purchase', 'gift', 'initial')),
+  opened_at date,
+  finished_at date,
+  notes text check (notes is null or (length(notes) <= 4000 and btrim(notes) <> '')),
+  removal_note text check (removal_note is null or (length(removal_note) <= 1000 and btrim(removal_note) <> '')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint bar_bottles_opened_check check (opened_at is null or status <> 'sealed'),
+  constraint bar_bottles_finished_check check (finished_at is null or (status = 'finished' and (opened_at is null or finished_at >= opened_at))),
+  constraint bar_bottles_removal_check check (removal_note is null or status = 'removed'),
+  constraint bar_bottles_gift_check check (source <> 'gift' or purchase_id is null)
+);
+
 create function public.set_updated_at()
 returns trigger language plpgsql as $$
 begin
@@ -107,6 +129,7 @@ alter table public.stores enable row level security;
 alter table public.items enable row level security;
 alter table public.purchases enable row level security;
 alter table public.wishlist_entries enable row level security;
+alter table public.bar_bottles enable row level security;
 
 create policy "select own profile" on public.profiles for select to authenticated using (id = auth.uid());
 create policy "update own profile" on public.profiles for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
@@ -116,6 +139,8 @@ create policy "own purchases" on public.purchases for all to authenticated using
 create policy "own wishlist" on public.wishlist_entries for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 
 revoke all on public.profiles, public.stores, public.items, public.purchases, public.wishlist_entries from public, anonymous;
+-- Grant access only once the My Bar migration installs the link checks and OAuth restriction.
+revoke all on public.bar_bottles from public, anonymous, authenticated;
 grant usage on schema public to authenticated;
 grant select, update on public.profiles to authenticated;
 grant select, insert, update, delete on public.stores, public.items, public.purchases, public.wishlist_entries to authenticated;

@@ -1,6 +1,6 @@
 # Boozer MCP — Neon/Vercel deployment and migration history
 
-> **My Bar (#90, built 2026-12-31, not yet released):** MCP `0.5.0` adds the
+> **My Bar (#90, deployed to DEV 2026-12-31 via #91):** MCP `0.5.0` adds the
 > read-only `get_bar_inventory` tool (twelve tools in total) and the `bottle`
 > kind of `get_management_record`. Import preview contract v6 adds an
 > optional per-line `bar_quantity` (sealed bottles created by the same commit);
