@@ -42,7 +42,7 @@ beforeEach(() => {
 
 it('loads and sorts the complete wishlist across data-fetch batches', async () => {
   const page = await DashboardPage()
-  const panel = page.props.children[1].props.children[1]
+  const panel = page.props.children[1].props.children[0]
   const titles = (panel.props.entries as WishlistEntry[]).map((entry) => entry.text)
   expect(titles).toHaveLength(12)
   expect(titles[0]).toBe('Aardvark')

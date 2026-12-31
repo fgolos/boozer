@@ -1,5 +1,34 @@
 # Boozer plugin release channels
 
+## My Bar protocol 0.6.0 (#90, built 2026-12-31, not published)
+
+**Not published to either channel. Both stay on plugin 1.1.9, protocol
+0.5.3, until the owner approves a release.** The repository skill is
+"Boozer Protocol (Production, v0.6.0)" (46,586 → 53,363 bytes) and needs MCP
+`0.5.0` with migration `20261231_my_bar.sql` (see
+[BOOZER_MCP.md](BOOZER_MCP.md) and
+[CHATGPT_IMPORT.md](CHATGPT_IMPORT.md#my-bar-boozer-protocol-060)). It adds
+the My Bar section, import preview v6 (`bar_quantity`), management preview v5
+(`add_bottles`, `update_bottle`) and the `bottle` record kind.
+`python scripts/build-boozer-plugin.py --check` passes for both channels.
+
+Release order per channel (DEV first, then Production after DEV acceptance):
+
+1. The environment's database has the migration and the deployment serves MCP
+   `0.5.0` (DEV: merged `dev`; Production: owner-approved promotion with a
+   verified backup first).
+2. Build version `1.1.10` with `--channel dev` or `--channel prod` from the
+   channel's fresh 1.1.9 export after Refresh tools; only both manifest
+   versions and the skill should differ.
+3. Upload it through **More actions → Upload new version**, check the fresh
+   export, then run **Refresh tools** once. Expected: 11 tools become 12.
+   Added: `get_bar_inventory` (read-only, no confirmation). Changed:
+   `get_management_record` (description and `kind` enum gains `bottle`) and
+   the `prepare_import` description; input schemas of all other tools and the
+   three confirmed write tools are unchanged.
+4. Run the My Bar scenarios in [AI_REGRESSION_SUITE.md](AI_REGRESSION_SUITE.md)
+   on DEV (synthetic data only), then the Production read-only checks.
+
 ## Scout Production release 1.1.9 (#45, 2026-12-26)
 
 Executed with owner approval after PR #77. The owner approved DEV technical

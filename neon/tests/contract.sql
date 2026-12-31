@@ -23,5 +23,6 @@ values ('11111111-1111-4111-8111-111111111111', 'dev');
 \ir import_completeness.sql
 \ir analytics_management.sql
 \ir data_revision.sql
+\ir my_bar.sql
 
 rollback;

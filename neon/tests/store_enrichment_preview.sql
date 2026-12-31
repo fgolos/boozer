@@ -33,7 +33,7 @@ begin
     'receipt_total_eur',23);
   d:=boozer_import.prepare_import('dev',p);
   v:=d->'preview';
-  if v->>'contract_version'<>'5' or v->'catalog_changes' is distinct from '{"new_purchases":3,"new_items":1,"new_categories":1,"new_stores":1,"enriched_items":1,"enriched_purchases":1,"enriched_stores":1}'::jsonb then raise exception 'Wrong unique-object summary: %',v->'catalog_changes'; end if;
+  if v->>'contract_version'<>'6' or v->'catalog_changes' is distinct from '{"new_purchases":3,"new_items":1,"new_categories":1,"new_stores":1,"enriched_items":1,"enriched_purchases":1,"enriched_stores":1}'::jsonb then raise exception 'Wrong unique-object summary: %',v->'catalog_changes'; end if;
   if v->'lines'->0->>'new_item'<>'true' or v->'lines'->0->>'new_store'<>'true' or v->'lines'->0->>'new_category'<>'true' or v->'lines'->2->>'new_item'<>'false' or v->'lines'->2->>'new_store'<>'false' or v->'lines'->2->>'new_category'<>'false' then raise exception 'Wrong inline flags'; end if;
   if (select geo_lat from public.stores where id=s) is not null or exists(select 1 from public.stores where name=marker||'_new_store') then raise exception 'Prepare mutated stores'; end if;
   -- Invalid complete/partial coordinates, repeated new store conflicts, wrong mode.

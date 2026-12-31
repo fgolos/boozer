@@ -28,10 +28,16 @@ describe('route helpers', () => {
   })
 
   it('builds query-driven routes with encoded search text', () => {
-    expect(route.homeWithQuery('red wine')).toBe('/?q=red%20wine')
     expect(route.purchasesWithQuery('oak & vanilla')).toBe('/purchases?q=oak%20%26%20vanilla')
     expect(route.storeDetailWithQuery('s1', 'cheap')).toBe('/stores/s1?q=cheap')
     expect(route.itemDetailWithQuery('i1', 'single malt')).toBe('/items/i1?q=single%20malt')
+  })
+
+  it('builds My Bar routes with prefill and return context', () => {
+    expect(route.bottle('b1', '/bar?q=gin')).toBe('/bar/b1?returnTo=%2Fbar%3Fq%3Dgin')
+    expect(route.bottleNew()).toBe('/bar/new')
+    expect(route.bottleNew({ itemId: 'i1', purchaseId: 'p1', returnTo: '/items/i1' }))
+      .toBe('/bar/new?item_id=i1&purchase_id=p1&returnTo=%2Fitems%2Fi1')
   })
 
   it('builds Scout routes that carry only the query to retailers and the context within Boozer', () => {

@@ -64,7 +64,7 @@ begin
     jsonb_build_object('op','update_wish','id',w,'set',jsonb_build_object('notes','updated')),
     jsonb_build_object('op','remove_wish','id',w2)));
   d:=boozer_import.prepare_import('dev',b);v:=d->'preview';
-  if v->>'mode'<>'management' or v->>'contract_version'<>'4' or v->>'change_count'<>'6' or v->'changes'->0->'references'->>'linked_purchases'<>'211' or (v->'changes'->2->'references'->>'after_total_eur')::numeric<>9 then raise exception 'Bad management preview'; end if;
+  if v->>'mode'<>'management' or v->>'contract_version'<>'5' or v->>'change_count'<>'6' or v->'changes'->0->'references'->>'linked_purchases'<>'211' or (v->'changes'->2->'references'->>'after_total_eur')::numeric<>9 then raise exception 'Bad management preview'; end if;
   if (select geo_lat from public.stores where id=s)<>1 or (select name from public.items where id=i)<>marker||'_item' or (select quantity from public.purchases where id=p)<>1 or not exists(select 1 from public.wishlist_entries where id=w2) then raise exception 'Prepare changed records'; end if;
   for bad in select value from jsonb_array_elements(jsonb_build_array(
     b||'{"lines":[]}',jsonb_set(b,'{changes,0,op}','"delete_item"'),

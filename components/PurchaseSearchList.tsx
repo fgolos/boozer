@@ -42,8 +42,6 @@ type Props = {
   sectionActionPlacement?: 'right' | 'afterCount' | 'center'
   sectionCountVariant?: 'text' | 'badge'
   purchaseContext?: PurchaseContext
-  showSectionWhenNoQuery?: boolean
-  gateSectionByResolvedQuery?: boolean
   emptyNoQuery?: ReactNode
   noResultsText?: (query: string) => string
   returnTo?: string
@@ -61,8 +59,6 @@ export default function PurchaseSearchList({
   sectionActionPlacement = 'right',
   sectionCountVariant,
   purchaseContext = 'default',
-  showSectionWhenNoQuery = true,
-  gateSectionByResolvedQuery = false,
   emptyNoQuery,
   noResultsText = (query) => `No purchases found for "${query}"`,
   returnTo,
@@ -76,7 +72,6 @@ export default function PurchaseSearchList({
   const [inputValue, setInputValue] = useState(q)
   const deferredInput = useDeferredValue(inputValue)
   const [results, setResults] = useState<Purchase[]>(() => (hasQuery ? [] : initialPurchases))
-  const [resolvedQuery, setResolvedQuery] = useState('')
   const [loading, setLoading] = useState(() => hasQuery)
   const [revision, setRevision] = useState(0)
   const [searchError, setSearchError] = useState(false)
@@ -136,7 +131,6 @@ export default function PurchaseSearchList({
 
       if (!searchQuery) {
         setResults(initialPurchases)
-        setResolvedQuery('')
         setLoading(false)
         return
       }
@@ -162,7 +156,6 @@ export default function PurchaseSearchList({
       }
 
       setResults(nextResults)
-      setResolvedQuery(searchQuery)
       setLoading(false)
     }, 300)
 
@@ -283,10 +276,6 @@ export default function PurchaseSearchList({
   }
 
   const showSearch = hasQuery || canSearch
-  const showSectionBase = showSectionWhenNoQuery || hasQuery
-  const showSection =
-    showSectionBase
-    && (!gateSectionByResolvedQuery || !hasQuery || resolvedQuery === normalizedQuery)
   const title = typeof sectionTitle === 'function' ? sectionTitle(hasQuery) : sectionTitle
   const viewToggle = (
     <div className="inline-flex items-center rounded-lg border border-gray-200 bg-white p-0.5">
@@ -343,55 +332,51 @@ export default function PurchaseSearchList({
 
       {searchError ? <p role="alert" className="text-sm text-red-600 mt-2">Could not refresh search results. Please try again.</p> : null}
 
-      {showSection && (
-        <>
-          <div className={`${showSearch ? 'mt-3' : 'mt-0'} mb-2`}>
-            <SectionHeader
-              title={title}
-              count={results.length}
-              afterCount={afterCountAction}
-              centerAction={centerAction}
-              countVariant={sectionCountVariant}
-              action={rightAction}
-            />
-          </div>
+      <div className={`${showSearch ? 'mt-3' : 'mt-0'} mb-2`}>
+        <SectionHeader
+          title={title}
+          count={results.length}
+          afterCount={afterCountAction}
+          centerAction={centerAction}
+          countVariant={sectionCountVariant}
+          action={rightAction}
+        />
+      </div>
 
-          {baseHref === ROUTES.purchases && Object.keys(purchasePplColorsById).length > 0 && (
-            <div className="mb-2"><PriceTierLegend /></div>
-          )}
+      {baseHref === ROUTES.purchases && Object.keys(purchasePplColorsById).length > 0 && (
+        <div className="mb-2"><PriceTierLegend /></div>
+      )}
 
-          {results.length === 0 && !loading ? (
-            hasQuery ? (
-              <p className="text-sm text-gray-400 text-center py-4">
-                {noResultsText(q)}
-              </p>
-            ) : (
-              emptyNoQuery ?? null
-            )
-          ) : viewMode === 'table' ? (
-            <PurchaseTable
-              purchases={sortedResults}
+      {results.length === 0 && !loading ? (
+        hasQuery ? (
+          <p className="text-sm text-gray-400 text-center py-4">
+            {noResultsText(q)}
+          </p>
+        ) : (
+          emptyNoQuery ?? null
+        )
+      ) : viewMode === 'table' ? (
+        <PurchaseTable
+          purchases={sortedResults}
+          context={purchaseContext}
+          sortKey={sortKey}
+          sortDir={sortDir}
+          onSort={handleSort}
+          returnTo={returnTo}
+          pplColorsById={purchasePplColorsById}
+        />
+      ) : (
+        <div className="space-y-3">
+          {sortedResults.map((purchase) => (
+            <PurchaseCard
+              key={purchase.id}
+              purchase={purchase}
               context={purchaseContext}
-              sortKey={sortKey}
-              sortDir={sortDir}
-              onSort={handleSort}
               returnTo={returnTo}
-              pplColorsById={purchasePplColorsById}
+              pplColor={purchasePplColorsById[purchase.id]}
             />
-          ) : (
-            <div className="space-y-3">
-              {sortedResults.map((purchase) => (
-                <PurchaseCard
-                  key={purchase.id}
-                  purchase={purchase}
-                  context={purchaseContext}
-                  returnTo={returnTo}
-                  pplColor={purchasePplColorsById[purchase.id]}
-                />
-              ))}
-            </div>
-          )}
-        </>
+          ))}
+        </div>
       )}
     </div>
   )

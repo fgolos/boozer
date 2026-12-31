@@ -18,9 +18,10 @@ export default function PageHeader({ title, email, back, action }: Props) {
           {back}
           {title && <h1 className="truncate text-lg font-bold text-ink">{title}</h1>}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1">
           <DevBadge />
-          {email ? <Account email={email} environment={environment} /> : action}
+          {action}
+          {email && <Account email={email} environment={environment} />}
         </div>
       </div>
     </header>

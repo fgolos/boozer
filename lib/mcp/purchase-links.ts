@@ -37,5 +37,14 @@ export function addPurchaseLinks(name: string, args: Record<string, unknown>, da
       data.group_by.length === 0 && Array.isArray(data.rows)) {
     return { ...data, rows: data.rows.map(row => withPurchaseUrl(row, environment)) }
   }
+  if (name === 'get_bar_inventory' && record(data) && Array.isArray(data.items)) {
+    return { ...data, items: data.items.map(item => !record(item) || !Array.isArray(item.bottles) ? item : {
+      ...item,
+      bottles: item.bottles.map(bottle => {
+        const url = record(bottle) ? purchaseUrl(environment, bottle.purchase_id) : null
+        return url ? { ...bottle, purchase_url: url } : bottle
+      }),
+    }) }
+  }
   return data
 }

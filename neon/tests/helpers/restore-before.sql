@@ -18,7 +18,7 @@ begin
 end $restore$;
 
 lock table public.profiles, public.stores, public.items, public.purchases,
-  public.wishlist_entries, boozer_import.owner_binding, boozer_import.drafts,
+  public.wishlist_entries, public.bar_bottles, boozer_import.owner_binding, boozer_import.drafts,
   boozer_import.aliases, boozer_mcp.binding in access exclusive mode;
 
 do $restore$
@@ -31,9 +31,9 @@ begin
      or (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
          where (n.nspname, c.relname) in (
            ('public','profiles'), ('public','stores'), ('public','items'), ('public','purchases'),
-           ('public','wishlist_entries'), ('boozer_import','owner_binding'),
+           ('public','wishlist_entries'), ('public','bar_bottles'), ('boozer_import','owner_binding'),
            ('boozer_import','drafts'), ('boozer_import','aliases')
-         ) and c.relrowsecurity) <> 8
+         ) and c.relrowsecurity) <> 9
      or has_schema_privilege('anonymous', 'boozer_import', 'usage')
      or has_schema_privilege('authenticated', 'boozer_import', 'usage') then
     raise exception 'Target owner, RLS or MCP state is unsafe';
@@ -43,4 +43,4 @@ end $restore$;
 create temporary table restore_profiles (like public.profiles including defaults) on commit drop;
 create temporary table restore_binding (like boozer_import.owner_binding including defaults) on commit drop;
 truncate table public.stores, public.items, public.purchases, public.wishlist_entries,
-  boozer_import.drafts, boozer_import.aliases;
+  public.bar_bottles, boozer_import.drafts, boozer_import.aliases;

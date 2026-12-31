@@ -6,6 +6,7 @@ create temporary table migration_fingerprints on commit drop as
   union all select 'items', count(*), md5(coalesce(string_agg((to_jsonb(t)-'user_id')::text, '|' order by id), '')) from public.items t
   union all select 'purchases', count(*), md5(coalesce(string_agg((to_jsonb(t)-'user_id')::text, '|' order by id), '')) from public.purchases t
   union all select 'wishlist', count(*), md5(coalesce(string_agg((to_jsonb(t)-'user_id')::text, '|' order by id), '')) from public.wishlist_entries t
+  union all select 'bar bottles', count(*), md5(coalesce(string_agg((to_jsonb(t)-'user_id')::text, '|' order by id), '')) from public.bar_bottles t
   union all select 'aliases', count(*), md5(coalesce(string_agg((to_jsonb(t)-'owner_id')::text, '|' order by store_id, alias_key), '')) from boozer_import.aliases t
   union all select 'closed drafts', count(*), md5(coalesce(string_agg((to_jsonb(t)-'owner_id')::text, '|' order by id), '')) from boozer_import.drafts t where status <> 'open';
 
@@ -22,6 +23,7 @@ begin
      or exists (select from public.items where user_id <> source_owner)
      or exists (select from public.purchases where user_id <> source_owner)
      or exists (select from public.wishlist_entries where user_id <> source_owner)
+     or exists (select from public.bar_bottles where user_id <> source_owner)
      or exists (select from boozer_import.drafts where owner_id <> source_owner)
      or exists (select from boozer_import.aliases where owner_id <> source_owner) then
     raise exception 'Source ownership mismatch';
@@ -32,14 +34,17 @@ begin
   alter table public.items disable trigger items_updated_at;
   alter table public.purchases disable trigger purchases_updated_at;
   alter table public.wishlist_entries disable trigger wishlist_updated_at;
+  alter table public.bar_bottles disable trigger bar_bottles_updated_at;
   update public.stores set user_id = target_owner;
   update public.items set user_id = target_owner;
   update public.purchases set user_id = target_owner;
   update public.wishlist_entries set user_id = target_owner;
+  update public.bar_bottles set user_id = target_owner;
   alter table public.stores enable trigger stores_updated_at;
   alter table public.items enable trigger items_updated_at;
   alter table public.purchases enable trigger purchases_updated_at;
   alter table public.wishlist_entries enable trigger wishlist_updated_at;
+  alter table public.bar_bottles enable trigger bar_bottles_updated_at;
   update boozer_import.drafts set owner_id = target_owner;
   update boozer_import.aliases set owner_id = target_owner;
   update boozer_import.owner_binding set owner_id = target_owner, environment = 'dev';
@@ -61,6 +66,7 @@ create temporary table migration_after on commit drop as
   union all select 'items', count(*), md5(coalesce(string_agg((to_jsonb(t)-'user_id')::text, '|' order by id), '')) from public.items t
   union all select 'purchases', count(*), md5(coalesce(string_agg((to_jsonb(t)-'user_id')::text, '|' order by id), '')) from public.purchases t
   union all select 'wishlist', count(*), md5(coalesce(string_agg((to_jsonb(t)-'user_id')::text, '|' order by id), '')) from public.wishlist_entries t
+  union all select 'bar bottles', count(*), md5(coalesce(string_agg((to_jsonb(t)-'user_id')::text, '|' order by id), '')) from public.bar_bottles t
   union all select 'aliases', count(*), md5(coalesce(string_agg((to_jsonb(t)-'owner_id')::text, '|' order by store_id, alias_key), '')) from boozer_import.aliases t
   union all select 'closed drafts', count(*), md5(coalesce(string_agg((to_jsonb(t)-'owner_id')::text, '|' order by id), '')) from boozer_import.drafts t where id in (select id from migration_original_closed);
 

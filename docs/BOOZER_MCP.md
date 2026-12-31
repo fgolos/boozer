@@ -1,5 +1,19 @@
 # Boozer MCP — Neon/Vercel deployment and migration history
 
+> **My Bar (#90, built 2026-12-31, not yet released):** MCP `0.5.0` adds the
+> read-only `get_bar_inventory` tool (twelve tools in total) and the `bottle`
+> kind of `get_management_record`. Import preview contract v6 adds an
+> optional per-line `bar_quantity` (sealed bottles created by the same commit);
+> management preview contract v5 adds `add_bottles` and `update_bottle`.
+> Context and analytics stay contract v4. The schema change is migration
+> `neon/migrations/20261231_my_bar.sql`; drafts prepared for earlier contracts
+> must be revised before commit. Protocol `0.6.0` is in the repository skill
+> only: publishing it to either plugin channel needs separate owner approval.
+> The published protocol `0.5.3` keeps working against the migrated database
+> (context/analytics stay v4 and `bar_quantity` is optional, so its new drafts
+> commit without bottles), but it cannot read or change My Bar. Production is
+> unchanged. See [CHATGPT_IMPORT.md](CHATGPT_IMPORT.md#my-bar-boozer-protocol-060).
+
 > **Hosting transition (#34, 2026-12-21):** Production remains on Vercel
 > project `boozer`, following `main`. Since 2026-12-22 the stable DEV hostname
 > follows the `dev` branch in that project, and changes reach `main` only after

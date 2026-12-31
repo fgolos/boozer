@@ -10,6 +10,7 @@ begin
      or exists (select from public.items where user_id <> target_owner)
      or exists (select from public.purchases where user_id <> target_owner)
      or exists (select from public.wishlist_entries where user_id <> target_owner)
+     or exists (select from public.bar_bottles where user_id <> target_owner)
      or exists (select from boozer_import.drafts where owner_id <> target_owner)
      or exists (select from boozer_import.aliases where owner_id <> target_owner) then
     raise exception 'Backup owner or environment does not match target';

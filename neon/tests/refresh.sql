@@ -28,6 +28,7 @@ insert into safety_stores select * from public.stores;
 insert into safety_items select * from public.items;
 insert into safety_purchases select * from public.purchases;
 insert into safety_wishlist_entries select * from public.wishlist_entries;
+insert into safety_bar_bottles select * from public.bar_bottles;
 insert into safety_owner_binding select * from boozer_import.owner_binding;
 insert into safety_drafts select * from boozer_import.drafts;
 insert into safety_aliases select * from boozer_import.aliases;
@@ -41,6 +42,9 @@ values ('cccccccc-cccc-4ccc-8ccc-cccccccccccc', :'source_owner', 'Source item', 
 insert into refresh_purchases(id, user_id, store_id, item_id, quantity, unit_price_eur, updated_at)
 values ('dddddddd-dddd-4ddd-8ddd-dddddddddddd', :'source_owner',
         'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 2, 12.34, '2020-01-01');
+insert into refresh_bar_bottles(id, user_id, item_id, purchase_id, source, status, opened_at, updated_at)
+values ('abababab-abab-4bab-8bab-abababababab', :'source_owner', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+        'dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'purchase', 'open', '2020-01-02', '2020-01-03');
 insert into refresh_drafts(id, owner_id, revision, approval_hash, status, payload, preview, receipt)
 values
  ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', :'source_owner', 1, 'source-open', 'open', '{"open":true}', '{}', null),
@@ -55,6 +59,9 @@ begin
   if exists (select from public.wishlist_entries where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')
      or not exists (select from public.purchases where id = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
        and user_id = '99999999-9999-4999-8999-999999999999' and quantity = 2 and unit_price_eur = 12.34 and updated_at = '2020-01-01')
+     or not exists (select from public.bar_bottles where id = 'abababab-abab-4bab-8bab-abababababab'
+       and user_id = '99999999-9999-4999-8999-999999999999' and purchase_id = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
+       and status = 'open' and opened_at = '2020-01-02')
      or not exists (select from boozer_import.drafts where id = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
        and owner_id = '99999999-9999-4999-8999-999999999999' and status = 'discarded'
        and payload = '{}' and preview = '{}' and receipt is null)

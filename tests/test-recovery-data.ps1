@@ -52,13 +52,18 @@ INSERT INTO neon_auth."user" (id,name,email,"emailVerified") VALUES ('11111111-1
 INSERT INTO public.profiles(id) VALUES ('11111111-1111-4111-8111-111111111111');
 INSERT INTO boozer_import.owner_binding(owner_id,environment) VALUES ('11111111-1111-4111-8111-111111111111','prod');
 INSERT INTO public.stores(id,user_id,name) VALUES ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','11111111-1111-4111-8111-111111111111','PROD store');
+INSERT INTO public.items(id,user_id,name,category) VALUES ('abababab-abab-4bab-8bab-abababababab','11111111-1111-4111-8111-111111111111','PROD item','Test');
+INSERT INTO public.purchases(id,user_id,store_id,item_id,quantity,unit_price_eur)
+VALUES ('acacacac-acac-4cac-8cac-acacacacacac','11111111-1111-4111-8111-111111111111','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','abababab-abab-4bab-8bab-abababababab',2,10);
+INSERT INTO public.bar_bottles(id,user_id,item_id,purchase_id,source,status,opened_at)
+VALUES ('adadadad-adad-4dad-8dad-adadadadadad','11111111-1111-4111-8111-111111111111','abababab-abab-4bab-8bab-abababababab','acacacac-acac-4cac-8cac-acacacacacac','purchase','open','2026-01-02');
 INSERT INTO boozer_import.drafts(id,owner_id,revision,approval_hash,status,payload,preview)
 VALUES ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','11111111-1111-4111-8111-111111111111',1,'prod-approval','open','{}','{}');
 INSERT INTO boozer_mcp.binding(environment,owner_id,client_id,resource,enabled)
 VALUES ('prod','11111111-1111-4111-8111-111111111111','prod-client','https://prod.invalid',false);
 '@
   Save-Dump $source
-  Run-Sql 'DELETE FROM public.stores'
+  Run-Sql 'DELETE FROM public.bar_bottles; DELETE FROM public.purchases; DELETE FROM public.items; DELETE FROM public.stores'
   & pg_dump --format=custom --no-owner --exclude-table-data=public.data_revisions "--file=$emptySource"
   if ($LASTEXITCODE -ne 0) { throw 'Fixture backup without revision metadata failed.' }
   Run-Sql @'
@@ -70,6 +75,8 @@ INSERT INTO neon_auth."user" (id,name,email,"emailVerified") VALUES ('22222222-2
 INSERT INTO public.profiles(id) VALUES ('22222222-2222-4222-8222-222222222222');
 INSERT INTO boozer_import.owner_binding(owner_id,environment) VALUES ('22222222-2222-4222-8222-222222222222','dev');
 INSERT INTO public.wishlist_entries(id,user_id,text) VALUES ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','22222222-2222-4222-8222-222222222222','Old DEV');
+INSERT INTO public.items(id,user_id,name,category) VALUES ('aeaeaeae-aeae-4eae-8eae-aeaeaeaeaeae','22222222-2222-4222-8222-222222222222','Old DEV item','Test');
+INSERT INTO public.bar_bottles(user_id,item_id,source,notes) VALUES ('22222222-2222-4222-8222-222222222222','aeaeaeae-aeae-4eae-8eae-aeaeaeaeaeae','gift','Old DEV bottle');
 INSERT INTO boozer_mcp.binding(environment,owner_id,client_id,resource,enabled)
 VALUES ('dev','22222222-2222-4222-8222-222222222222','dev-client','https://dev.invalid',true);
 '@
@@ -84,9 +91,12 @@ SELECT (SELECT count(*) FROM public.stores WHERE name='PROD store' AND user_id='
        (SELECT count(*) FROM neon_auth."user" WHERE id='22222222-2222-4222-8222-222222222222')||'|'||
        (SELECT count(*) FROM boozer_import.drafts)||'|'||
        (SELECT count(*) FROM boozer_mcp.binding WHERE environment='dev' AND client_id='dev-client' AND enabled)||'|'||
-       (SELECT count(*) FROM public.wishlist_entries)
+       (SELECT count(*) FROM public.wishlist_entries)||'|'||
+       (SELECT count(*) FROM public.bar_bottles)||'|'||
+       (SELECT count(*) FROM public.bar_bottles WHERE id='adadadad-adad-4dad-8dad-adadadadadad' AND user_id='22222222-2222-4222-8222-222222222222'
+          AND purchase_id='acacacac-acac-4cac-8cac-acacacacacac' AND status='open' AND opened_at='2026-01-02')
 '@
-  if ($result -ne '1|1|0|1|0') { throw "Refresh result mismatch: $result" }
+  if ($result -ne '1|1|0|1|0|1|1') { throw "Refresh result mismatch: $result" }
 
   Save-Dump $current
   Run-Sql 'UPDATE public.data_revisions SET revision = revision + 1'
@@ -115,9 +125,11 @@ SELECT (SELECT count(*) FROM public.stores WHERE name='PROD store' AND user_id='
   $result = Get-Scalar @'
 SELECT (SELECT count(*) FROM public.wishlist_entries WHERE text='Old DEV')||'|'||
        (SELECT count(*) FROM public.stores)||'|'||
-       (SELECT count(*) FROM neon_auth."user" WHERE id='22222222-2222-4222-8222-222222222222')
+       (SELECT count(*) FROM neon_auth."user" WHERE id='22222222-2222-4222-8222-222222222222')||'|'||
+       (SELECT count(*) FROM public.bar_bottles WHERE notes='Old DEV bottle')||'|'||
+       (SELECT count(*) FROM public.bar_bottles)
 '@
-  if ($result -ne '1|0|1') { throw "Archive restore result mismatch: $result" }
+  if ($result -ne '1|0|1|1|1') { throw "Archive restore result mismatch: $result" }
   $revisionBefore = [long](Get-Scalar 'select revision from public.data_revisions')
   Run-Sql 'UPDATE public.data_revisions SET revision = 1000000'
   Save-Dump $highRevisionSource
@@ -158,7 +170,7 @@ UPDATE public.data_revisions SET revision = 9223372036854775806;
       (Get-Scalar 'select revision from public.data_revisions') -ne '9223372036854775806') {
     throw 'Revision overflow did not roll back data and metadata together.'
   }
-  Write-Host 'PASS: refresh isolation, stale safety protection, archive data restore and schema drift rejection.'
+  Write-Host 'PASS: refresh isolation, My Bar remapping, stale safety protection, archive data restore and schema drift rejection.'
 } finally {
   foreach ($file in @($source,$emptySource,$highRevisionSource,$safety,$current)) {
     if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file -Force }

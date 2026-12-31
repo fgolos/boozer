@@ -1,6 +1,6 @@
 # Boozer
 
-A mobile-first PWA for tracking personal liquor/wine purchases and maintaining a wishlist.
+A mobile-first PWA for tracking personal liquor/wine purchases, maintaining a wishlist and keeping a home-bar inventory.
 
 **Production status (2026-12-10):** the PWA is deployed on Vercel and uses Neon
 Production. Google sign-in, imported data and hosted reads/writes have been
@@ -13,12 +13,14 @@ the old Supabase plugins.
 ## Features
 
 - 🔍 **Fast price comparison** — search past purchases across all stores
-- 📍 **Store-aware browsing** — auto-detect current store by geolocation
+- 📍 **Store-aware capture** — the purchase form preselects the nearest store by geolocation
 - ⚡ **Quick capture** — add purchases with typeahead on store/product names
+- 🥃 **My Bar** — track every bottle at home (sealed, open, low, finished) with one-tap state changes; new purchases add their bottles
+- 🧾 **Recent Shopping** — Home summarizes the latest shopping trips per store and date
 - 🛒 **Wishlist** — scan first-line shopping notes, tap a store link or expand an item to compare offers, edit it or record a purchase
 - 🛰️ **Scout** — search current offers at 12 Lithuanian retailers, compare with your last purchase and save an offer to the Wishlist
 - 🍾 **Item normalization** — link purchase variants to canonical items
-- 📊 **Historical data** — import purchase history through the reviewed ChatGPT workflow
+- 📊 **Historical data** — import purchase history through the reviewed ChatGPT workflow, which can also read and update My Bar
 
 ## Tech Stack
 

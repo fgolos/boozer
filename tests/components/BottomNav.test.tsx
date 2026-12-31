@@ -15,11 +15,22 @@ describe('BottomNav', () => {
     path = '/items'
   })
 
-  it('keeps the Add action accessible and preserves its return destination', () => {
+  it('shows five equal primary tabs in order without a central Add button', () => {
     render(<BottomNav />)
 
-    expect(screen.getByRole('link', { name: 'Add item' }).getAttribute('href'))
-      .toBe('/items/new?returnTo=%2Fitems%3Fq%3Dwine')
+    expect(screen.getAllByRole('link').map(link => link.textContent))
+      .toEqual(['Home', 'My Bar', 'Purchases', 'Scout', 'Catalog'])
+    expect(screen.queryByRole('link', { name: /^Add/ })).toBeNull()
+  })
+
+  it('returns to the remembered filtered My Bar list', () => {
+    path = '/bar'
+    render(<BottomNav />).unmount()
+    path = '/'
+    render(<BottomNav />)
+    const bar = screen.getByRole('link', { name: 'My Bar' })
+    expect(bar.getAttribute('href')).toBe('/bar?q=wine')
+    expect(bar.getAttribute('aria-current')).toBeNull()
   })
 
   it('restores the last filtered section and Scout query without requesting a search', () => {
@@ -34,12 +45,10 @@ describe('BottomNav', () => {
     expect(screen.getByRole('link', { name: 'Home' }).getAttribute('aria-current')).toBe('page')
   })
 
-  it.each(['items', 'stores'])('prefills the selected record from /%s detail', section => {
+  it.each(['items', 'stores'])('keeps Catalog active on /%s detail', section => {
     path = `/${section}/abc`
     render(<BottomNav />)
     expect(screen.getByRole('link', { name: 'Catalog' }).getAttribute('aria-current')).toBe('page')
-    expect(screen.getByRole('link', { name: 'Add purchase' }).getAttribute('href'))
-      .toContain(`${section.slice(0, -1)}_id=abc&returnTo=${encodeURIComponent(path + '?q=wine')}`)
   })
 
   it('waits for delayed results before restoring a scrolled list', () => {

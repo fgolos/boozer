@@ -20,6 +20,43 @@ documentation for active procedures.
 
 Canonical shared skill: [Boozer Protocol](../plugins/boozer-protocol/skills/boozer-protocol/SKILL.md). It documents the current MCP contract. Build separate App-backed channel update archives with the existing private App manifests as described in [plugin release channels](BOOZER_PLUGIN_RELEASE.md). Direct SQL is not a conversational fallback.
 
+### My Bar (Boozer protocol 0.6.0)
+
+Issue #90 adds the physical bottle inventory (`bar_bottles`, migration
+`20261231_my_bar.sql`) to ChatGPT. Protocol `0.6.0` and MCP `0.5.0` are built
+but not yet published to a plugin channel.
+
+- **Read:** `get_bar_inventory({query?, item_ids?, status?, limit?, offset?})`
+  is read-only and needs no approval. `query` is a case-insensitive literal
+  substring of the Item name or category; `status` defaults to active (sealed,
+  open or low) and also accepts each state, `out_of_stock` and `all`. Items
+  carry status counts and up to 50 bottles with their purchase date, store and
+  canonical `purchase_url`. With `query` or `item_ids`, `untracked_items` lists
+  matching catalog Items that have never had a bottle: their availability is
+  unknown, never "absent". `get_management_record` also reads `kind: bottle`.
+- **Import preview v6:** each new purchase line accepts optional
+  `bar_quantity` (0 to the line quantity, default 0). The protocol proposes the
+  full quantity, as the PWA does, reduced for bottles bought as gifts for
+  others. The preview shows it per line plus `bar_bottle_count`; the approved
+  commit creates that many sealed `purchase` bottles in the same transaction
+  and the receipt adds `bar_bottles` and `bar_bottle_count`. Open drafts
+  prepared for v5 must be revised; committed receipts replay unchanged.
+- **Management preview v5:** a draft takes 1–100 changes, at most 20 of them
+  non-bottle operations. `add_bottles` adds 1–50 identical bottles (existing
+  Item, or a new Item created once per batch) with a source and optional
+  state, volume, purchase link, opening date and notes. `update_bottle`
+  changes state, dates, removal reason, notes, volume, source, purchase link or
+  Item of one bottle. The server fills dates from the state change (Open: today
+  unless known; Finish: today; Sealed clears them) unless the user states a
+  date. Gifts never link a purchase; links stay within the purchase quantity,
+  including bottles planned in the same draft. There is no bottle delete:
+  mistakes are marked Removed, with an optional reason that is never required.
+  `update_purchase` cannot change the Item of, or drop the quantity below, a
+  purchase's linked bottles.
+- **Unchanged:** context and analytics stay contract v4, so read tools and
+  purchase cards are unaffected. Earlier protocols keep working but cannot see
+  My Bar.
+
 ### Wishlist notes (protocol 0.4.9)
 
 Both channels use plugin `1.1.5` as of 2026-12-22. New or explicitly revised

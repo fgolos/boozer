@@ -26,6 +26,7 @@ export default function CatalogDetail({ name, links, summary, children }: {
 }) {
   const origin = links.back.split('?')[0]
   const label = origin === ROUTES.home ? 'Home' : origin === ROUTES.purchases ? 'Purchases'
+    : origin === ROUTES.bar ? 'My Bar' : origin.startsWith(`${ROUTES.bar}/`) ? 'Bottle'
     : origin === ROUTES.items || origin === ROUTES.stores ? 'Catalog' : 'Back'
   return (
     <div className="min-h-screen pb-bottom-nav">

@@ -36,7 +36,7 @@ begin
 end $refresh$;
 
 lock table public.profiles, public.stores, public.items, public.purchases,
-  public.wishlist_entries, boozer_import.owner_binding, boozer_import.drafts,
+  public.wishlist_entries, public.bar_bottles, boozer_import.owner_binding, boozer_import.drafts,
   boozer_import.aliases, boozer_mcp.binding in access exclusive mode;
 
 do $refresh$
@@ -48,6 +48,7 @@ begin
        or exists (select from public.items)
        or exists (select from public.purchases)
        or exists (select from public.wishlist_entries)
+       or exists (select from public.bar_bottles)
        or exists (select from boozer_import.drafts)
        or exists (select from boozer_import.aliases)
        or exists (select from boozer_mcp.binding)
@@ -71,9 +72,9 @@ begin
      or (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
          where (n.nspname, c.relname) in (
            ('public','profiles'), ('public','stores'), ('public','items'), ('public','purchases'),
-           ('public','wishlist_entries'), ('boozer_import','owner_binding'),
+           ('public','wishlist_entries'), ('public','bar_bottles'), ('boozer_import','owner_binding'),
            ('boozer_import','drafts'), ('boozer_import','aliases')
-         ) and c.relrowsecurity) <> 8
+         ) and c.relrowsecurity) <> 9
      or has_schema_privilege('anonymous', 'boozer_import', 'usage')
      or has_schema_privilege('authenticated', 'boozer_import', 'usage') then
     raise exception 'Target RLS or MCP state is unsafe';
@@ -85,6 +86,7 @@ create temporary table refresh_stores (like public.stores including defaults) on
 create temporary table refresh_items (like public.items including defaults) on commit drop;
 create temporary table refresh_purchases (like public.purchases including defaults) on commit drop;
 create temporary table refresh_wishlist_entries (like public.wishlist_entries including defaults) on commit drop;
+create temporary table refresh_bar_bottles (like public.bar_bottles including defaults) on commit drop;
 create temporary table refresh_owner_binding (like boozer_import.owner_binding including defaults) on commit drop;
 create temporary table refresh_drafts (like boozer_import.drafts including defaults) on commit drop;
 create temporary table refresh_aliases (like boozer_import.aliases including defaults) on commit drop;
@@ -93,6 +95,7 @@ create temporary table safety_stores (like public.stores including defaults) on 
 create temporary table safety_items (like public.items including defaults) on commit drop;
 create temporary table safety_purchases (like public.purchases including defaults) on commit drop;
 create temporary table safety_wishlist_entries (like public.wishlist_entries including defaults) on commit drop;
+create temporary table safety_bar_bottles (like public.bar_bottles including defaults) on commit drop;
 create temporary table safety_owner_binding (like boozer_import.owner_binding including defaults) on commit drop;
 create temporary table safety_drafts (like boozer_import.drafts including defaults) on commit drop;
 create temporary table safety_aliases (like boozer_import.aliases including defaults) on commit drop;

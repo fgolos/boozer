@@ -103,10 +103,10 @@ const search = async (args: unknown, options: Parameters<typeof rpcCall>[2] = {}
 }
 
 describe('Scout MCP tool registration', () => {
-  it('adds exactly two read-only tools to the existing nine', async () => {
+  it('registers twelve tools with read-only Scout and My Bar reads', async () => {
     const { result } = await rpcCall('tools/list', {})
-    expect(result.tools).toHaveLength(11)
-    for (const name of ['search_offers', 'calculate_order_cost']) {
+    expect(result.tools).toHaveLength(12)
+    for (const name of ['search_offers', 'calculate_order_cost', 'get_bar_inventory']) {
       expect(result.tools!.find((entry) => entry.name === name)?.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false })
     }
   })

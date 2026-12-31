@@ -31,6 +31,15 @@ describe('purchase links', () => {
     expect(addPurchaseLinks('commit_import', {}, row, 'prod')).toBe(row)
     expect(addPurchaseLinks('get_management_record', {kind: 'purchase'}, null, 'prod')).toBeNull()
   })
+  it('links My Bar bottles to their exact purchase only', () => {
+    const linked = { id: 'b1', status: 'sealed', purchase_id: id }
+    const gift = { id: 'b2', status: 'open', purchase_id: null }
+    const result = { status: 'active', items: [{ item_id: 'i1', bottles: [linked, gift] }, { item_id: 'i2', bottles: [] }] }
+    expect(addPurchaseLinks('get_bar_inventory', {}, result, 'dev')).toEqual({
+      ...result, items: [{ item_id: 'i1', bottles: [{ ...linked, purchase_url: PURCHASE_APP_ORIGINS.dev + path }, gift] }, { item_id: 'i2', bottles: [] }],
+    })
+    expect(addPurchaseLinks('get_management_record', {kind: 'bottle'}, linked, 'dev')).toBe(linked)
+  })
 })
 describe('safe authentication continuation', () => {
   it('preserves exact purchase and optional internal returnTo', () => {
@@ -43,6 +52,11 @@ describe('safe authentication continuation', () => {
     const target = '/scout?q=Aperol%200.7%20l&returnTo=%2F'
     expect(new URL(loginPath(target), 'https://boozer.invalid').searchParams.get('next')).toBe(target)
     expect(safeNext('/scouting')).toBe('/')
+  })
+  it('returns to My Bar and its bottles after signing in', () => {
+    expect(safeNext('/bar?filter=low')).toBe('/bar?filter=low')
+    expect(safeNext('/bar/abc?returnTo=%2Fbar')).toBe('/bar/abc?returnTo=%2Fbar')
+    expect(safeNext('/barn')).toBe('/')
   })
   it.each(['https://evil.example', '//evil.example', '/\\evil.example', '/%2f%2fevil.example', '/%5cevil.example', '/login', '/auth/signout', '/purchases/../login', '/\n/evil.example'])('rejects unsafe continuation %s', value => {
     expect(safeNext(value)).toBe('/')
