@@ -3,7 +3,8 @@
 -- add_bottles/update_bottle. Read context and analytics remain contract v4.
 begin;
 
-create table public.bar_bottles (
+-- Older baselines lack this table. Both paths install the same indexes, triggers and policies below.
+create table if not exists public.bar_bottles (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles(id) on delete cascade,
   -- No cascade: an Item still referenced by bottles cannot be deleted.

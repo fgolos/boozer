@@ -49,7 +49,12 @@ Scout retailer search:
 
 ## 4. Data Model
 
-Schema source: `neon/schema.sql` and `neon/migrations/`.
+For a fresh database, apply `neon/schema.sql` followed by every file in
+`neon/migrations/` in filename order. The baseline creates `bar_bottles` with
+RLS enabled and no app access. `20261231_my_bar.sql` creates the table only
+on older databases, then installs the indexes, integrity and revision triggers,
+policies, grants and RPCs on both paths. Apply only pending migrations to an
+existing database. Neither path infers stock from purchase history.
 
 ```sql
 create extension if not exists pgcrypto;
@@ -106,7 +111,7 @@ create table public.wishlist_entries (
   updated_at  timestamptz not null default now()
 );
 
--- One row per physical bottle (migration 20261231_my_bar.sql; abridged).
+-- One row per physical bottle (abridged).
 create table public.bar_bottles (
   id            uuid primary key default gen_random_uuid(),
   user_id       uuid not null references public.profiles(id) on delete cascade,
@@ -179,7 +184,7 @@ Route metadata currently implemented:
 - Use the shared `components/ui` buttons and labelled fields. Inputs are 16 px and at least 44 px high. Primary actions, list links and preset chips have 44 px targets; secondary inline links target 24 px rather than the size of a button. Use `ui-focus` for visible keyboard focus and leave pinch zoom enabled.
 - Items and Stores use `ListGroup` / `ListRow`: each row is at least 58 px high, with wrapping names, a whole-row detail link and a trailing chevron. Map, distance and Directions links are independent secondary-line targets, never nested. Stores show immediately and re-sort by distance when location resolves.
 - Home has exactly two sections, Wishlist then Recent Shopping, with a shared section heading and right-hand action. Wishlist still collapses without losing expanded rows or drafts; its notes are secondary text, not prices promoted to headings. Scout uses the same controls, surfaces, badges and feedback roles.
-- Recent Shopping summarizes the five most recent shopping groups (or fewer): purchases at the same store on the same date form one group. It shows the combined total of those groups, then per group the store (linking to the store), date, item count and total, and each purchase's name, quantity and known volume linking to the purchase. Groups with more than five lines show four and a Show more toggle. Groups sort by date, then the newest creation time; totals use every purchase of the group, computed in cents. All purchases opens the full history.
+- Recent Shopping summarizes the five most recent shopping groups (or fewer): purchases at the same store on the same date form one group. It shows the combined total of those groups, then per group the store (linking to the store), date, item count and total, and each purchase's name, quantity and known volume linking to the purchase. Groups with more than five lines show four and a Show more toggle. Groups sort by date, then the newest creation time. Home reads through the entire fifth group's date across API pages so totals include every purchase, computed in cents. All purchases opens the full history.
 
 ### 6.2 Purchase card
 

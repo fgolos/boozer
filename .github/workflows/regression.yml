@@ -94,9 +94,14 @@ jobs:
           export PGDATABASE=neondb
           psql -X -v ON_ERROR_STOP=1 -f neon/tests/local_fixture.sql
           psql -X -v ON_ERROR_STOP=1 -f neon/schema.sql
+          # Simulate the pre-My Bar baseline in this second, empty local database.
+          psql -X -v ON_ERROR_STOP=1 -c 'DROP TABLE public.bar_bottles'
           for migration in neon/migrations/*.sql; do
             psql -X -v ON_ERROR_STOP=1 -f "$migration"
           done
+          psql -X -v ON_ERROR_STOP=1 -d boozer_migration_drill -c '\d+ public.bar_bottles' > /tmp/bar-fresh.txt
+          psql -X -v ON_ERROR_STOP=1 -c '\d+ public.bar_bottles' > /tmp/bar-upgrade.txt
+          diff -u /tmp/bar-fresh.txt /tmp/bar-upgrade.txt
           psql -X -v ON_ERROR_STOP=1 -f neon/tests/restore.sql
           psql -X -v ON_ERROR_STOP=1 -f neon/tests/refresh.sql
           psql -X -v ON_ERROR_STOP=1 -f neon/tests/refresh_prod.sql

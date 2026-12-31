@@ -21,33 +21,38 @@ export const metadata: Metadata = {
 const GROUPS = 5
 const VISIBLE_LINES = 4
 
+async function loadRecentShopping(db: ReturnType<typeof createClient>) {
+  const purchases: ShoppingPurchase[] = []
+  const pageSize = 50
+  while (true) {
+    const { data, error } = await db.from('purchases')
+      .select('id, store_id, purchased_at, created_at, quantity, unit_price_eur, unit_volume_ml, legacy_name, store:stores(name), item:items(name)')
+      .order('purchased_at', { ascending: false })
+      .order('created_at', { ascending: false })
+      .order('id')
+      .range(purchases.length, purchases.length + pageSize - 1)
+      .overrideTypes<ShoppingPurchase[], { merge: false }>()
+    if (error) throw new Error(`Could not load recent shopping: ${error.message}`)
+    if (!data) throw new Error('Recent shopping query returned no data.')
+    if (!data.length) break
+    purchases.push(...data)
+    // The API can cap a page mid-trip. Read through the entire fifth group's date.
+    const cutoff = shoppingCutoff(purchases, GROUPS)
+    if (cutoff && data[data.length - 1].purchased_at < cutoff) break
+  }
+  return recentShoppingGroups(purchases, GROUPS)
+}
+
 export default async function DashboardPage() {
   const db = await createClient()
   const user = await getUser()
   if (!user) redirect(ROUTES.login)
 
-  const [wishlist, recent] = await Promise.all([
+  const [wishlist, groups] = await Promise.all([
     loadWishlistEntries(db, user.id),
-    db
-      .from('purchases')
-      .select('purchased_at, store_id')
-      .order('purchased_at', { ascending: false })
-      .order('created_at', { ascending: false })
-      .limit(1000),
+    loadRecentShopping(db),
   ])
   if (!wishlist.success) throw new Error(`Could not load wishlist: ${wishlist.error}`)
-  if (recent.error) throw new Error(`Could not load recent shopping: ${recent.error.message}`)
-
-  let groups: ShoppingGroup[] = []
-  const cutoff = shoppingCutoff(recent.data ?? [], GROUPS)
-  if (cutoff) {
-    const { data, error } = await db
-      .from('purchases')
-      .select('id, store_id, purchased_at, created_at, quantity, unit_price_eur, unit_volume_ml, legacy_name, store:stores(name), item:items(name)')
-      .gte('purchased_at', cutoff)
-    if (error) throw new Error(`Could not load recent shopping: ${error.message}`)
-    groups = recentShoppingGroups((data ?? []) as unknown as ShoppingPurchase[], GROUPS)
-  }
   const totalCents = groups.reduce((sum, group) => sum + group.totalCents, 0)
 
   return (
