@@ -6,12 +6,13 @@ export function StatusBadge({ status, className }: { status: BottleStatus; class
   return <Badge tone={status === 'low' ? 'warning' : 'neutral'} className={className}>{STATUS_LABEL[status]}</Badge>
 }
 
-/** Secondary bottle facts that wrap between facts rather than inside a date or volume. */
+/** Secondary bottle facts that wrap between facts, keeping each separator on the line of the fact before it. */
 export function BottleFacts({ bottle }: { bottle: Parameters<typeof bottleFacts>[0] }) {
-  return bottleFacts(bottle).map((fact, index) => (
+  const facts = bottleFacts(bottle)
+  return facts.map((fact, index) => (
     <Fragment key={index}>
-      {index > 0 && ' · '}
-      <span className="inline-block">{fact}</span>
+      {index > 0 && ' '}
+      <span className="inline-block">{fact}{index < facts.length - 1 && '\u00a0·'}</span>
     </Fragment>
   ))
 }
