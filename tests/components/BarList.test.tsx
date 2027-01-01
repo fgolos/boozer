@@ -152,21 +152,76 @@ describe('My Bar list', () => {
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Mark low: Campari' }).disabled).toBe(false)
   })
 
-  it('reports an interrupted change that did not save and lets the owner retry', async () => {
+  it('requires a successful read after losing both responses, then offers Undo without repeating the write', async () => {
     const user = userEvent.setup()
     vi.spyOn(console, 'error').mockImplementation(() => {})
     mocks.updateBottle.mockRejectedValueOnce(new TypeError('Failed to fetch'))
     mocks.getBottle.mockRejectedValueOnce(new TypeError('Failed to fetch'))
     render(<BarList bottles={bottles} />)
-    const open = screen.getByRole<HTMLButtonElement>('button', { name: 'Open: Campari' })
-    await user.click(open)
+    await user.click(screen.getByRole('button', { name: 'Open: Campari' }))
     expect((await screen.findByRole('alert')).textContent).toContain('Could not confirm the change')
-    expect(open.disabled).toBe(false)
+    expect(screen.queryByRole('button', { name: 'Open: Campari' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Change state: Campari' })).toBeNull()
 
-    mocks.updateBottle.mockResolvedValueOnce({ success: true, data: { ...bottles[2], status: 'open', opened_at: '2026-02-01', updated_at: 'v-b3-2' } })
-    await user.click(open)
+    const reload = screen.getByRole<HTMLButtonElement>('button', { name: 'Reload: Campari' })
+    mocks.getBottle.mockResolvedValueOnce({ success: false, error: 'Still offline' })
+    await user.click(reload)
+    expect(screen.getByRole('alert').textContent).toContain('Still offline')
+    expect(reload.disabled).toBe(false)
+
+    mocks.getBottle.mockResolvedValueOnce({ success: true, data: { ...bottles[2], status: 'open', opened_at: localDate(), updated_at: 'v-b3-2' } })
+    await user.click(reload)
+    expect(mocks.getBottle).toHaveBeenCalledTimes(3)
+    expect(mocks.updateBottle).toHaveBeenCalledOnce()
+    expect(screen.getByRole('button', { name: 'Mark low: Campari' })).toBeTruthy()
+    mocks.updateBottle.mockResolvedValueOnce({ success: true, data: bottles[2] })
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(mocks.updateBottle).toHaveBeenLastCalledWith('b3', expect.objectContaining({ status: 'sealed' }), 'v-b3-2')
+  })
+
+  it('reconciles an unconfirmed removal before allowing a new submission with the saved dates and version', async () => {
+    const user = userEvent.setup()
+    mocks.updateBottle.mockResolvedValueOnce({ success: false, error: 'Write interrupted' })
+    mocks.getBottle.mockResolvedValueOnce({ success: false, error: 'Offline' })
+    render(<BarList bottles={bottles} />)
+    await user.click(screen.getByRole('button', { name: 'Change state: Campari' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Remove…' }))
+    await user.type(screen.getByLabelText('Reason for removing (optional)'), 'Broken')
+    await user.click(screen.getByRole('button', { name: 'Remove' }))
+    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Dismiss' }))
+    mocks.getBottle.mockResolvedValueOnce({ success: true, data: { ...bottles[2], status: 'open', opened_at: '2026-02-01', updated_at: 'v-b3-9' } })
+    await user.click(screen.getByRole('button', { name: 'Reload: Campari' }))
+    expect(mocks.updateBottle).toHaveBeenCalledOnce()
+    expect(screen.getByRole('button', { name: 'Mark low: Campari' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+
+    mocks.updateBottle.mockResolvedValueOnce({ success: true, data: { ...bottles[2], status: 'removed', removal_note: 'Broken', updated_at: 'v-b3-10' } })
+    await user.click(screen.getByRole('button', { name: 'Remove' }))
     expect(mocks.updateBottle).toHaveBeenCalledTimes(2)
-    expect(mocks.updateBottle).toHaveBeenLastCalledWith('b3', expect.objectContaining({ status: 'open' }), 'v-b3')
+    expect(mocks.updateBottle).toHaveBeenLastCalledWith('b3', expect.objectContaining({ status: 'removed', removal_note: 'Broken', opened_at: '2026-02-01' }), 'v-b3-9')
+  })
+
+  it('keeps a filtered row available through a refresh and confirms a lost Undo without offering another Undo', async () => {
+    const user = userEvent.setup()
+    const opened = { ...bottles[2], status: 'open' as const, opened_at: localDate(), updated_at: 'v-b3-2' }
+    mocks.updateBottle.mockResolvedValueOnce({ success: true, data: opened })
+    const { rerender } = render(<BarList bottles={bottles} />)
+    await user.click(screen.getByRole('button', { name: 'Open: Campari' }))
+    await user.click(screen.getByRole('button', { name: 'Open' }))
+    mocks.updateBottle.mockResolvedValueOnce({ success: false, error: 'Interrupted' })
+    mocks.getBottle.mockResolvedValueOnce({ success: false, error: 'Offline' })
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+
+    const restored = { ...bottles[2], updated_at: 'v-b3-3' }
+    rerender(<BarList bottles={[bottles[0], restored]} />)
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Mark low: Jameson' }).disabled).toBe(false)
+    mocks.getBottle.mockResolvedValueOnce({ success: true, data: restored })
+    await user.click(screen.getByRole('button', { name: 'Reload: Campari' }))
+    expect(mocks.updateBottle).toHaveBeenCalledTimes(2)
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Open: Campari' })).toBeTruthy()
   })
 
   it('offers a first bottle when My Bar is empty', () => {

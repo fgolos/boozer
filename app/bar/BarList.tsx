@@ -28,6 +28,8 @@ type Toast =
   | { kind: 'undo'; text: string; bottle: BarBottle; previous: BottleState }
   | { kind: 'error'; text: string }
 
+type BottleChange = { bottle: BarBottle; next: BottleState; undo?: boolean }
+
 function barHref(query: string, filter: BarFilter) {
   const params = new URLSearchParams()
   if (query) params.set('q', query)
@@ -163,6 +165,7 @@ export default function BarList({ bottles: loaded }: { bottles: BarBottle[] }) {
   const [expanded, setExpanded] = useState(() => new Map(remembered))
   const [autoClosed, setAutoClosed] = useState<string | null>(null)
   const [pending, setPending] = useState<ReadonlySet<string>>(() => new Set())
+  const [unconfirmed, setUnconfirmed] = useState<ReadonlyMap<string, BottleChange>>(() => new Map())
   const inFlight = useRef(new Set<string>())
   const [removing, setRemoving] = useState<{ id: string; reason: string } | null>(null)
   const [toast, setToast] = useState<Toast | null>(null)
@@ -215,46 +218,55 @@ export default function BarList({ bottles: loaded }: { bottles: BarBottle[] }) {
     setKeep((ids) => new Set(ids).add(bottle.id))
   }
 
-  async function save(bottle: BarBottle, next: BottleState, expectedUpdatedAt: string) {
-    if (inFlight.current.has(bottle.id)) return null
-    busy(bottle.id, true)
+  async function applyChange(change: BottleChange, mode: 'save' | 'reload') {
+    const { bottle, next, undo } = change
+    const { id } = bottle
+    if (inFlight.current.has(id) || (mode === 'save' && unconfirmed.has(id))) return
+    busy(id, true)
     try {
-      const result = await updateBottle(bottle.id, next, expectedUpdatedAt).catch((error: unknown) => {
+      // A lost response can mean the write succeeded. Reload never repeats the write.
+      const result = mode === 'reload' ? null : await updateBottle(id, next, bottle.updated_at).catch((error: unknown) => {
         console.error('Could not confirm the bottle change', error)
-        return { success: false as const, error: 'Could not confirm the change. Check your connection and try again.' }
+        return { success: false as const, error: 'Could not confirm the change. Check the saved state and try again.' }
       })
-      if (result.success) {
-        show(result.data)
-        return result.data
-      }
-      // The change may have saved before the response was lost, or the bottle changed elsewhere:
-      // show the saved bottle so a retry starts from it.
-      const saved = await getBottle(bottle.id).catch((error: unknown) => {
+      const saved = result?.success ? result : await getBottle(id).catch((error: unknown) => {
         console.error('Could not reload the bottle', error)
-        return null
+        return { success: false as const, error: 'Check your connection, then reload this bottle.' }
       })
-      if (saved?.success) {
-        show(saved.data)
-        if (sameState(stateOf(saved.data), next)) return saved.data
+      if (!saved.success) {
+        setUnconfirmed((current) => new Map(current).set(id, change))
+        setKeep((ids) => new Set(ids).add(id))
+        setToast({ kind: 'error', text: `Could not confirm the change. ${saved.error}` })
+        return
       }
-      setToast({ kind: 'error', text: result.error })
-      return null
+      if (mode === 'reload') {
+        setUnconfirmed((current) => {
+          const remaining = new Map(current)
+          remaining.delete(id)
+          return remaining
+        })
+        setToast(null)
+      }
+      show(saved.data)
+      if (saved.data.status === 'removed') setRemoving((current) => current?.id === id ? null : current)
+      if (!result?.success && !sameState(saved.data, next)) {
+        setToast({ kind: 'error', text: result?.error ?? `Saved state: ${STATUS_LABEL[saved.data.status]}. Check before trying again.` })
+      } else if (!undo) {
+        setToast({ kind: 'undo', text: `${bottle.item.name}: ${STATUS_LABEL[next.status]}`, bottle: saved.data, previous: stateOf(bottle) })
+      }
     } finally {
-      busy(bottle.id, false)
+      busy(id, false)
     }
   }
 
-  async function change(bottle: BarBottle, status: BottleStatus, removalNote?: string) {
+  function change(bottle: BarBottle, status: BottleStatus, removalNote?: string) {
     if (status !== 'removed') setRemoving(null)
-    const saved = await save(bottle, statusChange(bottle, status, localDate(), removalNote), bottle.updated_at)
-    if (!saved) return
-    if (status === 'removed') setRemoving((current) => current?.id === bottle.id ? null : current)
-    setToast({ kind: 'undo', text: `${bottle.item.name}: ${STATUS_LABEL[status]}`, bottle: saved, previous: stateOf(bottle) })
+    return applyChange({ bottle, next: statusChange(bottle, status, localDate(), removalNote) }, 'save')
   }
 
-  async function undo(current: Extract<Toast, { kind: 'undo' }>) {
+  function undo(current: Extract<Toast, { kind: 'undo' }>) {
     setToast(null)
-    await save(current.bottle, current.previous, current.bottle.updated_at)
+    return applyChange({ bottle: current.bottle, next: current.previous, undo: true }, 'save')
   }
 
   function cancelRemove(bottleId: string) {
@@ -267,6 +279,7 @@ export default function BarList({ bottles: loaded }: { bottles: BarBottle[] }) {
     const facts = bottleFacts(bottle).join(', ')
     const name = nested ? `${bottle.item.name}, ${STATUS_LABEL[bottle.status]}${facts ? `, ${facts}` : ''}` : bottle.item.name
     const disabled = pending.has(bottle.id)
+    const unresolved = unconfirmed.get(bottle.id)
     const indent = nested ? 'pl-6' : 'pl-4'
     const remove = removing?.id === bottle.id ? removing : null
     return (
@@ -278,16 +291,22 @@ export default function BarList({ bottles: loaded }: { bottles: BarBottle[] }) {
               <StatusBadge status={bottle.status} className="mr-1" /> <BottleFacts bottle={bottle} />
             </span>
           </Link>
-          {quick && (
+          {!unresolved && quick && (
             <Button variant="secondary" className="shrink-0 px-2.5" disabled={disabled} aria-label={`${quick.label}: ${name}`}
               onClick={() => change(bottle, quick.status)}>
               {quick.label}
             </Button>
           )}
-          <StateMenu bottleId={bottle.id} status={bottle.status} label={`Change state: ${name}`} disabled={disabled}
-            onSelect={(status) => status === 'removed' ? setRemoving({ id: bottle.id, reason: '' }) : change(bottle, status)} />
+          {unresolved ? (
+            <Button variant="secondary" disabled={disabled} aria-label={`Reload: ${name}`} onClick={() => applyChange(unresolved, 'reload')}>
+              {disabled ? 'Reloading…' : 'Reload'}
+            </Button>
+          ) : (
+            <StateMenu bottleId={bottle.id} status={bottle.status} label={`Change state: ${name}`} disabled={disabled}
+              onSelect={(status) => status === 'removed' ? setRemoving({ id: bottle.id, reason: '' }) : change(bottle, status)} />
+          )}
         </div>
-        {remove && (
+        {remove && !unresolved && (
           <form
             id={`remove-form-${bottle.id}`}
             aria-label={`Remove ${name}`}
