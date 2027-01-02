@@ -63,6 +63,7 @@ describe('My Bar list', () => {
     mocks.updateBottle.mockReturnValueOnce(new Promise((r) => { resolve = r }))
     render(<BarList bottles={bottles} />)
     await user.click(screen.getByRole('button', { name: 'Sealed' }))
+    expect(screen.getByText('2 of 3 bottles in stock')).toBeTruthy()
     const open = screen.getByRole('button', { name: 'Open: Campari' })
     await user.click(open)
     await user.click(open)
@@ -72,10 +73,32 @@ describe('My Bar list', () => {
     await act(async () => resolve({ success: true, data: { ...bottles[2], status: 'open', opened_at: '2026-02-01', updated_at: 'v-b3-2' } }))
     expect(screen.getByRole('status').textContent).toContain('Campari: Open')
     expect(screen.getByRole('button', { name: /^Mark low: Campari/ })).toBeTruthy()
+    expect(screen.getByText('1 of 3 bottles in stock')).toBeTruthy()
 
     mocks.updateBottle.mockResolvedValueOnce({ success: true, data: bottles[2] })
     await user.click(within(screen.getByRole('status')).getByRole('button', { name: 'Undo' }))
     expect(mocks.updateBottle).toHaveBeenLastCalledWith('b3', { status: 'sealed', opened_at: null, finished_at: null, removal_note: null }, 'v-b3-2')
+    expect(screen.getByText('2 of 3 bottles in stock')).toBeTruthy()
+  })
+
+  it('counts only matching stock while keeping changed rows visible for Undo', async () => {
+    const user = userEvent.setup()
+    const removed = { ...bottles[2], status: 'removed' as const, updated_at: 'v-b3-2' }
+    mocks.updateBottle.mockResolvedValueOnce({ success: true, data: removed })
+    render(<BarList bottles={bottles.slice(0, 3)} />)
+    await user.type(screen.getByRole('searchbox'), 'campari')
+    await user.click(screen.getByRole('button', { name: 'Change state: Campari' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Remove…' }))
+    await user.click(screen.getByRole('button', { name: 'Remove' }))
+    expect(screen.getByText('Campari')).toBeTruthy()
+    expect(screen.getByText('0 of 2 bottles in stock')).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Out of stock' }))
+    expect(screen.getByText('1 item out of stock')).toBeTruthy()
+    mocks.updateBottle.mockResolvedValueOnce({ success: true, data: bottles[2] })
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(screen.getByRole('button', { name: 'Open: Campari' })).toBeTruthy()
+    expect(screen.getByText('0 items out of stock')).toBeTruthy()
   })
 
   it('changes any other state from an accessible menu that returns focus to its button', async () => {

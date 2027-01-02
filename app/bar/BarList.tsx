@@ -188,7 +188,8 @@ export default function BarList({ bottles: loaded }: { bottles: BarBottle[] }) {
   const autoOpen = query.trim() && items.length === 1 && items[0].bottles.length > 1 ? items[0].item.id : null
   const activeCount = bottles.filter((bottle) => isActive(bottle.status)).length
   const inStock = `${activeCount} ${activeCount === 1 ? 'bottle' : 'bottles'} in stock`
-  const shownCount = items.reduce((count, group) => count + group.bottles.length, 0)
+  const matches = keep.size ? groupBar(bottles, filter, query).flatMap((category) => category.items) : items
+  const matchedCount = matches.reduce((count, group) => count + group.bottles.length, 0)
 
   function navigate(nextQuery: string, nextFilter: BarFilter) {
     setQuery(nextQuery)
@@ -355,8 +356,8 @@ export default function BarList({ bottles: loaded }: { bottles: BarBottle[] }) {
           <p className="text-xs font-medium text-ink-muted" aria-live="polite">
             {items.length === 0
               ? (filter === 'out' && !query.trim() ? 'Nothing is out of stock.' : 'No bottles match your search or filter.')
-              : filter === 'out' ? `${items.length} ${items.length === 1 ? 'item' : 'items'} out of stock`
-                : query.trim() || filter !== 'active' ? `${shownCount} of ${inStock}` : inStock}
+              : filter === 'out' ? `${matches.length} ${matches.length === 1 ? 'item' : 'items'} out of stock`
+                : query.trim() || filter !== 'active' ? `${matchedCount} of ${inStock}` : inStock}
           </p>
           {categories.map(({ category, items }) => (
             <section key={category} aria-label={category} className="space-y-1.5">

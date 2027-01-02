@@ -1,9 +1,21 @@
 # Boozer plugin release channels
 
-## My Bar protocol 0.6.0 (#90, built 2026-12-31, not published)
+## My Bar protocol 0.6.1 (#90, unpublished)
 
-**Not published to either channel. Both stay on plugin 1.1.9, protocol
-0.5.3, until the owner approves a release.** The repository skill is
+The shared source treats draft preparation as a write, respects refusals,
+preserves removal reasons verbatim, offers Removed instead of deletion and
+requires My Bar quantities in each purchase row and summary on every revision.
+No tool or permission changes. The owner authorized only DEV `1.1.11`.
+Repeat A43, A44, A46, A48, A50 and A51, including refusal of an existing
+proposal, without committing any inventory changes.
+
+## My Bar protocol 0.6.0 (#90, DEV release 1.1.10, 2027-01-01)
+
+**Published to Boozer DEV only.** The owner accepted iPhone PWA UAT on
+`3a24c0b` (#96). Conversational [A42–A51](AI_REGRESSION_SUITE.md#my-bar-cases-90):
+six passed, four missed required draft or presentation behavior. The only
+commit was owner-approved A45; cleanup was verified. Production remains on plugin `1.1.9`,
+protocol `0.5.3`. The skill used for this release (built 2026-12-31) was
 "Boozer Protocol (Production, v0.6.0)" (46,586 → 53,363 bytes) and needs MCP
 `0.5.0` with migration `20261231_my_bar.sql` (see
 [BOOZER_MCP.md](BOOZER_MCP.md) and
@@ -12,22 +24,50 @@ the My Bar section, import preview v6 (`bar_quantity`), management preview v5
 (`add_bottles`, `update_bottle`) and the `bottle` record kind.
 `python scripts/build-boozer-plugin.py --check` passes for both channels.
 
-Release order per channel (DEV first, then Production after DEV acceptance):
+DEV served `3a24c0b` on `dpl_9xfscpb9287bQtLmgh6wzeMQu6dE` (Ready,
+`fra1`). Two `--channel dev` builds from that commit (skill last changed
+in `31ef0f6`) were identical. Only the two manifest versions and the
+rendered DEV skill changed from the installed base.
 
-1. The environment's database has the migration and the deployment serves MCP
-   `0.5.0` (DEV: merged `dev`; Production: owner-approved promotion with a
-   verified backup first).
-2. Build version `1.1.10` with `--channel dev` or `--channel prod` from the
-   channel's fresh 1.1.9 export after Refresh tools; only both manifest
-   versions and the skill should differ.
-3. Upload it through **More actions → Upload new version**, check the fresh
-   export, then run **Refresh tools** once. Expected: 11 tools become 12.
-   Added: `get_bar_inventory` (read-only, no confirmation). Changed:
-   `get_management_record` (description and `kind` enum gains `bottle`) and
-   the `prepare_import` description; input schemas of all other tools and the
-   three confirmed write tools are unchanged.
-4. Run the My Bar scenarios in [AI_REGRESSION_SUITE.md](AI_REGRESSION_SUITE.md)
-   on DEV (synthetic data only), then the Production read-only checks.
+| DEV artifact | Release ID | Bytes | SHA-256 |
+| --- | --- | ---: | --- |
+| Installed base `1.1.9` | `splugrel_6b2e77cb28b48191ba033c3497f19119` | 18,905 | `9c36b50c34d882dee4b8158283ff99b4a2f1086e01b4226258f950074cc15441` |
+| Upload candidate `1.1.10` | — | 55,683 | `97731c6c5a2341dbb10273276b2c239a3dc518730629bf5c27d5eefbbb955906` |
+| After Upload new version | `splugrel_6b381328ea5c81919507a072d21fd275` | 21,156 | Files compared in editor; ZIP hash not captured |
+| After Refresh tools | `splugrel_6b3814114cdc8191bea59eee5336db41` | 21,151 | `2a7cba955978f06cc5d6e19e25250160daf09dc98ad54a2065490f0d9e3a2385` |
+
+With owner approval, uploaded once to the existing private, enabled DEV
+plugin and ran **Refresh tools** once. Both fresh editor exports matched all
+five candidate files: `.app.json`, `plugin.json`, `agents/openai.yaml` and
+the 53,786-byte `boozer-dev-protocol` skill byte-for-byte,
+`.codex-plugin/plugin.json` after key sorting and ignoring empty `keywords`.
+The sole App `asdk_app_6b193ba603c08191a8c7bc03f431ef81` remains `ONLY_ME`
+at `https://boozer-dev-fgolos.vercel.app/api/mcp`, with the skill enabled.
+
+- **11 → 12 enabled tools.** `get_bar_inventory` is read-only, idempotent
+  and non-destructive. Verified its strict `query`, `item_ids`, `status`,
+  `limit` and `offset` schema against the deployed handler.
+- `get_management_record` adds `bottle` to `kind` and describes it.
+  `prepare_import` describes previews v6/v5 and their bounds, with unchanged
+  inputs. Removing just the new tool and enum value for comparison reproduced
+  all 11 previous input schemas and non-description fields, and the other
+  nine definitions in full.
+- **Allow low-risk tools (Default)** is unchanged: nine reads and only
+  `prepare_import`, `discard_import` and `commit_import` consequential.
+  No approval was exercised by the read-only smoke check.
+- Channel rendering, 10 packaging tests and 37 focused Vitest tests passed.
+  In a fresh normal Chat with Boozer DEV selected, Sources showed
+  `boozer-dev-protocol`. The answer gave the exact DEV v0.6.0 heading,
+  explained the unknown-date rule for Low → Open and matched the PWA inventory.
+  Chat reported `environment: dev`, zero open drafts and zero matching
+  purchases (€0, analytics v4). The visible activity summary was not a full
+  tool trace. This is a smoke check, not scenario acceptance.
+
+**Production remains gated:** after DEV acceptance and separate owner
+approvals, verify a backup, apply the migration and promote the tested server
+before building `--channel prod` from its own fresh export. Follow
+[Build and publish](#build-and-publish), refresh once and verify the same
+tool changes and Production read-only checks. Never reuse the DEV ZIP.
 
 ## Scout Production release 1.1.9 (#45, 2026-12-26)
 
@@ -232,6 +272,8 @@ read-only checks pass, and the owner confirms Scout works through
 the shopping cycles before retiring standalone Scout.
 
 ## Targeted import context protocol 0.5.3 (#70, DEV release 1.1.9, 2026-12-25)
+
+Superseded on DEV by 1.1.10 (above); kept as the 1.1.9 release record.
 
 **Boozer DEV is on plugin 1.1.9, protocol 0.5.3, MCP server 0.4.0 (deployed
 from `24671be`, PR #75) with refreshed App tools. Production stays on plugin
