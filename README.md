@@ -20,7 +20,7 @@ the old Supabase plugins.
 - 🛒 **Wishlist** — scan first-line shopping notes, tap a store link or expand an item to compare offers, edit it or record a purchase
 - 🛰️ **Scout** — search current offers at 12 Lithuanian retailers, compare with your last purchase and save an offer to the Wishlist
 - 🍾 **Item normalization** — link purchase variants to canonical items
-- 📊 **Historical data** — import purchase history through the reviewed ChatGPT workflow, which can also read and update My Bar
+- 📊 **Historical data** — import purchase history through the reviewed ChatGPT workflow. My Bar reads and changes are available in [Boozer DEV only](docs/BOOZER_PLUGIN_RELEASE.md) for now.
 
 ## Tech Stack
 

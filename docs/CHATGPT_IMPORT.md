@@ -23,8 +23,11 @@ Canonical shared skill: [Boozer Protocol](../plugins/boozer-protocol/skills/booz
 ### My Bar (Boozer protocol 0.6.0)
 
 Issue #90 adds the physical bottle inventory (`bar_bottles`, migration
-`20261231_my_bar.sql`) to ChatGPT. Protocol `0.6.0` and MCP `0.5.0` are built
-but not yet published to a plugin channel.
+`20261231_my_bar.sql`) to ChatGPT. [Boozer DEV plugin 1.1.10](BOOZER_PLUGIN_RELEASE.md)
+uses protocol `0.6.0` with MCP `0.5.0` and twelve refreshed tools as of
+2027-01-01. [Conversational UAT](AI_REGRESSION_SUITE.md#my-bar-cases-90)
+found draft and presentation issues. The `0.6.1` source corrections are
+unpublished. Production has not been upgraded.
 
 - **Read:** `get_bar_inventory({query?, item_ids?, status?, limit?, offset?})`
   is read-only and needs no approval. `query` is a case-insensitive literal
