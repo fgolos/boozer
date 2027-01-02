@@ -20,14 +20,13 @@ documentation for active procedures.
 
 Canonical shared skill: [Boozer Protocol](../plugins/boozer-protocol/skills/boozer-protocol/SKILL.md). It documents the current MCP contract. Build separate App-backed channel update archives with the existing private App manifests as described in [plugin release channels](BOOZER_PLUGIN_RELEASE.md). Direct SQL is not a conversational fallback.
 
-### My Bar (Boozer protocol 0.6.0)
+### My Bar
 
 Issue #90 adds the physical bottle inventory (`bar_bottles`, migration
-`20261231_my_bar.sql`) to ChatGPT. [Boozer DEV plugin 1.1.10](BOOZER_PLUGIN_RELEASE.md)
-uses protocol `0.6.0` with MCP `0.5.0` and twelve refreshed tools as of
-2027-01-01. [Conversational UAT](AI_REGRESSION_SUITE.md#my-bar-cases-90)
-found draft and presentation issues. The `0.6.1` source corrections are
-unpublished. Production has not been upgraded.
+`20261231_my_bar.sql`) to ChatGPT. [Boozer DEV plugin 1.1.11](BOOZER_PLUGIN_RELEASE.md)
+uses protocol `0.6.1` with MCP `0.5.0` and twelve tools as of 2027-01-02.
+See [conversational UAT](AI_REGRESSION_SUITE.md#my-bar-cases-90) for
+observed model variability. Production has not been upgraded.
 
 - **Read:** `get_bar_inventory({query?, item_ids?, status?, limit?, offset?})`
   is read-only and needs no approval. `query` is a case-insensitive literal
@@ -40,7 +39,8 @@ unpublished. Production has not been upgraded.
 - **Import preview v6:** each new purchase line accepts optional
   `bar_quantity` (0 to the line quantity, default 0). The protocol proposes the
   full quantity, as the PWA does, reduced for bottles bought as gifts for
-  others. The preview shows it per line plus `bar_bottle_count`; the approved
+  others. Show the allocation in each purchase row and `bar_bottle_count`
+  in the summary on every revision. The approved
   commit creates that many sealed `purchase` bottles in the same transaction
   and the receipt adds `bar_bottles` and `bar_bottle_count`. Open drafts
   prepared for v5 must be revised; committed receipts replay unchanged.
@@ -54,7 +54,9 @@ unpublished. Production has not been upgraded.
   unknown; Finish: today; Sealed clears them) unless the user states a
   date. Gifts never link a purchase; links stay within the purchase quantity,
   including bottles planned in the same draft. There is no bottle delete:
-  mistakes are marked Removed, with an optional reason that is never required.
+  offer to mark the bottle Removed instead and wait for a request. Preserve
+  a supplied reason verbatim. Saving a draft is a write, so respect a refusal
+  without preparing, applying or automatically discarding a proposal.
   `update_purchase` cannot change the Item of, or drop the quantity below, a
   purchase's linked bottles.
 - **Unchanged:** context and analytics stay contract v4, so read tools and

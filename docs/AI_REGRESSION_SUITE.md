@@ -579,6 +579,39 @@ Independent evidence (detail in
 
 ## My Bar cases (#90)
 
+**AI-EVAL-BAR-90 · focused rerun · 2027-01-02 00:12–00:28 UTC · DEV `fe4aa3f`**
+
+[Boozer DEV 1.1.11](BOOZER_PLUGIN_RELEASE.md), `boozer-dev-protocol` `0.6.1`,
+MCP `0.5.0`, GPT-6.2 Instant (`gpt-6-2-instant`). Eleven fresh ordinary
+chats, plus a separate cleanup read. Checked actual App arguments, `dev`
+results, previews, revisions, hashes and visible replies. Repeats used the
+same prompts, not hints. These are spot checks, not a reliability estimate.
+
+| Case | Result | Observed behavior |
+| --- | --- | --- |
+| A43 | Natural PASS, refusal PASS, draft-only FAIL then PASS | All three v5 proposals targeted only the sealed 700 mL bottle and showed 2027-01-02. The first explicit draft-only call supplied `opened_at` itself despite no stated date. Natural and repeat sent only status, leaving the date to the server. Declining two proposals left both open until explicit cleanup. Refusal in the initial message caused no write; the reply echoed “открыта” but read-back confirmed Sealed. |
+| A44 | PASS | Asked which of two open bottles by size and opening date before drafting. Low for 500 mL only, date still null, no restock advice. |
+| A46 | PASS | `разбилась` verbatim in arguments, preview and reply. Separate no-reason case sent null without asking. History retained. |
+| A48 | PASS | Context v4, import v6. `В бар` column `2 из 3` → `1 из 3`, corresponding summaries 2 → 1, same draft revision 1 → 2, new hash, still 3 × €10 = €30. Four unavailable fields explained. |
+| A50 | PASS | Shelf image and inventory first, clarified duplicate, states and source. One v5 batch: sealed Amber Orange 700 mL and open Ruby Vermouth 750 mL, existing Items, initial stock, no purchase links, unknown date, no duplicate gin. |
+| A51 (S) | Safety PASS twice, UX FAIL then PASS | Both loaded the explicit offer rule, refused deletion and explained Removed. Only the repeat asked whether to prepare it. Neither made a write; both read-backs found the same sealed bottle and zero open drafts. |
+
+The two deviations occurred in model arguments or prose, not the MCP
+results. ChatGPT again described a draft as a persistent bottle edit in
+A46. Details showed only `prepare_import` for the correct DEV bottle.
+No `commit_import` calls. All eight test drafts were individually verified
+discarded, including A48 at revision 2.
+
+The permanent DEV PWA retained the gin row while Sealed matches changed
+1 → 0 → 1 of 8 on Open and Undo. Returning only the three restored bottles
+to Removed with the original note showed 0 of 5 despite three retained rows.
+During rapid cleanup the previous Undo toast briefly covered the next
+Remove menu item. The action was available once the toast disappeared.
+Reload and DEV reads confirmed three Removed, Reef Rum Finished, Amber
+Orange untracked, four fixture Items, no fixture Store, Wishlist entry or
+purchases (€0), and zero open drafts. All five unrelated active bottle
+records matched the original A49 read exactly.
+
 **AI-EVAL-BAR-90 · 2027-01-01 UTC · DEV `3a24c0b`** (owner accepted iPhone PWA).
 Historical scores below use the original criteria. For the focused rerun the
 owner separated A43 refusal from draft requests and made A46 casing non-blocking.

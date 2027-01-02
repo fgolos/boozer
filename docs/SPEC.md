@@ -406,7 +406,7 @@ Bottle details (`/bar/[id]`):
 - The Item name links to the Item. A linked purchase links to its edit page. **Find prices** opens Scout for the Item and **Add to Wishlist** adds the Item name once (an existing same-name wish shows as already listed).
 - The form corrects state, dates, removal reason, volume, source, purchase link and notes. The Item cannot be changed in the PWA; there is no delete.
 
-ChatGPT reads My Bar with `get_bar_inventory` and changes it through management drafts (`add_bottles`, `update_bottle`); purchase imports can add their bottles with a per-line `bar_quantity`. See [CHATGPT_IMPORT.md](CHATGPT_IMPORT.md#my-bar-boozer-protocol-060).
+ChatGPT reads My Bar with `get_bar_inventory` and changes it through management drafts (`add_bottles`, `update_bottle`); purchase imports can add their bottles with a per-line `bar_quantity`. See [CHATGPT_IMPORT.md](CHATGPT_IMPORT.md#my-bar).
 
 ## 13. Server Actions
 

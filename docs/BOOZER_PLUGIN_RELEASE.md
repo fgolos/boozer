@@ -1,13 +1,32 @@
 # Boozer plugin release channels
 
-## My Bar protocol 0.6.1 (#90, unpublished)
+## My Bar protocol 0.6.1 (#90, DEV release 1.1.11, 2027-01-02)
 
-The shared source treats draft preparation as a write, respects refusals,
-preserves removal reasons verbatim, offers Removed instead of deletion and
-requires My Bar quantities in each purchase row and summary on every revision.
-No tool or permission changes. The owner authorized only DEV `1.1.11`.
-Repeat A43, A44, A46, A48, A50 and A51, including refusal of an existing
-proposal, without committing any inventory changes.
+**Boozer DEV only, 00:11 UTC.** With owner approval, uploaded once to the
+existing plugin, release `splugrel_6b3840a879f08191a5957ed0caeb260f`.
+DEV served `fe4aa3fa981b348c9b20c2788ad2e99ce684dc2e` (#97, same tree as
+reviewed `0859dbb`) on `dpl_6rkHAFigtn57NcDn7nsPi9tkq8TN` (Ready, `fra1`).
+Two builds from the verified post-refresh `1.1.10` base below were identical.
+Only the two manifest versions and rendered skill changed.
+
+| DEV ZIP | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Upload `1.1.11` | 56,858 | `c04bb39cc67660ff92e5470d61f23612f59085a328ade869aa573ad0e0a27cbe` |
+| Fresh export `1.1.11` | 21,672 | `d50728d042bb97f95b7889cd6e8b81aa4e89084e6306d8c1d44f5f164a1cac2c` |
+
+All five installed files matched the candidate: `.app.json`, `plugin.json`,
+`agents/openai.yaml` and the 54,961-byte `boozer-dev-protocol` skill exactly;
+the legacy manifest [semantically](#build-and-publish). Verified the same
+private DEV App, connection and MCP URL, enabled skill and **Allow low-risk
+tools (Default)**. No schema changes or tool refresh: all 12 enabled,
+9 read-only and only `prepare_import`, `discard_import` and `commit_import`
+consequential. Fresh chats loaded `Boozer Protocol (DEV, v0.6.1)` and
+returned `dev` results.
+
+[Focused UAT](AI_REGRESSION_SUITE.md#my-bar-cases-90) verified refusals,
+verbatim reasons, inline allocations and revised totals. A43 date handling
+and A51's explicit Removed offer varied between chats. No commits through
+ChatGPT. Production and its plugin remain unchanged pending owner acceptance.
 
 ## My Bar protocol 0.6.0 (#90, DEV release 1.1.10, 2027-01-01)
 
@@ -19,7 +38,7 @@ protocol `0.5.3`. The skill used for this release (built 2026-12-31) was
 "Boozer Protocol (Production, v0.6.0)" (46,586 → 53,363 bytes) and needs MCP
 `0.5.0` with migration `20261231_my_bar.sql` (see
 [BOOZER_MCP.md](BOOZER_MCP.md) and
-[CHATGPT_IMPORT.md](CHATGPT_IMPORT.md#my-bar-boozer-protocol-060)). It adds
+[CHATGPT_IMPORT.md](CHATGPT_IMPORT.md#my-bar)). It adds
 the My Bar section, import preview v6 (`bar_quantity`), management preview v5
 (`add_bottles`, `update_bottle`) and the `bottle` record kind.
 `python scripts/build-boozer-plugin.py --check` passes for both channels.

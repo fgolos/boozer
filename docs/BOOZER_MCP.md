@@ -7,13 +7,14 @@
 > management preview contract v5 adds `add_bottles` and `update_bottle`.
 > Context and analytics stay contract v4. The schema change is migration
 > `neon/migrations/20261231_my_bar.sql`; drafts prepared for earlier contracts
-> must be revised before commit. [Boozer DEV plugin 1.1.10](BOOZER_PLUGIN_RELEASE.md)
-> shipped on 2027-01-01 with protocol `0.6.0`, twelve refreshed tools and the same
-> three confirmation-gated writes. Production remains on plugin `1.1.9`.
+> must be revised before commit. [Boozer DEV plugin 1.1.11](BOOZER_PLUGIN_RELEASE.md)
+> shipped on 2027-01-02 with protocol `0.6.1`, retaining the twelve tools
+> refreshed for `1.1.10` and the same three consequential writes.
+> Production remains on plugin `1.1.9`.
 > Its protocol `0.5.3` keeps working against the migrated database
 > (context/analytics stay v4 and `bar_quantity` is optional, so its new drafts
 > commit without bottles), but it cannot read or change My Bar.
-> See [CHATGPT_IMPORT.md](CHATGPT_IMPORT.md#my-bar-boozer-protocol-060).
+> See [CHATGPT_IMPORT.md](CHATGPT_IMPORT.md#my-bar).
 
 > **Hosting transition (#34, 2026-12-21):** Production remains on Vercel
 > project `boozer`, following `main`. Since 2026-12-22 the stable DEV hostname
